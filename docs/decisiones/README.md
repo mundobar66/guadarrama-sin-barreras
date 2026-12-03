@@ -16,5 +16,8 @@
 | [0012](ADR-0012-historial-y-auditoria-inmutables.md)   | Historial encadenado y auditoría de solo inserción                          | Propuesta (F1)                    |
 | [0013](ADR-0013-pruebas-de-base-de-datos.md)           | Pruebas de seguridad con PostgreSQL local y simulación de Supabase          | Propuesta (F1)                    |
 | [0014](ADR-0014-conservacion-configurable.md)          | Plazos de conservación configurables y purgado condicionado a VXG           | Propuesta (F1)                    |
+| [0015](ADR-0015-mapa-publico.md)                       | Mapa público con Leaflet y listado equivalente                              | Propuesta (F2)                    |
+| [0016](ADR-0016-paleta-derivada-del-logotipo.md)       | Paleta derivada del logotipo (valores aproximados)                          | Propuesta (F2)                    |
+| [0017](ADR-0017-datos-de-prueba-en-e2e.md)             | Datos de prueba solo en e2e, mediante interceptación                        | Propuesta (F2)                    |
 
 Formato: contexto → decisión → consecuencias. Las decisiones nuevas se añaden con el siguiente número.

@@ -1,4 +1,4 @@
-import { MapaReservado } from '@/components/MapaReservado';
+import { ExploradorIncidencias } from '@/components/incidencias/ExploradorIncidencias';
 import { sitio } from '@/config/site';
 
 const pasos = [
@@ -39,7 +39,7 @@ export default function Inicio() {
       </div>
 
       <div className="contenedor py-8 md:py-10">
-        <MapaReservado />
+        <ExploradorIncidencias />
       </div>
 
       <section aria-labelledby="titulo-como-funciona" className="contenedor pb-12 md:pb-16">

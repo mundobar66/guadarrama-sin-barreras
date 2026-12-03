@@ -7,8 +7,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 
 - La **dirección técnica y la supervisión** las ejerce ChatGPT a través del usuario. Cada fase
   necesita **autorización expresa** (documentos `GSB-NNN`). No empieces una fase sin ella.
-- Estado actual: **F0 cerrada (GSB-008)**. **F1 «Datos y seguridad» autorizada (GSB-008)**,
-  implementada y pendiente de revisión (GSB-009). F2 **no autorizada**. No crear el proyecto real
+- Estado actual: **F0 cerrada (GSB-008)**. **F1 cerrada (GSB-010)** en implementación y pruebas
+  locales, con la validación sobre Supabase real pendiente. **F2 «Mapa público» autorizada (GSB-010)**,
+  implementada y pendiente de revisión (GSB-011). F3 **no autorizada**. No crear el proyecto real
   de Supabase sin autorización. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
@@ -37,11 +38,15 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 
 ## Reglas de contenido y producto
 
-- **No inventes ni modifiques el logotipo de VXG.** Usa `src/components/LogoReservado.tsx`
-  hasta recibir el archivo oficial.
+- **No inventes ni modifiques el logotipo de VXG.** El archivo oficial está en
+  `public/marca/logo-vxg-original.jpg` (GSB-010) y se muestra con `src/components/LogoVXG.tsx`.
+  Solo se permiten reducciones de tamaño; nada de recortes, recoloreados ni redibujos.
+- Los colores de la paleta derivados del logotipo son **aproximados**, no oficiales (ADR-0016).
+  `verde-500` es solo decorativo.
 - **No asumas la forma jurídica de VXG ni inventes datos legales** (NIF, domicilio, etc.).
 - **No introduzcas incidencias ficticias** que puedan confundirse con reales. En las pruebas, usa
-  datos claramente marcados como de prueba, en entornos que no sean de producción.
+  datos claramente marcados como de prueba, en entornos que no sean de producción. Los del mapa
+  están en `tests/datos-prueba/` y solo llegan al navegador mediante interceptación (ADR-0017).
 - **No afirmes que se cumple WCAG 2.2 AA** hasta que se haya completado la auditoría manual.
 - Todo el término municipal, incluidas urbanizaciones y barrios periféricos.
 - Público destinatario: personas con discapacidad física, visual, auditiva o cognitiva, con
@@ -60,7 +65,7 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   Usa siempre `next/link` o rutas relativas; nunca escribas a mano `/guadarrama-sin-barreras` en el código.
 - Fases futuras: Supabase (plan gratuito, sin mecanismos que eviten la pausa del proyecto), con RLS como
   única barrera de seguridad, Edge Functions y Cloudflare Turnstile. Leaflet + OpenStreetMap como
-  componente de cliente (`next/dynamic` con `ssr: false`).
+  componente de cliente (`next/dynamic` con `ssr: false`), implementado en F2 (ADR-0015).
 - La clave `service_role` de Supabase **nunca** va al navegador ni al repositorio.
 - Capa de datos (F1): `supabase/migrations/`. Tablas en el esquema `gsb` (no expuesto) y RPC en `api`.
   Nada de privilegios de escritura para `anon` ni `authenticated`; toda escritura mediante
@@ -90,7 +95,8 @@ npm run lint           # ESLint + jsx-a11y estricto
 npm run typecheck      # TypeScript estricto
 npm run format         # Prettier (con orden de clases Tailwind)
 npm test               # Vitest (unitarias + contraste)
-npm run build          # exportación estática en out/
+npm run build          # exportación estática en out/ (la que se publica, sin datos)
+npm run build:pruebas  # exportación contra la API ficticia datos-prueba.invalid (para e2e)
 npm run test:e2e       # Playwright + axe sobre out/ (requiere build previo)
 npm run check          # todo lo anterior en orden
 npm run test:db        # pruebas de la base de datos (PostgreSQL local; ver docs/desarrollo-en-la-nube.md)

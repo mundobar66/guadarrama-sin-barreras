@@ -8,8 +8,8 @@ export const sitio = {
     'Plataforma ciudadana de accesibilidad de Guadarrama. Una iniciativa de Vecinos por Guadarrama.',
   promotor: 'Vecinos por Guadarrama',
   promotorSiglas: 'VXG',
-  version: '0.1.0-dev',
-  fase: 'F0 — Cimientos',
+  version: '0.2.0-dev',
+  fase: 'F2 — Mapa público',
   enDesarrollo: true,
   repositorio: 'https://github.com/mundobar66/guadarrama-sin-barreras',
 } as const;

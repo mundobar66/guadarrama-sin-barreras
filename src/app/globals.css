@@ -3,39 +3,60 @@
 /*
  * SISTEMA DE DISEÑO — Guadarrama sin barreras
  *
- * Paleta PROVISIONAL basada en la identidad de VXG (azul, verde y blanco).
- * Pendiente de sustituir por los códigos HEX oficiales que facilite VXG.
+ * Paleta derivada del logotipo oficial de VXG (GSB-010). Los colores «-500» son valores
+ * APROXIMADOS medidos sobre el archivo JPG recibido; NO son códigos corporativos oficiales.
+ * El resto son variantes del mismo tono, aclaradas u oscurecidas para cumplir el contraste.
  * Los pares de contraste se verifican automáticamente en tests/unit/contraste.test.ts.
  * Si cambias un color aquí, ejecuta `npm test`.
  *
  * Reglas de uso:
- *  - Texto normal: tinta, tinta-suave, azul-700, azul-900 o verde-700 sobre blanco/azul-50/verde-50.
- *  - verde-500 es SOLO decorativo o para elementos no textuales (contraste ≥ 3:1, no apto para texto).
+ *  - Texto normal: tinta, tinta-suave, azul-700, azul-800, azul-900 o verde-700 sobre
+ *    blanco/azul-50/verde-50.
+ *  - azul-500 (azul del logotipo): gráficos, bordes y texto grande (≥ 3:1), no texto normal.
+ *  - verde-500 (verde del logotipo): SOLO decorativo. Para gráficos con significado, verde-600.
+ *  - Estados de incidencia: el color nunca va solo; siempre con icono y texto.
  *  - Sobre azul-900 (zonas oscuras) el texto es blanco y el foco amarillo.
  */
 @theme {
   --color-blanco: #ffffff;
   --color-tinta: #1b2430;
-  --color-tinta-suave: #4a5565;
+  --color-tinta-suave: #5c5c61;
   --color-borde: #6b7685;
   --color-borde-suave: #d5dbe3;
 
-  --color-azul-50: #eef4fa;
-  --color-azul-100: #d6e6f5;
-  --color-azul-700: #0b4f8c;
-  --color-azul-800: #093f70;
-  --color-azul-900: #0a2e52;
+  /* Azul del logotipo (≈ #0187c4) y variantes */
+  --color-azul-50: #ebf9ff;
+  --color-azul-100: #ccefff;
+  --color-azul-500: #0187c4;
+  --color-azul-700: #016593;
+  --color-azul-800: #014d70;
+  --color-azul-900: #04374e;
 
-  --color-verde-50: #edf7f0;
-  --color-verde-100: #d3ecdb;
-  --color-verde-500: #2e8b57;
-  --color-verde-700: #1e6b3a;
+  /* Verde del logotipo (≈ #7ab323) y variantes */
+  --color-verde-50: #f4fbea;
+  --color-verde-100: #e5f5cc;
+  --color-verde-500: #7ab323;
+  --color-verde-600: #608d1c;
+  --color-verde-700: #496b15;
+
+  /* Gris del lema «por Guadarrama» (≈ #67676b) */
+  --color-gris-marca: #67676b;
+
+  /* Estados públicos de las incidencias (siempre con icono y texto) */
+  --color-estado-publicada: #b3261e;
+  --color-estado-documentada: #8a4b00;
+  --color-estado-comunicada: #016593;
+  --color-estado-en-proceso: #5b3a9e;
+  --color-estado-solucionada: #496b15;
 
   --color-aviso-fondo: #fff4cc;
   --color-aviso-texto: #5c4100;
   --color-aviso-borde: #b38600;
 
-  --color-foco: #0b4f8c;
+  --color-error-fondo: #fdecea;
+  --color-error-texto: #8c1d18;
+
+  --color-foco: #016593;
   --color-foco-oscuro: #ffd34e;
 
   --font-sans:
@@ -160,5 +181,87 @@
 
   .texto-legible {
     max-width: 68ch;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Mapa (Leaflet). Los marcadores llevan icono además del color.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .mapa-leaflet {
+    height: clamp(20rem, 60vh, 36rem);
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-borde);
+    z-index: 0;
+  }
+
+  .mapa-leaflet-individual {
+    height: 18rem;
+  }
+
+  .leaflet-container {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+  }
+
+  .leaflet-container a {
+    color: var(--color-azul-700);
+  }
+
+  .contenedor-marcador,
+  .contenedor-grupo {
+    background: transparent;
+    border: 0;
+  }
+
+  .marcador-incidencia {
+    display: flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--color-blanco);
+    border-radius: 9999px;
+    box-shadow: 0 0 0 1.5px var(--color-tinta);
+  }
+
+  .marcador-incidencia svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .grupo-incidencias {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--color-blanco);
+    border-radius: 9999px;
+    background: var(--color-azul-900);
+    color: var(--color-blanco);
+    font-weight: 700;
+    box-shadow: 0 0 0 1.5px var(--color-tinta);
+  }
+
+  .leaflet-marker-icon:focus-visible {
+    outline: 3px solid var(--color-foco-oscuro);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--color-tinta);
+    border-radius: 9999px;
+  }
+
+  .popup-incidencia p {
+    margin: 0 0 0.25rem;
+  }
+
+  .popup-titulo {
+    font-weight: 700;
+    color: var(--color-azul-900);
+  }
+
+  .leaflet-control-attribution {
+    font-size: 0.75rem;
   }
 }
