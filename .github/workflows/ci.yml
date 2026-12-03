@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_BASE_PATH: /guadarrama-sin-barreras
+
+jobs:
+  verificar:
+    name: Verificar (lint, tipos, pruebas, build, e2e + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint (incluye jsx-a11y estricto)
+        run: npm run lint
+
+      - name: Comprobación de tipos
+        run: npm run typecheck
+
+      - name: Formato
+        run: npm run format:check
+
+      - name: Pruebas unitarias (incluye contraste de colores)
+        run: npm test
+
+      - name: Build estático
+        run: npm run build
+
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas e2e y de accesibilidad automática (axe)
+        run: npm run test:e2e
+
+      - name: Guardar informe de Playwright si falla
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Guardar el sitio estático generado
+        uses: actions/upload-artifact@v5
+        with:
+          name: sitio-estatico
+          path: out/
+          retention-days: 7

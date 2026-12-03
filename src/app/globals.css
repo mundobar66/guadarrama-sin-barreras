@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+
+/*
+ * SISTEMA DE DISEÑO — Guadarrama sin barreras
+ *
+ * Paleta PROVISIONAL basada en la identidad de VXG (azul, verde y blanco).
+ * Pendiente de sustituir por los códigos HEX oficiales que facilite VXG.
+ * Los pares de contraste se verifican automáticamente en tests/unit/contraste.test.ts.
+ * Si cambias un color aquí, ejecuta `npm test`.
+ *
+ * Reglas de uso:
+ *  - Texto normal: tinta, tinta-suave, azul-700, azul-900 o verde-700 sobre blanco/azul-50/verde-50.
+ *  - verde-500 es SOLO decorativo o para elementos no textuales (contraste ≥ 3:1, no apto para texto).
+ *  - Sobre azul-900 (zonas oscuras) el texto es blanco y el foco amarillo.
+ */
+@theme {
+  --color-blanco: #ffffff;
+  --color-tinta: #1b2430;
+  --color-tinta-suave: #4a5565;
+  --color-borde: #6b7685;
+  --color-borde-suave: #d5dbe3;
+
+  --color-azul-50: #eef4fa;
+  --color-azul-100: #d6e6f5;
+  --color-azul-700: #0b4f8c;
+  --color-azul-800: #093f70;
+  --color-azul-900: #0a2e52;
+
+  --color-verde-50: #edf7f0;
+  --color-verde-100: #d3ecdb;
+  --color-verde-500: #2e8b57;
+  --color-verde-700: #1e6b3a;
+
+  --color-aviso-fondo: #fff4cc;
+  --color-aviso-texto: #5c4100;
+  --color-aviso-borde: #b38600;
+
+  --color-foco: #0b4f8c;
+  --color-foco-oscuro: #ffd34e;
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color: var(--color-tinta);
+    background-color: var(--color-blanco);
+    font-family: var(--font-sans);
+    /* Tamaño base respetando la configuración del usuario (no se fija en px). */
+    font-size: 100%;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* WCAG 2.4.11: el foco no debe quedar oculto bajo elementos fijos. */
+    scroll-padding-top: 1rem;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    color: var(--color-azul-700);
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 0.08em;
+  }
+
+  a:hover {
+    color: var(--color-azul-900);
+    text-decoration-thickness: 0.15em;
+  }
+
+  /* Foco visible reforzado (WCAG 2.4.7 / 2.4.13): contorno de 3px con separación. */
+  :focus-visible {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .zona-oscura {
+    --color-foco: var(--color-foco-oscuro);
+  }
+
+  /* El destino del enlace de salto no muestra contorno al recibir foco por programa. */
+  main:focus {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
+
+@layer components {
+  /* Botón principal. Altura mínima de 44px (supera el mínimo de 24px de WCAG 2.5.8). */
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 2px solid transparent;
+  }
+
+  .boton-primario {
+    background-color: var(--color-azul-700);
+    color: var(--color-blanco);
+  }
+
+  .boton-primario:hover {
+    background-color: var(--color-azul-900);
+    color: var(--color-blanco);
+  }
+
+  .boton-secundario {
+    background-color: var(--color-blanco);
+    color: var(--color-azul-700);
+    border-color: var(--color-azul-700);
+  }
+
+  .boton-secundario:hover {
+    background-color: var(--color-azul-50);
+    color: var(--color-azul-900);
+  }
+
+  .contenedor {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    .contenedor {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  .texto-legible {
+    max-width: 68ch;
+  }
+}
