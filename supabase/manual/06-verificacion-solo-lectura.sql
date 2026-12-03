@@ -15,11 +15,12 @@ select 2, 'Plazos provisionales: contactos 365 y fotos rechazadas 30, SIN aproba
                          or clave = 'conservacion_fotos_rechazadas_dias' and valor #>> '{}' = '30')
                     and not aprobado_por_vxg) = 2 then 'OK' else 'FALLO' end
 union all
-select 3, 'secretariageneralvxg@gmail.com es administrador activo',
+select 3, 'secretariageneralvxg@gmail.com es administrador activo, sin restos de revocación',
        case when exists (select 1 from gsb.miembros_equipo m join auth.users u on u.id = m.usuario_id
                          where u.id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
                            and lower(u.email) = 'secretariageneralvxg@gmail.com'
-                           and m.rol = 'administrador' and m.activo) then 'OK' else 'FALLO' end
+                           and m.rol = 'administrador' and m.activo
+                           and m.revocado_en is null and m.revocado_por is null) then 'OK' else 'FALLO' end
 union all
 select 4, 'Tarea pg_cron gsb-purga-diaria única y activa (03:17 UTC)',
        case when (select count(*) from cron.job where jobname = 'gsb-purga-diaria'

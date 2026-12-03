@@ -14,7 +14,8 @@
 --      gfijpxokvfbekuqxyjgm (PostgreSQL no conoce el identificador del proyecto: en todos los
 --      proyectos de Supabase la base se llama «postgres»). Si no coincide, aborta.
 --   1. Comprueba la cuenta 5875ea41-… (secretariageneralvxg@gmail.com), activa.
---   2. Rol «administrador» para esa cuenta (TOTP obligatorio al entrar en /gestion/).
+--   2. Rol «administrador» para esa cuenta (TOTP obligatorio al entrar en /gestion/). Si la
+--      cuenta tenía un rol revocado, se reactiva y se limpian revocado_en y revocado_por.
 --   3. Refuerzos de la revisión de la PR #5 (migración 20261203130000).
 --   4. Purga diaria con pg_cron: la tarea «gsb-purga-diaria» debe quedar activa.
 --   5. Verifica, ANTES del COMMIT, la seguridad y los permisos de las funciones reemplazadas,
@@ -65,7 +66,10 @@ declare
 begin
   insert into gsb.miembros_equipo (usuario_id, rol)
   values ('5875ea41-68c7-471b-a847-5ce5f0fc54af', 'administrador')
-  on conflict (usuario_id) do update set rol = excluded.rol, activo = true;
+  -- Reactivación coherente con api.asignar_rol: si la cuenta estaba revocada, se limpian
+  -- revocado_en y revocado_por (creado_en y creado_por se conservan).
+  on conflict (usuario_id) do update set
+    rol = excluded.rol, activo = true, revocado_en = null, revocado_por = null;
   get diagnostics v_n = row_count;
   if v_n <> 1 then
     raise exception 'ABORTADO: la asignación del rol afectó a % filas (se esperaba 1)', v_n;
@@ -211,9 +215,10 @@ select 2, 'Cuenta secretariageneralvxg@gmail.com (5875ea41-…) existe y está a
                and lower(email) = 'secretariageneralvxg@gmail.com'
                and deleted_at is null and (banned_until is null or banned_until < now()))
 union all
-select 3, 'Rol administrador activo (una sola fila)',
+select 3, 'Rol administrador activo (una sola fila), sin restos de revocación',
        (select count(*) = 1 from gsb.miembros_equipo
-        where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af' and rol = 'administrador' and activo)
+        where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af' and rol = 'administrador' and activo
+          and revocado_en is null and revocado_por is null)
 union all
 select 4, 'Plazos provisionales sin cambios: contactos 365 y fotos 30, sin aprobar; resto de la configuración intacto',
        exists (select 1 from gsb.configuracion where clave = 'conservacion_contactos_dias'
