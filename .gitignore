@@ -21,3 +21,6 @@ blob-report/
 # sistema
 .DS_Store
 *.log
+
+# Copias de entrega para descarga (duplicados de archivos versionados)
+entregables/
