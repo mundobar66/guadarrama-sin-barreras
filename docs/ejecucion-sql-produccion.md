@@ -25,10 +25,10 @@ Procedimiento para la sesión de Claude Code que tenga conectado el conector de 
 2. Lectura: `select current_database(), version();` y
    `select clave, valor, aprobado_por_vxg from gsb.configuracion where clave like 'conservacion_%';`
    (esperado: contactos 365 y fotos rechazadas 30, ambos con `aprobado_por_vxg = false`).
-3. El archivo `supabase/manual/05-intervencion-unica.sql` (versión 3, GSB-047; 310 líneas) tiene
-   SHA-256 `48c17dafc624c5e83a5c969b1b51803fca28c176ddcfd8e6b225164374fcdf83`
+3. El archivo `supabase/manual/05-intervencion-unica.sql` (versión 4, GSB-048; 317 líneas) tiene
+   SHA-256 `8a68046763d3b43bfbaaea45bf6086e9436d9f2f2e9641a7e58d72f15114a6de`
    (`sha256sum supabase/manual/05-intervencion-unica.sql`). La versión 1 (`99d57dd`, que fijaba
-   90 días aprobados) y la versión 2 (`52b84c1`, que no limpiaba la revocación al reactivar) quedan **anuladas**: la aprobación por VXG no está acreditada.
+   90 días aprobados) , la versión 2 (`52b84c1`, que no limpiaba la revocación al reactivar) y la versión 3 (`efb4307`, con verificaciones de permisos incompletas) quedan **anuladas**: la aprobación por VXG no está acreditada.
 
 La identidad del proyecto no se puede leer desde SQL (en todos los proyectos de Supabase la base
 se llama `postgres` y no hay ninguna variable con la referencia del proyecto). El script la
@@ -47,8 +47,8 @@ existencia de `GSB-2026-000002`. Si no coincide, aborta antes de cambiar nada.
 ## 3. Verificación posterior (solo lectura)
 
 - Ejecutar `supabase/manual/06-verificacion-solo-lectura.sql`
-  (SHA-256 `110a94285a9a4edf0c71d656a78e5ebabe94b4b3c3ac4d6bdc7d971e2c9a2844`).
-- Exigir **7 filas «OK»**.
+  (SHA-256 `7777c2eddeff9d23fc71dacaa6f798235a10bc0143787751eaca491802e94f3d`).
+- Exigir **8 filas «OK»**.
 - Comprobar además desde fuera que `GSB-2026-000001` y `000002` siguen sin ser públicas.
 
 ## 4. Informe

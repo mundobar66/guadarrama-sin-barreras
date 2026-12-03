@@ -1,6 +1,6 @@
 -- =============================================================================
--- GSB-046 · Verificación posterior, SOLO LECTURA (no modifica nada).
--- Ejecutar después de 05-intervencion-unica.sql (versión 2). Resultado esperado: 7 filas «OK».
+-- GSB-048 · Verificación posterior, SOLO LECTURA (no modifica nada).
+-- Ejecutar después de 05-intervencion-unica.sql (versión 4). Resultado esperado: 8 filas «OK».
 -- =============================================================================
 select 1 as orden, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)' as comprobacion,
        case when current_database() = 'postgres'
@@ -44,5 +44,18 @@ select 7, 'Funciones reforzadas presentes (marcar_sin_foto, registro con bloqueo
              and exists (select 1 from pg_proc where proname = 'servidor_registrar_incidencia'
                          and pronamespace = 'api'::regnamespace
                          and pg_get_functiondef(oid) like '%pg_advisory_xact_lock%')
+            then 'OK' else 'FALLO' end
+union all
+select 8, 'Permisos exactos: marcar_sin_foto solo authenticated; registro y purga solo service_role',
+       case when (select bool_and(
+                    (select array_agg(distinct a.grantee::regrole::text) from aclexplode(p.proacl) a
+                     where a.grantee <> p.proowner)
+                    = case when p.proname = 'marcar_sin_foto' then array['authenticated']
+                           else array['service_role'] end)
+                    and count(*) = 3
+                  from pg_proc p
+                  where p.oid in ('api.marcar_sin_foto(uuid, text)'::regprocedure,
+                                  'gsb.purgar_datos_caducados()'::regprocedure)
+                     or (p.proname = 'servidor_registrar_incidencia' and p.pronamespace = 'api'::regnamespace))
             then 'OK' else 'FALLO' end
 order by 1;

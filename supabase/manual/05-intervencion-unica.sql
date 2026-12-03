@@ -1,5 +1,5 @@
 -- =============================================================================
--- GSB-047 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · VERSIÓN 3 · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-048 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · VERSIÓN 4 · proyecto gfijpxokvfbekuqxyjgm
 --
 -- CÓMO EJECUTARLO (UNA SOLA VEZ):
 --   Supabase → proyecto guadarrama-sin-barreras (gfijpxokvfbekuqxyjgm) → SQL Editor →
@@ -18,7 +18,9 @@
 --      cuenta tenía un rol revocado, se reactiva y se limpian revocado_en y revocado_por.
 --   3. Refuerzos de la revisión de la PR #5 (migración 20261203130000).
 --   4. Purga diaria con pg_cron: la tarea «gsb-purga-diaria» debe quedar activa.
---   5. Verifica, ANTES del COMMIT, la seguridad y los permisos de las funciones reemplazadas,
+--   5. Verifica, ANTES del COMMIT, la seguridad y los permisos de las funciones reemplazadas
+--      (permisos exactos de las migraciones 20261203100300 y 20261203110000; no se cambia
+--      ningún GRANT ni REVOKE: CREATE OR REPLACE conserva la ACL),
 --      y que NO cambian la configuración (plazos provisionales 365/30 sin aprobar),
 --      las incidencias, las fotografías, los contactos ni el resto del equipo.
 -- NO cambia los plazos de conservación ni marca su aprobación (GSB-046).
@@ -233,23 +235,27 @@ select 5, 'marcar_sin_foto: refuerzo, SECURITY DEFINER y search_path vacío',
        and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
 union all
-select 6, 'marcar_sin_foto: solo authenticated (no anon ni PUBLIC)',
-       has_function_privilege('authenticated', 'api.marcar_sin_foto(uuid, text)', 'execute')
-       and not has_function_privilege('anon', 'api.marcar_sin_foto(uuid, text)', 'execute')
-       and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
-                       where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
-                         and a.grantee = 0)
+select 6, 'marcar_sin_foto: solo authenticated (no anon, service_role ni PUBLIC; ACL exacta)',
+       has_function_privilege('authenticated', p.oid, 'execute')
+       and not has_function_privilege('anon', p.oid, 'execute')
+       and not has_function_privilege('service_role', p.oid, 'execute')
+       and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)
+       and (select array_agg(distinct a.grantee::regrole::text) from aclexplode(p.proacl) a
+            where a.grantee <> p.proowner) = array['authenticated']
+  from pg_proc p where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
 union all
 select 7, 'servidor_registrar_incidencia: bloqueo, SECURITY DEFINER y search_path vacío',
        pg_get_functiondef(p.oid) like '%pg_advisory_xact_lock%'
        and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'api.servidor_registrar_incidencia(text, text, text, numeric, numeric, text[], gsb.perfil_accesibilidad[], text, boolean, text, text, text, text, boolean)'::regprocedure
 union all
-select 8, 'servidor_registrar_incidencia: solo service_role',
+select 8, 'servidor_registrar_incidencia: solo service_role (no anon, authenticated ni PUBLIC; ACL exacta)',
        has_function_privilege('service_role', p.oid, 'execute')
        and not has_function_privilege('anon', p.oid, 'execute')
        and not has_function_privilege('authenticated', p.oid, 'execute')
        and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)
+       and (select array_agg(distinct a.grantee::regrole::text) from aclexplode(p.proacl) a
+            where a.grantee <> p.proowner) = array['service_role']
   from pg_proc p where p.oid = 'api.servidor_registrar_incidencia(text, text, text, numeric, numeric, text[], gsb.perfil_accesibilidad[], text, boolean, text, text, text, text, boolean)'::regprocedure
 union all
 select 9, 'purgar_datos_caducados: incluye la huella de envíos, SECURITY DEFINER y search_path vacío',
@@ -257,13 +263,14 @@ select 9, 'purgar_datos_caducados: incluye la huella de envíos, SECURITY DEFINE
        and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
 union all
-select 10, 'purgar_datos_caducados: solo service_role',
-       has_function_privilege('service_role', 'gsb.purgar_datos_caducados()', 'execute')
-       and not has_function_privilege('anon', 'gsb.purgar_datos_caducados()', 'execute')
-       and not has_function_privilege('authenticated', 'gsb.purgar_datos_caducados()', 'execute')
-       and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
-                       where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
-                         and a.grantee = 0)
+select 10, 'purgar_datos_caducados: solo service_role (no anon, authenticated ni PUBLIC; ACL exacta)',
+       has_function_privilege('service_role', p.oid, 'execute')
+       and not has_function_privilege('anon', p.oid, 'execute')
+       and not has_function_privilege('authenticated', p.oid, 'execute')
+       and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)
+       and (select array_agg(distinct a.grantee::regrole::text) from aclexplode(p.proacl) a
+            where a.grantee <> p.proowner) = array['service_role']
+  from pg_proc p where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
 union all
 select 11, 'pg_cron instalado',
        exists (select 1 from pg_extension where extname = 'pg_cron')

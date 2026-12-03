@@ -3,7 +3,34 @@ import { describe, expect, it } from 'vitest';
 
 const sql05 = readFileSync('supabase/manual/05-intervencion-unica.sql', 'utf8');
 
-describe('SQL de intervención única (GSB-047)', () => {
+describe('SQL de intervención única (GSB-047, GSB-048)', () => {
+  const verificacion = (n: number) => {
+    const inicio = sql05.indexOf(`select ${n}, '`);
+    return sql05.slice(inicio, sql05.indexOf('union all', inicio));
+  };
+
+  it('no cambia ningún GRANT ni REVOKE (CREATE OR REPLACE conserva la ACL)', () => {
+    expect(sql05).not.toMatch(/^\s*(grant|revoke)\b/im);
+  });
+
+  it('la verificación 6 exige exclusividad de authenticated en marcar_sin_foto', () => {
+    const v6 = verificacion(6);
+    expect(v6).toContain("has_function_privilege('authenticated', p.oid, 'execute')");
+    expect(v6).toContain("not has_function_privilege('anon', p.oid, 'execute')");
+    expect(v6).toContain("not has_function_privilege('service_role', p.oid, 'execute')");
+    expect(v6).toContain('a.grantee = 0');
+    expect(v6).toContain("= array['authenticated']");
+  });
+
+  it.each([8, 10])('la verificación %i exige exclusividad de service_role', (n) => {
+    const v = verificacion(n);
+    expect(v).toContain("has_function_privilege('service_role', p.oid, 'execute')");
+    expect(v).toContain("not has_function_privilege('anon', p.oid, 'execute')");
+    expect(v).toContain("not has_function_privilege('authenticated', p.oid, 'execute')");
+    expect(v).toContain('a.grantee = 0');
+    expect(v).toContain("= array['service_role']");
+  });
+
   it('la reactivación del rol limpia revocado_en y revocado_por, como api.asignar_rol', () => {
     const conflicto = sql05.match(/on conflict \(usuario_id\) do update set([\s\S]*?);/);
     expect(conflicto).not.toBeNull();
