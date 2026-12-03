@@ -35,3 +35,18 @@ Fuente: informe de análisis (GSB-001) y autorización GSB-002 (03/12/2026) de l
 | RF-15 | **No usar incidencias ficticias** que puedan confundirse con reales                                                                              | todas |
 | RF-16 | No asumir la forma jurídica de VXG ni inventar datos legales                                                                                     | F5    |
 | RF-17 | No afirmar el cumplimiento de WCAG 2.2 AA sin una auditoría completa                                                                             | todas |
+
+## Decisiones para la fase F1 (GSB-004)
+
+Se aprueban para cuando se autorice la F1, **que todavía no está autorizada**:
+
+- Las pruebas de RLS se harán con PostgreSQL local, la CLI de Supabase o contenedores en CI, **sin
+  el proyecto real**.
+- **No se crea todavía el proyecto real de Supabase.** No se contratan servicios de pago.
+- Las categorías y estados del informe inicial quedan aprobados **provisionalmente** y podrán
+  ampliarse. Las categorías deberán incluir también **barreras sensoriales y cognitivas**.
+- El plazo de conservación de los datos personales será **configurable** y queda pendiente de
+  aprobación legal.
+- Se mantiene la separación entre administradores y moderadores.
+- Habrá que verificar que las vistas y funciones públicas no dan acceso a datos privados ni
+  permiten eludir RLS.

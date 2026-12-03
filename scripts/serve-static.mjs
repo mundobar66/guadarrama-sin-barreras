@@ -6,7 +6,7 @@
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const args = process.argv.slice(2);
 const portIndex = args.indexOf('--port');
@@ -40,7 +40,14 @@ async function tryFile(path) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  let pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    // URI mal formada (p. ej. "%E0%A4%A"): responder 400 en lugar de tumbar el servidor.
+    res.writeHead(400);
+    return res.end();
+  }
 
   if (basePath && pathname === '/') {
     res.writeHead(302, { Location: `${basePath}/` });
@@ -57,7 +64,8 @@ createServer(async (req, res) => {
   }
 
   const target = normalize(join(root, pathname));
-  if (!target.startsWith(root)) {
+  // Evita salir de out/ (incluidas carpetas hermanas como "out-otra" mediante "..").
+  if (target !== root && !target.startsWith(root + sep)) {
     res.writeHead(400);
     return res.end();
   }

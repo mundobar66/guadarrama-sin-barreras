@@ -7,8 +7,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 
 - La **dirección técnica y la supervisión** las ejerce ChatGPT a través del usuario. Cada fase
   necesita **autorización expresa** (documentos `GSB-NNN`). No empieces una fase sin ella.
-- Estado actual: **F0 completada, pendiente de revisión**. F1 **no autorizada** todavía. Consulta
-  `docs/hoja-de-ruta.md` antes de empezar cualquier trabajo.
+- Estado actual: **F0 aprobada provisionalmente (GSB-004)**, con el cierre pendiente de comprobar el
+  despliegue. F1 **no autorizada** todavía. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
+  antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
   código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo
   para copiarlo íntegro.
