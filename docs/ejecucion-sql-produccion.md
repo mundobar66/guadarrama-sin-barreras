@@ -3,6 +3,13 @@
 Procedimiento para la sesión de Claude Code que tenga conectado el conector de Supabase.
 **No fusionar la PR #5 ni publicar incidencias. No tocar ningún otro proyecto.**
 
+> **⚠ VÍA DESCARTADA (GSB-042).** Según la documentación oficial de Supabase
+> (`build-a-supabase-oauth-integration/mcp-scoped-access.mdx`), los clientes con registro OAuth
+> dinámico, como los conectores de Claude, «don't use scoped grants», y `project_ref` «only limits
+> which tools the session exposes; it doesn't restrict the OAuth token itself». No se garantiza el
+> aislamiento de otros proyectos: **no conectar el conector de Supabase**. Los pasos 1 a 4 siguen
+> siendo válidos para cualquier vía futura con acceso limitado a `gfijpxokvfbekuqxyjgm`.
+
 ## 0. Alcance del conector (requisito previo)
 
 - URL del conector personalizado, limitada a este proyecto y a la base de datos:
