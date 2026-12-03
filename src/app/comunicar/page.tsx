@@ -22,8 +22,9 @@ export default function Comunicar() {
             className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto"
             data-testid="comunicar-no-disponible"
           >
-            La recepción de incidencias todavía no está activada. Se abrirá en cuanto estén
-            configurados el servidor y la información de privacidad.
+            <strong>Próxima activación.</strong> Estamos terminando de poner en marcha la recepción
+            de incidencias. Muy pronto podrás comunicar aquí las barreras que encuentres. Mientras
+            tanto, puedes consultar el mapa.
           </p>
         )}
       </div>

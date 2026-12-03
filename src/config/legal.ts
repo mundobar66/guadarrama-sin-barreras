@@ -20,14 +20,19 @@ export type DatosLegales = {
   conservacionFotosRechazadasDias: number | null;
 };
 
+/**
+ * Datos comunicados por la dirección del proyecto en GSB-018 (3/12/2026) como propuesta de
+ * VXG. Su publicación queda sujeta a la autorización de la fusión de la PR que los incorpora.
+ * No se indica forma jurídica, domicilio ni NIF (no facilitados).
+ */
 const PENDIENTES: DatosLegales = {
-  responsable: null,
+  responsable: 'Vecinos por Guadarrama (VXG)',
   formaJuridica: null,
-  correoPrivacidad: null,
+  correoPrivacidad: 'secretariageneralvxg@gmail.com',
   domicilio: null,
   nif: null,
-  conservacionContactosDias: null,
-  conservacionFotosRechazadasDias: null,
+  conservacionContactosDias: 365,
+  conservacionFotosRechazadasDias: 30,
 };
 
 /**
