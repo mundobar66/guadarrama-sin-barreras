@@ -26,7 +26,7 @@ Procedimiento para la sesión de Claude Code que tenga conectado el conector de 
    `select clave, valor, aprobado_por_vxg from gsb.configuracion where clave like 'conservacion_%';`
    (esperado: contactos 365 y fotos rechazadas 30, ambos con `aprobado_por_vxg = false`).
 3. El archivo `supabase/manual/05-intervencion-unica.sql` (versión 3, GSB-047; 310 líneas) tiene
-   SHA-256 `abe18d9df1256bf95ca34fea67a9bb8e49fb46212d62cd4a35ada0a7e1fad634`
+   SHA-256 `48c17dafc624c5e83a5c969b1b51803fca28c176ddcfd8e6b225164374fcdf83`
    (`sha256sum supabase/manual/05-intervencion-unica.sql`). La versión 1 (`99d57dd`, que fijaba
    90 días aprobados) y la versión 2 (`52b84c1`, que no limpiaba la revocación al reactivar) quedan **anuladas**: la aprobación por VXG no está acreditada.
 

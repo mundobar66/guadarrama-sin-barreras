@@ -1,5 +1,5 @@
 -- =============================================================================
--- GSB-046 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · VERSIÓN 2 · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-047 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · VERSIÓN 3 · proyecto gfijpxokvfbekuqxyjgm
 --
 -- CÓMO EJECUTARLO (UNA SOLA VEZ):
 --   Supabase → proyecto guadarrama-sin-barreras (gfijpxokvfbekuqxyjgm) → SQL Editor →
