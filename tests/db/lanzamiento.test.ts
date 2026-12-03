@@ -277,3 +277,20 @@ describe('moderación de fotos de punta a punta', () => {
     });
   });
 });
+
+describe('plazos de conservación aprobados por VXG (GSB-023)', () => {
+  it('contactos 90 días y fotos rechazadas 30 días, ambos aprobados', async () => {
+    await enTransaccion(async (c) => {
+      const filas = await admin<{ clave: string; valor: number; aprobado_por_vxg: boolean }>(
+        c,
+        `select clave, valor, aprobado_por_vxg from gsb.configuracion
+         where clave in ('conservacion_contactos_dias', 'conservacion_fotos_rechazadas_dias')
+         order by clave`,
+      );
+      expect(filas).toEqual([
+        { clave: 'conservacion_contactos_dias', valor: 90, aprobado_por_vxg: true },
+        { clave: 'conservacion_fotos_rechazadas_dias', valor: 30, aprobado_por_vxg: true },
+      ]);
+    });
+  });
+});

@@ -130,7 +130,7 @@ describe('administradores', () => {
         c,
         `select detalles from gsb.auditoria where accion = 'actualizar_configuracion'`,
       );
-      expect(audit!.detalles.anterior).toBe(365);
+      expect(audit!.detalles.anterior).toBe(90);
       expect(audit!.detalles.nuevo).toBe(180);
     });
   });
