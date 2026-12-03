@@ -4,17 +4,18 @@
 
 Plataforma ciudadana de accesibilidad de Guadarrama. Una iniciativa de **Vecinos por Guadarrama (VXG)**.
 
-> ⚠️ **Versión en desarrollo (0.1.0-dev).** La web todavía no recoge incidencias. Los
+> ⚠️ **Versión en desarrollo (0.2.0-dev).** La web todavía no recoge incidencias. Los
 > contenidos son provisionales.
 
 - Web publicada (versión en desarrollo): <https://mundobar66.github.io/guadarrama-sin-barreras/>
-- Estado: F0 cerrada; **F1 — Datos y seguridad** en revisión (ver [`docs/hoja-de-ruta.md`](docs/hoja-de-ruta.md))
+- Estado: F0 y F1 cerradas; **F2 — Mapa público** en revisión (ver [`docs/hoja-de-ruta.md`](docs/hoja-de-ruta.md))
 
 ## Tecnología
 
 Next.js (exportación estática) · TypeScript estricto · Tailwind CSS · GitHub Pages.
 Capa de datos (F1): migraciones SQL para Supabase/PostgreSQL con RLS, probadas en local.
-En fases posteriores: Supabase real, Leaflet y OpenStreetMap.
+Mapa público (F2): Leaflet y OpenStreetMap, con listado accesible equivalente.
+Pendiente: conexión con un proyecto real de Supabase.
 
 ## Puesta en marcha
 

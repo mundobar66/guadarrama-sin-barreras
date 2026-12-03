@@ -54,7 +54,21 @@ tests/e2e/                  Playwright + axe-core (escritorio y móvil)
 - Detalle: [`modelo-de-datos.md`](modelo-de-datos.md), [`permisos.md`](permisos.md),
   [`seguridad.md`](seguridad.md) y ADR-0009 a ADR-0014.
 
-## Prevista (fases F2–F6, no implementada)
+## Mapa público (F2, implementado)
+
+- `src/components/incidencias/`:
+  - `ExploradorIncidencias`: carga, filtros, recuento, leyenda, mapa y listado;
+  - `MapaIncidencias` (Leaflet, solo cliente) y `MapaCargable` (`next/dynamic`, `ssr: false`);
+  - `ListadoIncidencias`, el **equivalente accesible** del mapa;
+  - `FichaIncidencia` (`/incidencia/?id=`);
+  - `FiltrosIncidencias`, `Leyenda` e `IconoEstado`.
+- `src/lib/incidencias/`: cliente de la API RPC con validación de respuestas (`api.ts`), filtros,
+  catálogos (coherentes con las migraciones, con su prueba correspondiente) y formato de fechas.
+- `src/config/datos.ts`: URL y clave pública de Supabase (`NEXT_PUBLIC_*`). Sin configurar, el
+  mapa se muestra vacío con un aviso.
+- Detalle en ADR-0015 a ADR-0017.
+
+## Prevista (fases F3–F6, no implementada)
 
 ```
 Navegador

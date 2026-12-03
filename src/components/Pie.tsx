@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { sitio } from '@/config/site';
+import { LogoVXG } from './LogoVXG';
 
 export function Pie() {
   return (
     <footer className="zona-oscura mt-auto bg-azul-900 text-blanco">
       <div className="contenedor grid gap-8 py-10 md:grid-cols-3">
         <div>
-          <p className="text-lg font-bold">{sitio.nombre}</p>
+          <span className="inline-block rounded-lg bg-blanco p-2">
+            <LogoVXG className="w-24" alt={`Logotipo de ${sitio.promotor}`} />
+          </span>
+          <p className="mt-3 text-lg font-bold">{sitio.nombre}</p>
           <p className="mt-2 text-sm">
             Una iniciativa de {sitio.promotor} ({sitio.promotorSiglas}).
           </p>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { lemaTexto, sitio } from '@/config/site';
-import { LogoReservado } from './LogoReservado';
+import { LogoVXG } from './LogoVXG';
 import { NavegacionPrincipal } from './NavegacionPrincipal';
 
 export function Cabecera() {
@@ -11,7 +11,7 @@ export function Cabecera() {
           href="/"
           className="flex min-w-0 flex-1 items-center gap-3 text-tinta no-underline hover:text-tinta lg:flex-none"
         >
-          <LogoReservado />
+          <LogoVXG className="w-[52px] sm:w-16" />
           <span className="flex min-w-0 flex-col">
             <span className="text-base leading-tight font-bold [overflow-wrap:normal] text-azul-900 min-[360px]:text-lg sm:text-xl">
               {sitio.nombre}

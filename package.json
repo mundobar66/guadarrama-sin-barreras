@@ -1,6 +1,6 @@
 {
   "name": "guadarrama-sin-barreras",
-  "version": "0.1.0-dev",
+  "version": "0.2.0-dev",
   "private": true,
   "description": "Plataforma ciudadana de accesibilidad de Guadarrama. Una iniciativa de Vecinos por Guadarrama.",
   "license": "UNLICENSED",
@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:pruebas": "NEXT_PUBLIC_SUPABASE_URL=https://datos-prueba.invalid NEXT_PUBLIC_SUPABASE_ANON_KEY=clave-publica-de-prueba next build",
     "serve": "node scripts/serve-static.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -18,11 +19,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
-    "check": "npm run lint && npm run typecheck && npm run format:check && npm run test && npm run build && npm run test:e2e",
+    "check": "npm run lint && npm run typecheck && npm run format:check && npm run test && npm run build:pruebas && npm run test:e2e",
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:preparar": "node scripts/db/preparar-bd.mjs"
   },
   "dependencies": {
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -34,6 +37,8 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/leaflet": "^1.9.23",
+    "@types/leaflet.markercluster": "^1.5.6",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",

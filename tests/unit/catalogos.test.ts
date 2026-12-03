@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  CATEGORIAS,
+  INFO_ESTADOS,
+  LIMITES_MUNICIPIO,
+  NOMBRES_PERFILES,
+} from '@/lib/incidencias/catalogos';
+import { ESTADOS_PUBLICOS, PERFILES } from '@/lib/incidencias/tipos';
+
+const sql = (f: string) => readFileSync(resolve(__dirname, '../../supabase/migrations', f), 'utf8');
+const fundamentos = sql('20261203100000_fundamentos.sql');
+const incidencias = sql('20261203100100_incidencias.sql');
+
+describe('los catálogos de la web coinciden con las migraciones (F1)', () => {
+  it('categorías: mismos identificadores, nombres y orden', () => {
+    const bloque = incidencias.slice(incidencias.indexOf('insert into gsb.categorias'));
+    const filas = [...bloque.matchAll(/\('([a-z-]+)', '([^']+)', (\d+)\)/g)].map(
+      ([, slug, nombre]) => ({ slug, nombre }),
+    );
+    expect(filas).toEqual(CATEGORIAS);
+    expect(CATEGORIAS).toHaveLength(15);
+  });
+
+  it('estados públicos = gsb.estados_publicos()', () => {
+    const m = incidencias.match(/estados_publicos\(\)[\s\S]*?select array\[([^\]]+)\]/);
+    const enSql = [...m![1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
+    expect(enSql).toEqual([...ESTADOS_PUBLICOS]);
+    expect(Object.keys(INFO_ESTADOS)).toEqual([...ESTADOS_PUBLICOS]);
+  });
+
+  it('perfiles = enum gsb.perfil_accesibilidad', () => {
+    const m = fundamentos.match(/create type gsb\.perfil_accesibilidad as enum \(([\s\S]*?)\);/);
+    const enSql = [...m![1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
+    expect(enSql).toEqual([...PERFILES]);
+    expect(Object.keys(NOMBRES_PERFILES)).toEqual([...PERFILES]);
+  });
+
+  it('límites del mapa = limites_municipio de la configuración', () => {
+    const m = fundamentos.match(
+      /'\{"lat_min": ([\d.-]+), "lat_max": ([\d.-]+), "lng_min": ([\d.-]+), "lng_max": ([\d.-]+)\}'/,
+    );
+    expect(m!.slice(1).map(Number)).toEqual([
+      LIMITES_MUNICIPIO.latMin,
+      LIMITES_MUNICIPIO.latMax,
+      LIMITES_MUNICIPIO.lngMin,
+      LIMITES_MUNICIPIO.lngMax,
+    ]);
+  });
+});

@@ -45,8 +45,11 @@ jobs:
       - name: Pruebas unitarias (incluye contraste de colores)
         run: npm test
 
-      - name: Build estático
-        run: npm run build
+      # Compilación de PRUEBAS: apunta a un servidor de datos ficticio (.invalid) que las
+      # pruebas e2e interceptan con datos sintéticos. La web publicada se compila sin datos
+      # (deploy.yml), así que estos datos nunca llegan a producción.
+      - name: Build estático (pruebas)
+        run: npm run build:pruebas
 
       - name: Instalar Chromium para Playwright
         run: npx playwright install --with-deps chromium

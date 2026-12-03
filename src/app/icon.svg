@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Favicon SIMPLIFICADO a partir del logotipo de VXG (autorizado en GSB-010):
+       círculo azul y marca de verificación verde. Colores aproximados, no oficiales. -->
+  <circle cx="28" cy="34" r="26" fill="#0187c4" stroke="#016593" stroke-width="3"/>
+  <circle cx="46" cy="22" r="14" fill="#7ab323" stroke="#ffffff" stroke-width="3"/>
+  <path d="M39.5 22.5l4.5 4.5 8.5-9.5" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

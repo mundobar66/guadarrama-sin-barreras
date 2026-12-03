@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('el idioma del documento es español', async ({ page }) => {
   await page.goto('./');
@@ -11,12 +11,32 @@ test('identifica la versión en desarrollo y no se indexa', async ({ page }) => 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });
 
-test('muestra los espacios reservados del logotipo y del mapa', async ({ page }) => {
+test('muestra el logotipo oficial en la cabecera y en el pie, y el mapa', async ({ page }) => {
   await page.goto('./');
+  for (const zona of ['banner', 'contentinfo'] as const) {
+    const logo = page.getByRole(zona).getByRole('img', { name: /Vecinos por Guadarrama/ });
+    await expect(logo).toBeVisible();
+    expect(
+      await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    ).toBe(true);
+  }
   await expect(
-    page.getByRole('img', { name: /espacio reservado para el logotipo/i }),
+    page.getByRole('heading', { level: 2, name: 'Mapa de barreras de Guadarrama' }),
   ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Mapa de barreras de Guadarrama' })).toBeVisible();
+  await expect(page.getByTestId('mapa-leaflet')).toBeVisible();
+});
+
+test('el favicon y el icono de Apple existen bajo la ruta base', async ({ page, request }) => {
+  await page.goto('./');
+  const hrefs = await page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!));
+  expect(hrefs.length).toBeGreaterThanOrEqual(2);
+  for (const href of hrefs) {
+    expect(href).toMatch(/^\/guadarrama-sin-barreras\//);
+    const r = await request.get(new URL(href, page.url()).toString());
+    expect(r.status(), href).toBe(200);
+  }
 });
 
 test('los recursos se sirven bajo la ruta base', async ({ page }) => {
@@ -93,7 +113,7 @@ test('escritorio: la navegación está visible sin botón de menú', async ({ pa
 for (const ancho of [320, 800, 1024]) {
   test(`sin desbordamiento horizontal a ${ancho} px (WCAG 1.4.10)`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 700 });
-    for (const ruta of ['./', 'proyecto/', 'accesibilidad/']) {
+    for (const ruta of ['./', 'proyecto/', 'accesibilidad/', 'incidencia/?id=GSB-2026-000007']) {
       await page.goto(ruta);
       // Ningún elemento visible de la cabecera puede salirse del viewport.
       const fuera = await page.evaluate(() =>
