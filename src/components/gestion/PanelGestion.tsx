@@ -408,6 +408,8 @@ function FichaModeracion({
   alTerminar: () => void;
 }) {
   const [fotos, setFotos] = useState<FotoModeracion[]>([]);
+  // null = cargando; true = cargadas sin error; false = error al cargarlas.
+  const [fotosCargadas, setFotosCargadas] = useState<boolean | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [version, setVersion] = useState(0);
   const [comentario, setComentario] = useState('');
@@ -418,7 +420,11 @@ function FichaModeracion({
     const creadas: string[] = [];
     void (async () => {
       const sb = cliente();
-      const { data } = await sb.rpc('fotos_moderacion', { p_incidencia: inc.id });
+      const { data, error } = await sb.rpc('fotos_moderacion', { p_incidencia: inc.id });
+      if (error) {
+        if (vivo) setFotosCargadas(false);
+        return;
+      }
       const lista = (data as FotoModeracion[] | null) ?? [];
       const mapa: Record<string, string> = {};
       for (const f of lista) {
@@ -433,6 +439,7 @@ function FichaModeracion({
       if (vivo) {
         setFotos(lista);
         setUrls(mapa);
+        setFotosCargadas(true);
       }
     })();
     return () => {
@@ -442,7 +449,12 @@ function FichaModeracion({
   }, [inc.id, version]);
 
   const aprobadas = fotos.filter((f) => f.estado_moderacion === 'aprobada').length;
-  const pendientes = fotos.filter((f) => f.estado_moderacion === 'pendiente').length;
+  // Mientras no se hayan cargado las fotos, se usa el recuento de la bandeja: nunca se ofrece
+  // «Publicar sin fotografías» con fotos pendientes que aún no se ven.
+  const pendientes =
+    fotosCargadas === true
+      ? fotos.filter((f) => f.estado_moderacion === 'pendiente').length
+      : Math.max(inc.fotos_pendientes, 0);
   const necesitaSinFoto = aprobadas === 0 && !inc.foto_no_aportada;
 
   return (
@@ -527,12 +539,22 @@ function FichaModeracion({
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
         />
-        {pendientes > 0 ? <p>Modera primero las fotografías pendientes.</p> : null}
+        {fotosCargadas === null ? (
+          <p role="status">Cargando las fotografías…</p>
+        ) : fotosCargadas === false ? (
+          <p role="alert">
+            No se han podido cargar las fotografías. Recarga la página antes de publicar.
+          </p>
+        ) : pendientes > 0 ? (
+          <p>Modera primero las fotografías pendientes.</p>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             className="boton boton-primario"
-            disabled={ocupado || pendientes > 0 || comentario.trim().length < 3}
+            disabled={
+              ocupado || fotosCargadas !== true || pendientes > 0 || comentario.trim().length < 3
+            }
             onClick={() =>
               void ejecutar(async () => {
                 const sb = cliente();

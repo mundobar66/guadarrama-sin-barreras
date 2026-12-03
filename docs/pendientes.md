@@ -41,7 +41,14 @@ declara conformidad con WCAG 2.2 AA**.
 ## Lanzamiento F3 (GSB-012-URG)
 
 - **P-23** Añadir Cloudflare Turnstile al formulario de comunicación (ADR-0018).
-- **P-24** Programar `gsb.purgar_datos_caducados()` (pg_cron o una Edge Function programada).
-- **P-25** Datos legales confirmados por VXG en `src/config/legal.ts`. Sin ellos, el formulario no se activa.
-- **P-26** Proyecto real de Supabase: credencial de la API de gestión rechazada (401) y posible
-  límite de 2 proyectos gratuitos activos.
+- **P-24** ~~Programar `gsb.purgar_datos_caducados()`~~ Resuelto en la migración
+  `20261203130000_revision_pr5.sql` (pg_cron, diaria). **Pendiente de aplicar en producción.**
+- **P-25** ~~Datos legales confirmados por VXG~~ Resuelto (GSB-023): VXG, secretariageneralvxg@gmail.com,
+  contactos 90 días, fotos rechazadas 30 días.
+- **P-26** Proyecto real creado (GSB-016). El token de la API de gestión no tiene `database_read` ni
+  `database_write`: las migraciones `20261203120000` y `20261203130000` y el rol de administración
+  (`supabase/manual/03-gsb-023.sql` y `04-revision-pr5.sql`) están **pendientes de aplicar en producción**.
+- **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
+  `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
+  300 envíos/hora si la cabecera usada se pudiera falsear.
+- **P-28** Subir la longitud mínima de contraseña de 6 a 12 (requiere `project_admin_write`).

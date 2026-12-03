@@ -49,9 +49,29 @@ paso_proyecto() {
   llamar GET /projects | jq --arg n "$NOMBRE" '.[] | select(.name == $n) | {nombre: .name, ref: .id, region, estado: .status}'
 }
 
+# Sin argumentos solo actúa sobre un proyecto vacío (sin el esquema gsb): las migraciones no
+# son idempotentes. En un proyecto ya preparado hay que indicar qué archivos aplicar, p. ej.:
+#   desplegar.sh migraciones 20261203130000_revision_pr5.sql
 paso_migraciones() {
-  local ref=$1
-  for f in "$RAIZ"/supabase/migrations/*.sql; do
+  local ref=$1; shift
+  local archivos=()
+  if (($#)); then
+    for n in "$@"; do
+      [[ -f "$RAIZ/supabase/migrations/$n" ]] || { echo "✗ No existe la migración $n" >&2; exit 1; }
+      archivos+=("$RAIZ/supabase/migrations/$n")
+    done
+  else
+    local existe
+    existe=$(jq -n --arg q "select to_regnamespace('gsb') is not null as hay" '{query: $q}' |
+      llamar POST "/projects/$ref/database/query" -H 'Content-Type: application/json' --data-binary @- |
+      jq -r '.[0].hay')
+    if [[ $existe != false ]]; then
+      echo "✗ El proyecto ya tiene el esquema gsb: indica las migraciones nuevas que hay que aplicar." >&2
+      exit 1
+    fi
+    archivos=("$RAIZ"/supabase/migrations/*.sql)
+  fi
+  for f in "${archivos[@]}"; do
     echo "→ Aplicando $(basename "$f")…"
     jq -n --rawfile q "$f" '{query: $q}' | llamar POST "/projects/$ref/database/query" \
       -H 'Content-Type: application/json' --data-binary @- >/dev/null
@@ -95,10 +115,14 @@ paso_clave() { # Solo claves PÚBLICAS: publishable o la anon heredada.
 
 case "${1:-}" in
   proyecto) paso_proyecto ;;
-  migraciones | api | auth | funciones | clave) "paso_$1" "$(ref_proyecto)" ;;
+  migraciones | api | auth | funciones | clave)
+    paso=$1; shift
+    ref=$(ref_proyecto) # asignación aparte: con set -e, un fallo aquí detiene el script
+    "paso_$paso" "$ref" "$@"
+    ;;
   todo)
     ref=$(ref_proyecto)
     paso_migraciones "$ref"; paso_api "$ref"; paso_auth "$ref"; paso_funciones "$ref"; paso_clave "$ref"
     ;;
-  *) echo "Uso: $0 proyecto|migraciones|api|auth|funciones|clave|todo" >&2; exit 2 ;;
+  *) echo "Uso: $0 proyecto|migraciones [archivo.sql…]|api|auth|funciones|clave|todo" >&2; exit 2 ;;
 esac

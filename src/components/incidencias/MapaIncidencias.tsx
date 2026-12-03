@@ -29,8 +29,27 @@ function prefiereMenosMovimiento(): boolean {
   );
 }
 
-/** Contenido de la ventana emergente, construido con nodos DOM (sin HTML inyectado). */
-function contenidoPopup(inc: IncidenciaPublica, individual: boolean): HTMLElement {
+/** Detalle público por código: una sola petición por incidencia mientras dure la página. */
+const detalles = new Map<string, ReturnType<typeof obtenerIncidencia>>();
+function detalleEnCache(codigo: string): ReturnType<typeof obtenerIncidencia> {
+  let promesa = detalles.get(codigo);
+  if (!promesa) {
+    promesa = obtenerIncidencia(codigo);
+    promesa.catch(() => detalles.delete(codigo));
+    detalles.set(codigo, promesa);
+  }
+  return promesa;
+}
+
+/**
+ * Contenido de la ventana emergente, construido con nodos DOM (sin HTML inyectado).
+ * `alCrecer` se llama cuando llegan las fotos, para recolocar la ventana y que no se corte.
+ */
+function contenidoPopup(
+  inc: IncidenciaPublica,
+  individual: boolean,
+  alCrecer: () => void,
+): HTMLElement {
   const div = document.createElement('div');
   div.className = 'popup-incidencia';
   const titulo = document.createElement('p');
@@ -53,17 +72,20 @@ function contenidoPopup(inc: IncidenciaPublica, individual: boolean): HTMLElemen
   const fotos = document.createElement('div');
   fotos.className = 'popup-fotos';
   div.append(fotos);
-  void obtenerIncidencia(inc.codigo)
+  void detalleEnCache(inc.codigo)
     .then((detalle) => {
-      for (const foto of detalle?.fotos.slice(0, 2) ?? []) {
+      const lista = detalle?.fotos.slice(0, 2) ?? [];
+      for (const foto of lista) {
         const img = document.createElement('img');
         img.src = foto.url;
         img.alt = foto.textoAlternativo;
         img.loading = 'lazy';
         img.width = 240;
         img.height = 160;
+        img.addEventListener('load', alCrecer, { once: true });
         fotos.append(img);
       }
+      if (lista.length) alCrecer();
     })
     .catch(() => undefined);
   if (!individual) {
@@ -207,12 +229,15 @@ export default function MapaIncidencias({
         riseOnHover: true,
       });
       marcador.on('add', () => marcador.getElement()?.setAttribute('aria-label', nombre));
-      marcador.bindPopup(() => contenidoPopup(inc, individual), {
-        // Margen superior para no tapar los botones de zoom (WCAG 2.5.8).
-        autoPanPaddingTopLeft: L.point(24, 110),
-        autoPanPaddingBottomRight: L.point(24, 24),
-        maxHeight: 240,
-      });
+      marcador.bindPopup(
+        () => contenidoPopup(inc, individual, () => marcador.getPopup()?.update()),
+        {
+          // Margen superior para no tapar los botones de zoom (WCAG 2.5.8).
+          autoPanPaddingTopLeft: L.point(24, 110),
+          autoPanPaddingBottomRight: L.point(24, 24),
+          maxHeight: 240,
+        },
+      );
       marcadores.current.set(inc.codigo, marcador);
       g.addLayer(marcador);
     }

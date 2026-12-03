@@ -294,3 +294,54 @@ describe('plazos de conservación aprobados por VXG (GSB-023)', () => {
     });
   });
 });
+
+describe('refuerzos de la revisión de la PR #5 (GSB-025)', () => {
+  it('no se puede marcar «sin foto» mientras queden fotos pendientes de moderar', async () => {
+    await enTransaccion(async (c) => {
+      const mod = await crearMiembro(c, 'moderador');
+      const inc = (await enviar(c)).filas[0]!;
+      await como(c, SERVICIO, `select api.servidor_registrar_foto($1, $2)`, [
+        inc.incidencia_id,
+        `${inc.incidencia_id}/p.jpg`,
+      ]);
+      const r = await como(c, moderador(mod), `select api.marcar_sin_foto($1, $2)`, [
+        inc.incidencia_id,
+        'PRUEBA sin fotos',
+      ]);
+      expect(r.error?.message).toMatch(/pendientes de moderar/);
+      const pub = await como(c, moderador(mod), `select api.cambiar_estado($1, 'publicada', $2)`, [
+        inc.incidencia_id,
+        'PRUEBA',
+      ]);
+      expect(pub.error).not.toBeNull();
+    });
+  });
+
+  it('la purga periódica borra la huella de envíos de más de un día', async () => {
+    await enTransaccion(async (c) => {
+      await enviar(c, '203.0.113.20');
+      await enviar(c, '203.0.113.21');
+      await admin(
+        c,
+        `update gsb.envios_recientes set creado_en = now() - interval '2 days'
+         where ctid = (select ctid from gsb.envios_recientes limit 1)`,
+      );
+      const [res] = await admin<{ r: { envios_recientes: number } }>(
+        c,
+        `select gsb.purgar_datos_caducados() as r`,
+      );
+      expect(res!.r.envios_recientes).toBe(1);
+      expect(await admin(c, `select 1 from gsb.envios_recientes`)).toHaveLength(1);
+    });
+  });
+
+  it('el límite de envíos toma un bloqueo para evitar carreras', async () => {
+    await enTransaccion(async (c) => {
+      const [f] = await admin<{ def: string }>(
+        c,
+        `select pg_get_functiondef('api.servidor_registrar_incidencia'::regproc) as def`,
+      );
+      expect(f!.def).toContain('pg_advisory_xact_lock');
+    });
+  });
+});

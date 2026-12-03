@@ -25,8 +25,10 @@ const ORIGENES = (entorno('GSB_ORIGENES') ?? 'https://mundobar66.github.io,http:
   .map((o) => o.trim());
 
 const MAX_FOTOS = 6;
-const MAX_BYTES_FOTO = 8 * 1024 * 1024;
-const MAX_BYTES_TOTAL = 40 * 1024 * 1024;
+// No puede superar el límite del bucket fotos-publicas (5 MiB): si no, la foto nunca podría
+// aprobarse (aprobar-foto la copia allí tal cual). El navegador ya la reduce a 2048 px.
+const MAX_BYTES_FOTO = 5 * 1024 * 1024;
+const MAX_BYTES_TOTAL = MAX_FOTOS * MAX_BYTES_FOTO;
 
 // Copia de los catálogos de la base de datos (una prueba unitaria comprueba que coinciden).
 const CATEGORIAS = new Set([
@@ -240,6 +242,16 @@ function json(cuerpo: unknown, estado: number, cors: HeadersInit): Response {
   });
 }
 
+/**
+ * Clave del cliente para el límite de envíos (la IP nunca se guarda: se seudonimiza).
+ * Se usa el primer valor de `x-forwarded-for`, comprobado en producción. Ese valor puede venir
+ * del propio cliente: está pendiente verificar si el proxy de Supabase entrega otra cabecera
+ * fiable (P-27). Mientras tanto, el límite global por hora y la moderación previa acotan el abuso.
+ */
+export function identificarCliente(cabeceras: Headers): string {
+  return (cabeceras.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
+}
+
 export async function atender(peticion: Request): Promise<Response> {
   const cors = cabecerasCors(peticion.headers.get('origin'));
   if (peticion.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -290,7 +302,7 @@ export async function atender(peticion: Request): Promise<Response> {
       fotos.push(limpiarJpeg(new Uint8Array(await archivo.arrayBuffer())));
     }
 
-    const cliente = (peticion.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
+    const cliente = identificarCliente(peticion.headers);
     const [fila] = await rpc<
       { incidencia_id: string; codigo_publico: string; codigo_seguimiento: string }[]
     >('servidor_registrar_incidencia', {

@@ -173,6 +173,19 @@ describe('enviar-incidencia', () => {
     expect(r.status).toBe(429);
   });
 
+  it('identifica al cliente por el primer valor de x-forwarded-for', () => {
+    const h = (c: Record<string, string>) => modulo.identificarCliente(new Headers(c));
+    expect(h({ 'x-forwarded-for': '198.51.100.9, 10.0.0.1' })).toBe('198.51.100.9');
+    expect(h({})).toBe('');
+  });
+
+  it('rechaza fotografías de más de 5 MiB (límite del bucket público)', async () => {
+    const grande = new Uint8Array(5 * 1024 * 1024 + 1);
+    grande.set(JPEG);
+    const r = await modulo.atender(peticion(DATOS_OK, [grande]));
+    expect(r.status).toBe(413);
+  });
+
   it('responde a OPTIONS (CORS) y no admite GET', async () => {
     const pre = await modulo.atender(
       new Request('https://x.invalid', { method: 'OPTIONS', headers: { origin: ORIGEN } }),
