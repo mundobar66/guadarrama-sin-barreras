@@ -26,6 +26,7 @@ const TABLAS_GSB = [
   'comprobaciones',
   'historial_estados',
   'intentos_seguimiento',
+  'envios_recientes',
 ];
 
 const FUNCIONES_EQUIPO = [
@@ -39,6 +40,8 @@ const FUNCIONES_EQUIPO = [
   `api.asignar_rol(gen_random_uuid(), 'administrador')`,
   `api.revocar_rol(gen_random_uuid())`,
   `api.actualizar_configuracion('max_fotos_por_tipo', '100')`,
+  `api.fotos_moderacion(gen_random_uuid())`,
+  `api.marcar_sin_foto(gen_random_uuid(), 'motivo')`,
 ];
 
 describe('RLS activado en todas las tablas', () => {

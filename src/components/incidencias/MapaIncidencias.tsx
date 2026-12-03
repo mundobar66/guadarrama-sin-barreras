@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { basePath } from '@/config/base-path';
 import { CENTRO_MAPA, INFO_ESTADOS, LIMITES_MUNICIPIO } from '@/lib/incidencias/catalogos';
 import type { IncidenciaPublica } from '@/lib/incidencias/tipos';
+import { obtenerIncidencia } from '@/lib/incidencias/api';
 import { htmlMarcador } from './IconoEstado';
 
 export type PropsMapa = {
@@ -43,6 +44,28 @@ function contenidoPopup(inc: IncidenciaPublica, individual: boolean): HTMLElemen
     lugar.textContent = inc.referenciaLugar;
     div.append(lugar);
   }
+  const descripcion = document.createElement('p');
+  descripcion.className = 'popup-descripcion';
+  descripcion.textContent =
+    inc.descripcion.length > 280 ? `${inc.descripcion.slice(0, 277).trimEnd()}…` : inc.descripcion;
+  div.append(descripcion);
+  // Fotografías aprobadas: se cargan al abrir la ventana (solo las públicas y moderadas).
+  const fotos = document.createElement('div');
+  fotos.className = 'popup-fotos';
+  div.append(fotos);
+  void obtenerIncidencia(inc.codigo)
+    .then((detalle) => {
+      for (const foto of detalle?.fotos.slice(0, 2) ?? []) {
+        const img = document.createElement('img');
+        img.src = foto.url;
+        img.alt = foto.textoAlternativo;
+        img.loading = 'lazy';
+        img.width = 240;
+        img.height = 160;
+        fotos.append(img);
+      }
+    })
+    .catch(() => undefined);
   if (!individual) {
     const enlace = document.createElement('a');
     enlace.href = `${basePath}/incidencia/?id=${encodeURIComponent(inc.codigo)}`;
@@ -185,7 +208,10 @@ export default function MapaIncidencias({
       });
       marcador.on('add', () => marcador.getElement()?.setAttribute('aria-label', nombre));
       marcador.bindPopup(() => contenidoPopup(inc, individual), {
-        autoPanPadding: L.point(24, 24),
+        // Margen superior para no tapar los botones de zoom (WCAG 2.5.8).
+        autoPanPaddingTopLeft: L.point(24, 110),
+        autoPanPaddingBottomRight: L.point(24, 24),
+        maxHeight: 240,
       });
       marcadores.current.set(inc.codigo, marcador);
       g.addLayer(marcador);

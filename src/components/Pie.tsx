@@ -35,6 +35,14 @@ export function Pie() {
                 Accesibilidad
               </Link>
             </li>
+            <li>
+              <Link
+                href="/privacidad/"
+                className="inline-flex min-h-8 items-center text-blanco hover:text-blanco"
+              >
+                Privacidad
+              </Link>
+            </li>
           </ul>
         </nav>
 
@@ -42,10 +50,6 @@ export function Pie() {
           <h2 className="text-base font-bold">Estado</h2>
           <p className="mt-2">
             Versión en desarrollo {sitio.version} · Fase {sitio.fase}.
-          </p>
-          <p className="mt-2">
-            El aviso legal y la política de privacidad se publicarán con los datos que facilite{' '}
-            {sitio.promotorSiglas}.
           </p>
         </div>
       </div>

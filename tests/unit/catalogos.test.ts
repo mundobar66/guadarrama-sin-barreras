@@ -49,3 +49,16 @@ describe('los catálogos de la web coinciden con las migraciones (F1)', () => {
     ]);
   });
 });
+
+describe('la Edge Function de recepción usa los mismos catálogos', () => {
+  const funcion = readFileSync(
+    resolve(__dirname, '../../supabase/functions/enviar-incidencia/index.ts'),
+    'utf8',
+  );
+  const lista = (nombre: string) => {
+    const m = funcion.match(new RegExp(`const ${nombre} = new Set\\(\\[([\\s\\S]*?)\\]\\);`));
+    return [...m![1]!.matchAll(/'([a-z_-]+)'/g)].map((x) => x[1]);
+  };
+  it('categorías', () => expect(lista('CATEGORIAS')).toEqual(CATEGORIAS.map((c) => c.slug)));
+  it('perfiles', () => expect(lista('PERFILES')).toEqual([...PERFILES]));
+});

@@ -6,10 +6,10 @@ import { NavegacionPrincipal } from './NavegacionPrincipal';
 export function Cabecera() {
   return (
     <header className="relative border-b border-borde-suave bg-blanco">
-      <div className="contenedor flex items-center gap-3 py-3 lg:gap-6">
+      <div className="contenedor flex items-center gap-3 py-3 xl:gap-6">
         <Link
           href="/"
-          className="flex min-w-0 flex-1 items-center gap-3 text-tinta no-underline hover:text-tinta lg:flex-none"
+          className="flex min-w-0 flex-1 items-center gap-3 text-tinta no-underline hover:text-tinta xl:flex-none"
         >
           <LogoVXG className="w-[52px] sm:w-16" />
           <span className="flex min-w-0 flex-col">
@@ -21,7 +21,7 @@ export function Cabecera() {
             </span>
           </span>
         </Link>
-        <div className="shrink-0 lg:ml-auto">
+        <div className="shrink-0 xl:ml-auto">
           <NavegacionPrincipal />
         </div>
       </div>

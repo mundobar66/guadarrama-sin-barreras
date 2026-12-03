@@ -1,4 +1,4 @@
-import { conexionDatos } from '@/config/datos';
+import { cabecerasClavePublica, conexionDatos } from '@/config/datos';
 import { LIMITES_MUNICIPIO } from './catalogos';
 import {
   ESTADOS_PUBLICOS,
@@ -51,8 +51,7 @@ export async function llamarRpc(
     respuesta = await fetchFn(`${conexion.url}/rest/v1/rpc/${funcion}`, {
       method: 'POST',
       headers: {
-        apikey: conexion.claveAnonima,
-        Authorization: `Bearer ${conexion.claveAnonima}`,
+        ...cabecerasClavePublica(conexion.claveAnonima),
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'Content-Profile': 'api',

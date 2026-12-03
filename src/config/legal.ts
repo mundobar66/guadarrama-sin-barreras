@@ -1,0 +1,46 @@
+/**
+ * Datos legales para la información de privacidad.
+ *
+ * SOLO se rellenan con datos CONFIRMADOS POR VXG (CLAUDE.md: no se inventan datos legales ni
+ * se asume la forma jurídica). Mientras `responsable` o `correoPrivacidad` sean `null`, el
+ * formulario de comunicación NO se activa y la página de privacidad lo indica.
+ */
+export type DatosLegales = {
+  /** Denominación del responsable del tratamiento, tal como VXG quiere que aparezca. */
+  responsable: string | null;
+  /** Forma jurídica, solo si VXG decide indicarla. */
+  formaJuridica: string | null;
+  /** Correo para ejercer los derechos y para consultas de privacidad. */
+  correoPrivacidad: string | null;
+  /** Domicilio y NIF: solo si VXG quiere publicarlos. */
+  domicilio: string | null;
+  nif: string | null;
+  /** Plazos de conservación aprobados por VXG (días). */
+  conservacionContactosDias: number | null;
+  conservacionFotosRechazadasDias: number | null;
+};
+
+const PENDIENTES: DatosLegales = {
+  responsable: null,
+  formaJuridica: null,
+  correoPrivacidad: null,
+  domicilio: null,
+  nif: null,
+  conservacionContactosDias: null,
+  conservacionFotosRechazadasDias: null,
+};
+
+/**
+ * Solo en la compilación de PRUEBAS (`npm run build:pruebas`, API ficticia, ADR-0017) se
+ * inyectan datos legales claramente ficticios desde `tests/datos-prueba/legal.json` (vía
+ * next.config), para poder probar el formulario. En producción no existen en el código.
+ */
+const DE_PRUEBA = process.env.NEXT_PUBLIC_GSB_DATOS_LEGALES_PRUEBA;
+
+export const datosLegales: DatosLegales = DE_PRUEBA
+  ? { ...PENDIENTES, ...(JSON.parse(DE_PRUEBA) as Partial<DatosLegales>) }
+  : PENDIENTES;
+
+export function legalConfirmado(d: DatosLegales = datosLegales): boolean {
+  return Boolean(d.responsable?.trim() && d.correoPrivacidad?.trim());
+}

@@ -9,8 +9,8 @@ export function AvisoDesarrollo() {
       data-testid="aviso-desarrollo"
     >
       <p className="contenedor py-2 text-sm">
-        <strong>Versión en desarrollo ({sitio.version}).</strong> Esta web está en construcción y
-        todavía no recoge incidencias. Los contenidos son provisionales.
+        <strong>Versión en desarrollo ({sitio.version}).</strong> Esta web está en construcción:
+        algunas funciones y contenidos son provisionales.
       </p>
     </div>
   );

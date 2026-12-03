@@ -37,3 +37,11 @@ declara conformidad con WCAG 2.2 AA**.
 | P-20 | Pruebas manuales del mapa con lectores de pantalla (NVDA, VoiceOver, **TalkBack**) y con zoom al 400 % (forma parte de P-02 y P-03)                                                                                                                                      | Accesibilidad               | F6               |
 | P-21 | Pruebas e2e del mapa en **Firefox** y **WebKit** (forma parte de P-01)                                                                                                                                                                                                   | Pruebas                     | Antes de F6      |
 | P-22 | Conectar la web a Supabase real (`NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en las variables de GitHub Actions) cuando exista el proyecto (P-12)                                                                                                       | Acción humana               | Tras P-12        |
+
+## Lanzamiento F3 (GSB-012-URG)
+
+- **P-23** Añadir Cloudflare Turnstile al formulario de comunicación (ADR-0018).
+- **P-24** Programar `gsb.purgar_datos_caducados()` (pg_cron o una Edge Function programada).
+- **P-25** Datos legales confirmados por VXG en `src/config/legal.ts`. Sin ellos, el formulario no se activa.
+- **P-26** Proyecto real de Supabase: credencial de la API de gestión rechazada (401) y posible
+  límite de 2 proyectos gratuitos activos.

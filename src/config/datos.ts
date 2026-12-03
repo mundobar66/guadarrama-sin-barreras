@@ -15,3 +15,16 @@ export const conexionDatos = {
   claveAnonima,
   configurada: /^https:\/\/[a-z0-9.-]+$/i.test(url) && claveAnonima.length > 0,
 } as const;
+
+/** URL de las Edge Functions (recepción de incidencias y aprobación de fotos). */
+export const urlFunciones = `${url}/functions/v1`;
+
+/**
+ * Cabeceras de la clave pública. Las claves nuevas (`sb_publishable_…`) no son JWT y solo van
+ * en `apikey`; las antiguas (`anon`, JWT) también se envían como `Authorization: Bearer`.
+ */
+export function cabecerasClavePublica(clave: string = claveAnonima): Record<string, string> {
+  return clave.startsWith('eyJ')
+    ? { apikey: clave, Authorization: `Bearer ${clave}` }
+    : { apikey: clave };
+}
