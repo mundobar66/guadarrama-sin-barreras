@@ -95,12 +95,20 @@ paso_auth() { # Sin registro abierto; TOTP activado; redirecciones solo al sitio
     jq '{site_url, disable_signup, mfa_totp_enroll_enabled, mfa_totp_verify_enabled, password_min_length}'
 }
 
-paso_funciones() { # verify_jwt=false: enviar-incidencia es pública; aprobar-foto valida el JWT por sí misma.
-  local ref=$1
-  for fn in enviar-incidencia aprobar-foto; do
-    echo "→ Desplegando la función $fn…"
+# enviar-incidencia es pública (verify_jwt=false; protegida por validación, límites y moderación).
+# aprobar-foto exige JWT en la pasarela (verify_jwt=true) y además comprueba rol y MFA.
+paso_funciones() {
+  local ref=$1; shift
+  local fn jwt
+  for fn in ${*:-enviar-incidencia aprobar-foto}; do
+    case $fn in
+      enviar-incidencia) jwt=false ;;
+      aprobar-foto) jwt=true ;;
+      *) echo "✗ Función desconocida: $fn" >&2; exit 1 ;;
+    esac
+    echo "→ Desplegando la función $fn (verify_jwt=$jwt)…"
     llamar POST "/projects/$ref/functions/deploy?slug=$fn" \
-      -F "metadata={\"entrypoint_path\":\"index.ts\",\"name\":\"$fn\",\"verify_jwt\":false};type=application/json" \
+      -F "metadata={\"entrypoint_path\":\"index.ts\",\"name\":\"$fn\",\"verify_jwt\":$jwt};type=application/json" \
       -F "file=@$RAIZ/supabase/functions/$fn/index.ts;filename=index.ts;type=application/typescript" |
       jq '{slug, version, status}'
   done
