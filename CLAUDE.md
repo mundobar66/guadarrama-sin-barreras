@@ -20,6 +20,20 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 - No contrates servicios, no introduzcas credenciales reales, no publiques datos personales y no
   modifiques otros repositorios.
 
+## Comunicación (instrucciones permanentes del usuario)
+
+1. Usa **siempre el español** en todas las comunicaciones: descripción de las operaciones,
+   mensajes de progreso, explicaciones técnicas, decisiones, errores, advertencias y resultados
+   de pruebas (incluidas las descripciones de los comandos que se ejecutan).
+2. El usuario quiere **observar y entender en tiempo real** lo que se está haciendo: anuncia
+   brevemente cada operación antes de ejecutarla e informa de su resultado.
+3. Mantén en inglés **solo** los comandos, nombres técnicos y elementos de código que lo requieran.
+4. Entrega siempre los informes, resultados, preguntas y solicitudes de autorización en **un único
+   bloque de código Markdown** con botón de copiar, cuando la interfaz lo permita.
+5. Si hace falta intervención humana, da instrucciones pensadas **preferentemente para un teléfono
+   Android** (navegador Chrome; si la app de GitHub no ofrece la opción, indicar «Versión para
+   ordenador»).
+
 ## Reglas de contenido y producto
 
 - **No inventes ni modifiques el logotipo de VXG.** Usa `src/components/LogoReservado.tsx`
