@@ -22,10 +22,11 @@
 -- =============================================================================
 begin;
 
--- Huella de todas las incidencias antes de empezar (para comprobar que no cambian).
+-- Huella de incidencias, fotografías y contactos antes de empezar (no deben cambiar).
 create temp table gsb_huella_inicial on commit drop as
-  select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) as huella, count(*) as n
-  from gsb.incidencias i;
+  select (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) as incidencias,
+         (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
+         (select md5(coalesce(string_agg(c::text, '|' order by c.incidencia_id), '')) from gsb.contactos c) as contactos;
 
 -- 1-3. Cuenta, plazos y rol ------------------------------------------------------
 do $$
@@ -212,7 +213,7 @@ select 4, 'Fotos rechazadas: 30 días, aprobado por VXG',
 union all
 select 5, 'marcar_sin_foto: refuerzo, SECURITY DEFINER y search_path vacío',
        pg_get_functiondef(p.oid) like '%pendientes de moderar%'
-       and p.prosecdef and p.proconfig = array['search_path=""']
+       and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
 union all
 select 6, 'marcar_sin_foto: solo authenticated (no anon ni PUBLIC)',
@@ -224,7 +225,7 @@ select 6, 'marcar_sin_foto: solo authenticated (no anon ni PUBLIC)',
 union all
 select 7, 'servidor_registrar_incidencia: bloqueo, SECURITY DEFINER y search_path vacío',
        pg_get_functiondef(p.oid) like '%pg_advisory_xact_lock%'
-       and p.prosecdef and p.proconfig = array['search_path=""']
+       and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'api.servidor_registrar_incidencia(text, text, text, numeric, numeric, text[], gsb.perfil_accesibilidad[], text, boolean, text, text, text, text, boolean)'::regprocedure
 union all
 select 8, 'servidor_registrar_incidencia: solo service_role',
@@ -236,7 +237,7 @@ select 8, 'servidor_registrar_incidencia: solo service_role',
 union all
 select 9, 'purgar_datos_caducados: incluye la huella de envíos, SECURITY DEFINER y search_path vacío',
        pg_get_functiondef(p.oid) like '%envios_recientes%'
-       and p.prosecdef and p.proconfig = array['search_path=""']
+       and p.prosecdef and p.proconfig = array['search_path=""'] and p.proacl is not null
   from pg_proc p where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
 union all
 select 10, 'purgar_datos_caducados: solo service_role',
@@ -250,15 +251,17 @@ union all
 select 11, 'pg_cron instalado',
        exists (select 1 from pg_extension where extname = 'pg_cron')
 union all
-select 12, 'Tarea gsb-purga-diaria programada (03:17 UTC) y activa',
-       (xpath('//n/text()', query_to_xml(
-          'select count(*) as n from cron.job where jobname = ''gsb-purga-diaria''
-             and schedule = ''17 3 * * *'' and command = ''select gsb.purgar_datos_caducados()''
-             and active', false, false, '')))[1]::text = '1'
+select 12, 'Tarea gsb-purga-diaria única, programada (03:17 UTC), activa y en esta base',
+       (select count(*) = 1 from cron.job where jobname = 'gsb-purga-diaria')
+       and exists (select 1 from cron.job where jobname = 'gsb-purga-diaria'
+                   and schedule = '17 3 * * *' and command = 'select gsb.purgar_datos_caducados()'
+                   and active and database = current_database())
 union all
-select 13, 'Ninguna incidencia modificada ni publicada',
-       (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i)
-       = (select huella from gsb_huella_inicial);
+select 13, 'Incidencias, fotografías y contactos sin ningún cambio',
+       (select (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) = h.incidencias
+           and (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) = h.fotos
+           and (select md5(coalesce(string_agg(c::text, '|' order by c.incidencia_id), '')) from gsb.contactos c) = h.contactos
+        from gsb_huella_inicial h);
 
 do $$
 declare
