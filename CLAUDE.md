@@ -7,8 +7,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 
 - La **dirección técnica y la supervisión** las ejerce ChatGPT a través del usuario. Cada fase
   necesita **autorización expresa** (documentos `GSB-NNN`). No empieces una fase sin ella.
-- Estado actual: **F0 aprobada provisionalmente (GSB-004)**, con el cierre pendiente de comprobar el
-  despliegue. F1 **no autorizada** todavía. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
+- Estado actual: **F0 cerrada (GSB-008)**. **F1 «Datos y seguridad» autorizada (GSB-008)**,
+  implementada y pendiente de revisión (GSB-009). F2 **no autorizada**. No crear el proyecto real
+  de Supabase sin autorización. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
   código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo
@@ -61,6 +62,12 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   única barrera de seguridad, Edge Functions y Cloudflare Turnstile. Leaflet + OpenStreetMap como
   componente de cliente (`next/dynamic` con `ssr: false`).
 - La clave `service_role` de Supabase **nunca** va al navegador ni al repositorio.
+- Capa de datos (F1): `supabase/migrations/`. Tablas en el esquema `gsb` (no expuesto) y RPC en `api`.
+  Nada de privilegios de escritura para `anon` ni `authenticated`; toda escritura mediante
+  funciones `SECURITY DEFINER` con `set search_path = ''`. Detalle en `docs/modelo-de-datos.md`,
+  `docs/permisos.md` y `docs/seguridad.md`.
+- **Todo cambio de SQL va en una migración nueva** (nunca se editan migraciones ya fusionadas) y
+  **con sus pruebas** en `tests/db/`.
 
 ## Accesibilidad (objetivo WCAG 2.2 AA)
 
@@ -86,6 +93,7 @@ npm test               # Vitest (unitarias + contraste)
 npm run build          # exportación estática en out/
 npm run test:e2e       # Playwright + axe sobre out/ (requiere build previo)
 npm run check          # todo lo anterior en orden
+npm run test:db        # pruebas de la base de datos (PostgreSQL local; ver docs/desarrollo-en-la-nube.md)
 ```
 
 - Playwright está **fijado en 1.63.0**, con `overrides.playwright-core`, para coincidir con el

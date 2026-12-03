@@ -46,12 +46,20 @@ tests/e2e/                  Playwright + axe-core (escritorio y móvil)
 - `trailingSlash: true` genera `ruta/index.html`, compatible con Pages.
 - `basePath` y `assetPrefix` salen de `NEXT_PUBLIC_BASE_PATH`.
 
-## Prevista (fases F1–F6, no implementada)
+## Capa de datos (F1, implementada y probada en local; sin proyecto real de Supabase)
+
+- Migraciones SQL versionadas en `supabase/migrations/` (`AAAAMMDDHHMMSS_nombre.sql`).
+- Esquema privado `gsb` (tablas) y esquema `api` (funciones RPC), el único que se expone.
+- Escritura solo mediante funciones `SECURITY DEFINER`; RLS en todas las tablas.
+- Detalle: [`modelo-de-datos.md`](modelo-de-datos.md), [`permisos.md`](permisos.md),
+  [`seguridad.md`](seguridad.md) y ADR-0009 a ADR-0014.
+
+## Prevista (fases F2–F6, no implementada)
 
 ```
 Navegador
   ├─ teselas ─────────────> OpenStreetMap (atribución obligatoria)
-  ├─ lectura pública ─────> Supabase PostgREST: vista pública (security_invoker) / RPC restringida
+  ├─ lectura pública ─────> Supabase PostgREST: funciones RPC del esquema `api` (F1)
   ├─ envío anónimo ───────> Edge Function `enviar-incidencia`
   │                          Turnstile + honeypot + límite por IP con hash
   │                          → inserción con service role
@@ -63,9 +71,8 @@ Navegador
 
 Puntos de seguridad que ya se han tenido en cuenta (ver `docs/requisitos.md`):
 
-- **Vistas públicas:** se crearán con `security_invoker = true` o como funciones `SECURITY DEFINER`
-  con columnas y filas acotadas de forma explícita. Habrá pruebas que comprueben que no se puede
-  eludir RLS.
-- **Seguimiento:** habrá un código privado aleatorio (≥128 bits) separado del código público
-  secuencial. Solo se guarda su hash.
-- **Panel:** RLS que exige `aal2` (MFA) para cualquier operación del panel.
+- **Lectura pública:** funciones `SECURITY DEFINER` del esquema `api` con columnas y filas acotadas
+  de forma explícita (implementado en F1, con pruebas).
+- **Seguimiento:** código privado aleatorio de 128 bits, separado del código público secuencial.
+  Solo se guarda su hash (implementado en F1).
+- **Panel:** toda operación del equipo exige `aal2` (MFA) (implementado en F1; la interfaz, en F4).
