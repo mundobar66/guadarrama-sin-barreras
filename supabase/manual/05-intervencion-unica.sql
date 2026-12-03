@@ -1,43 +1,72 @@
 -- =============================================================================
--- GSB-028 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN (proyecto gfijpxokvfbekuqxyjgm)
--- Pegar ENTERO en Supabase → SQL Editor → New query → Run. Una sola vez.
--- Sustituye a 03-gsb-023.sql + 04-revision-pr5.sql. Todo o nada (una transacción).
---   1) Verifica que existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com.
---   2) Plazos aprobados por VXG: contactos 90 días, fotos rechazadas 30 días.
---   3) Rol «administrador» para esa cuenta (TOTP se exige al entrar en /gestion/).
---   4) Refuerzos de la revisión de la PR #5 y purga diaria con pg_cron.
---   5) Muestra una tabla de verificación: todas las filas deben decir «OK».
+-- GSB-030 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · proyecto gfijpxokvfbekuqxyjgm
+--
+-- CÓMO EJECUTARLO (UNA SOLA VEZ):
+--   Supabase → proyecto guadarrama-sin-barreras → SQL Editor → New query →
+--   pegar ESTE ARCHIVO COMPLETO → Run.
+--
+-- RESULTADO ESPERADO: una tabla de 14 filas, todas con «OK», y como última fila
+--   «INTERVENCIÓN COMPLETADA | OK».
+--   Si aparece un ERROR, NO se ha aplicado nada (ROLLBACK completo): copiar el mensaje.
+--
+-- QUÉ HACE (todo o nada, en una transacción):
+--   1. Verifica que existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com.
+--   2. Plazos aprobados por VXG: contactos 90 días y fotos rechazadas 30 días
+--      (cada UPDATE debe afectar exactamente a una fila).
+--   3. Rol «administrador» para esa cuenta (TOTP obligatorio al entrar en /gestion/).
+--   4. Refuerzos de la revisión de la PR #5 (migración 20261203130000).
+--   5. Purga diaria con pg_cron: la tarea «gsb-purga-diaria» debe quedar activa.
+--   6. Verifica, ANTES del COMMIT, permisos y seguridad de las funciones reemplazadas,
+--      y que no se ha modificado ninguna incidencia. Cualquier fallo aborta todo.
+-- No crea usuarios, no envía invitaciones, no publica ni modifica incidencias.
 -- =============================================================================
 begin;
 
+-- Huella de todas las incidencias antes de empezar (para comprobar que no cambian).
+create temp table gsb_huella_inicial on commit drop as
+  select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) as huella, count(*) as n
+  from gsb.incidencias i;
+
+-- 1-3. Cuenta, plazos y rol ------------------------------------------------------
 do $$
+declare
+  v_n integer;
 begin
   if not exists (select 1 from auth.users
                  where id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
                    and lower(email) = 'secretariageneralvxg@gmail.com') then
-    raise exception 'No existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com: no se ha cambiado nada';
+    raise exception 'ABORTADO: no existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com';
+  end if;
+
+  update gsb.configuracion
+  set valor = '90', aprobado_por_vxg = true, actualizado_en = now(),
+      descripcion = 'Días que se conservan los datos de contacto tras cerrar la incidencia. Aprobado por VXG (GSB-023).'
+  where clave = 'conservacion_contactos_dias';
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then
+    raise exception 'ABORTADO: conservacion_contactos_dias actualizó % filas (se esperaba 1)', v_n;
+  end if;
+
+  update gsb.configuracion
+  set valor = '30', aprobado_por_vxg = true, actualizado_en = now(),
+      descripcion = 'Días que se conservan las fotografías rechazadas antes de eliminarlas. Aprobado por VXG (GSB-023).'
+  where clave = 'conservacion_fotos_rechazadas_dias';
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then
+    raise exception 'ABORTADO: conservacion_fotos_rechazadas_dias actualizó % filas (se esperaba 1)', v_n;
+  end if;
+
+  insert into gsb.miembros_equipo (usuario_id, rol)
+  values ('5875ea41-68c7-471b-a847-5ce5f0fc54af', 'administrador')
+  on conflict (usuario_id) do update set rol = excluded.rol, activo = true;
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then
+    raise exception 'ABORTADO: la asignación del rol afectó a % filas (se esperaba 1)', v_n;
   end if;
 end
 $$;
 
-update gsb.configuracion
-set valor = '90',
-    aprobado_por_vxg = true,
-    descripcion = 'Días que se conservan los datos de contacto tras cerrar la incidencia. Aprobado por VXG (GSB-023).',
-    actualizado_en = now()
-where clave = 'conservacion_contactos_dias';
-
-update gsb.configuracion
-set valor = '30',
-    aprobado_por_vxg = true,
-    descripcion = 'Días que se conservan las fotografías rechazadas antes de eliminarlas. Aprobado por VXG (GSB-023).',
-    actualizado_en = now()
-where clave = 'conservacion_fotos_rechazadas_dias';
-
-insert into gsb.miembros_equipo (usuario_id, rol)
-values ('5875ea41-68c7-471b-a847-5ce5f0fc54af', 'administrador')
-on conflict (usuario_id) do update set rol = excluded.rol, activo = true;
-
+-- 4. Refuerzos de la revisión de la PR #5 (idéntico a la migración 20261203130000) -----
 create or replace function api.marcar_sin_foto(p_incidencia uuid, p_motivo text)
 returns void
 language plpgsql security definer set search_path = '' as $$
@@ -149,48 +178,108 @@ begin
 end
 $$;
 
-
--- -----------------------------------------------------------------------------
--- P-24 · Purga diaria (03:17 UTC) de los datos caducados: contactos (90 días tras el
--- cierre), fotos rechazadas (30 días), intentos de seguimiento y huella de envíos.
--- Solo donde pg_cron está disponible (Supabase); en PostgreSQL local no se programa.
--- -----------------------------------------------------------------------------
+-- 5. Purga diaria con pg_cron (obligatoria: si no se puede programar, se aborta) ----
 do $$
 begin
-  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
-    create extension if not exists pg_cron;
-    perform cron.schedule('gsb-purga-diaria', '17 3 * * *',
-      'select gsb.purgar_datos_caducados()');
+  if not exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    raise exception 'ABORTADO: la extensión pg_cron no está disponible en este proyecto';
+  end if;
+  create extension if not exists pg_cron;
+  perform cron.schedule('gsb-purga-diaria', '17 3 * * *', 'select gsb.purgar_datos_caducados()');
+end
+$$;
+
+-- 6. Verificaciones ANTES del COMMIT ---------------------------------------------
+create temp table gsb_verificacion (orden integer, comprobacion text, ok boolean) on commit preserve rows;
+
+insert into gsb_verificacion
+select 1, 'Cuenta secretariageneralvxg@gmail.com (5875ea41-…) existe',
+       exists (select 1 from auth.users where id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
+               and lower(email) = 'secretariageneralvxg@gmail.com')
+union all
+select 2, 'Rol administrador activo (una sola fila)',
+       (select count(*) = 1 from gsb.miembros_equipo
+        where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
+          and rol = 'administrador' and activo)
+union all
+select 3, 'Contactos: 90 días, aprobado por VXG',
+       exists (select 1 from gsb.configuracion where clave = 'conservacion_contactos_dias'
+               and valor #>> '{}' = '90' and aprobado_por_vxg)
+union all
+select 4, 'Fotos rechazadas: 30 días, aprobado por VXG',
+       exists (select 1 from gsb.configuracion where clave = 'conservacion_fotos_rechazadas_dias'
+               and valor #>> '{}' = '30' and aprobado_por_vxg)
+union all
+select 5, 'marcar_sin_foto: refuerzo, SECURITY DEFINER y search_path vacío',
+       pg_get_functiondef(p.oid) like '%pendientes de moderar%'
+       and p.prosecdef and p.proconfig = array['search_path=""']
+  from pg_proc p where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
+union all
+select 6, 'marcar_sin_foto: solo authenticated (no anon ni PUBLIC)',
+       has_function_privilege('authenticated', 'api.marcar_sin_foto(uuid, text)', 'execute')
+       and not has_function_privilege('anon', 'api.marcar_sin_foto(uuid, text)', 'execute')
+       and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                       where p.oid = 'api.marcar_sin_foto(uuid, text)'::regprocedure
+                         and a.grantee = 0)
+union all
+select 7, 'servidor_registrar_incidencia: bloqueo, SECURITY DEFINER y search_path vacío',
+       pg_get_functiondef(p.oid) like '%pg_advisory_xact_lock%'
+       and p.prosecdef and p.proconfig = array['search_path=""']
+  from pg_proc p where p.oid = 'api.servidor_registrar_incidencia(text, text, text, numeric, numeric, text[], gsb.perfil_accesibilidad[], text, boolean, text, text, text, text, boolean)'::regprocedure
+union all
+select 8, 'servidor_registrar_incidencia: solo service_role',
+       has_function_privilege('service_role', p.oid, 'execute')
+       and not has_function_privilege('anon', p.oid, 'execute')
+       and not has_function_privilege('authenticated', p.oid, 'execute')
+       and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)
+  from pg_proc p where p.oid = 'api.servidor_registrar_incidencia(text, text, text, numeric, numeric, text[], gsb.perfil_accesibilidad[], text, boolean, text, text, text, text, boolean)'::regprocedure
+union all
+select 9, 'purgar_datos_caducados: incluye la huella de envíos, SECURITY DEFINER y search_path vacío',
+       pg_get_functiondef(p.oid) like '%envios_recientes%'
+       and p.prosecdef and p.proconfig = array['search_path=""']
+  from pg_proc p where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
+union all
+select 10, 'purgar_datos_caducados: solo service_role',
+       has_function_privilege('service_role', 'gsb.purgar_datos_caducados()', 'execute')
+       and not has_function_privilege('anon', 'gsb.purgar_datos_caducados()', 'execute')
+       and not has_function_privilege('authenticated', 'gsb.purgar_datos_caducados()', 'execute')
+       and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                       where p.oid = 'gsb.purgar_datos_caducados()'::regprocedure
+                         and a.grantee = 0)
+union all
+select 11, 'pg_cron instalado',
+       exists (select 1 from pg_extension where extname = 'pg_cron')
+union all
+select 12, 'Tarea gsb-purga-diaria programada (03:17 UTC) y activa',
+       (xpath('//n/text()', query_to_xml(
+          'select count(*) as n from cron.job where jobname = ''gsb-purga-diaria''
+             and schedule = ''17 3 * * *'' and command = ''select gsb.purgar_datos_caducados()''
+             and active', false, false, '')))[1]::text = '1'
+union all
+select 13, 'Ninguna incidencia modificada ni publicada',
+       (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i)
+       = (select huella from gsb_huella_inicial);
+
+do $$
+declare
+  v_fallos text;
+  v_total integer;
+begin
+  select count(*), string_agg(orden || '. ' || comprobacion, '; ' order by orden) filter (where ok is not true)
+  into v_total, v_fallos from gsb_verificacion;
+  if v_total <> 13 then
+    raise exception 'ABORTADO: se esperaban 13 verificaciones y hay %', v_total;
+  end if;
+  if v_fallos is not null then
+    raise exception 'ABORTADO (ROLLBACK completo). Verificaciones fallidas: %', v_fallos;
   end if;
 end
 $$;
 
+insert into gsb_verificacion values (14, 'INTERVENCIÓN COMPLETADA', true);
+
 commit;
 
--- Verificación (todas las filas deben decir OK)
-select 'Cuenta y rol administrador' as comprobacion,
-       case when exists (select 1 from gsb.miembros_equipo
-                         where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
-                           and rol = 'administrador' and activo) then 'OK' else 'FALLO' end as resultado
-union all
-select 'Contactos 90 días aprobados',
-       case when exists (select 1 from gsb.configuracion where clave = 'conservacion_contactos_dias'
-                         and valor #>> '{}' = '90' and aprobado_por_vxg) then 'OK' else 'FALLO' end
-union all
-select 'Fotos rechazadas 30 días aprobados',
-       case when exists (select 1 from gsb.configuracion where clave = 'conservacion_fotos_rechazadas_dias'
-                         and valor #>> '{}' = '30' and aprobado_por_vxg) then 'OK' else 'FALLO' end
-union all
-select 'Refuerzo marcar_sin_foto',
-       case when pg_get_functiondef('api.marcar_sin_foto'::regproc) like '%pendientes de moderar%'
-            then 'OK' else 'FALLO' end
-union all
-select 'Límite de envíos con bloqueo',
-       case when pg_get_functiondef('api.servidor_registrar_incidencia'::regproc) like '%pg_advisory_xact_lock%'
-            then 'OK' else 'FALLO' end
-union all
-select 'Purga diaria programada (pg_cron)',
-       case when to_regclass('cron.job') is null then 'FALLO: pg_cron no disponible'
-            when (xpath('//n/text()', query_to_xml(
-                   'select count(*) as n from cron.job where jobname = ''gsb-purga-diaria'' and active',
-                   false, false, '')))[1]::text = '1' then 'OK' else 'FALLO' end;
+-- Resultado que debe verse: 14 filas, todas «OK».
+select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado
+from gsb_verificacion order by orden;

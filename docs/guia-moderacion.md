@@ -8,7 +8,7 @@ Dirección del panel: <https://mundobar66.github.io/guadarrama-sin-barreras/gest
 1. La cuenta existe en Supabase Auth y tiene contraseña propia (la eligió la persona titular
    desde la invitación; nadie más la conoce).
 2. La cuenta figura en `gsb.miembros_equipo` con el rol `administrador`
-   (`supabase/manual/03-gsb-023.sql`). Sin este paso, el panel muestra «Sin permisos».
+   (`supabase/manual/05-intervencion-unica.sql`). Sin este paso, el panel muestra «Sin permisos».
 3. Una app de autenticación en el móvil: Google Authenticator, Microsoft Authenticator u otra
    compatible con TOTP.
 

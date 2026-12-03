@@ -1,3 +1,4 @@
+-- ⚠ SUSTITUIDO por 05-intervencion-unica.sql (GSB-030). No ejecutar este archivo.
 -- =============================================================================
 -- GSB-023 · Ejecutar UNA vez en el SQL Editor del proyecto guadarrama-sin-barreras.
 -- 1) Plazos de conservación aprobados por VXG (migración 20261203120000).

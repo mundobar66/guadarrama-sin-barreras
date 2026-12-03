@@ -47,7 +47,7 @@ declara conformidad con WCAG 2.2 AA**.
   contactos 90 días, fotos rechazadas 30 días.
 - **P-26** Proyecto real creado (GSB-016). El token de la API de gestión no tiene `database_read` ni
   `database_write`: las migraciones `20261203120000` y `20261203130000` y el rol de administración
-  (`supabase/manual/03-gsb-023.sql` y `04-revision-pr5.sql`) están **pendientes de aplicar en producción**.
+  (`supabase/manual/05-intervencion-unica.sql`) están **pendientes de aplicar en producción**.
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.

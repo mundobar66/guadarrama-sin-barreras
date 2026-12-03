@@ -126,7 +126,10 @@ $$;
 -- -----------------------------------------------------------------------------
 do $$
 begin
-  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+  -- pg_cron solo puede instalarse en la base indicada por cron.database_name
+  -- (en Supabase, «postgres»); en cualquier otra base se omite.
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron')
+     and coalesce(current_setting('cron.database_name', true), 'postgres') = current_database() then
     create extension if not exists pg_cron;
     perform cron.schedule('gsb-purga-diaria', '17 3 * * *',
       'select gsb.purgar_datos_caducados()');

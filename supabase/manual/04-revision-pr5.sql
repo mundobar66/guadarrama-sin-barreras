@@ -1,3 +1,4 @@
+-- ⚠ SUSTITUIDO por 05-intervencion-unica.sql (GSB-030). No ejecutar este archivo.
 -- =============================================================================
 -- GSB-025 · Refuerzos de la revisión de la PR #5. Ejecutar UNA vez en producción, después
 -- de 03-gsb-023.sql. Contenido idéntico a la migración 20261203130000_revision_pr5.sql.
