@@ -22,6 +22,19 @@ o desde la app móvil, sin necesidad de un ordenador local.
 - Para ver la web: `npm run build && npm run serve`, que sirve en
   `http://127.0.0.1:4173/guadarrama-sin-barreras/`. Claude puede hacer capturas con Playwright.
 
+## Base de datos local (F1)
+
+PostgreSQL 16 está instalado en el contenedor, pero no arrancado. En cada sesión nueva:
+
+```bash
+sudo service postgresql start
+sudo -u postgres psql -c "alter user postgres password 'postgres'"
+npm run test:db          # pruebas de seguridad de la base de datos
+npm run db:preparar      # base gsb_desarrollo con las migraciones aplicadas (opcional)
+```
+
+La contraseña `postgres` solo vale para este contenedor desechable; no es una credencial real.
+
 ## Secretos (fases futuras)
 
 - `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` son públicas por diseño. Irán en

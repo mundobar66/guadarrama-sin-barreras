@@ -45,6 +45,12 @@ Se aprueban para cuando se autorice la F1, **que todavía no está autorizada**:
 - **No se crea todavía el proyecto real de Supabase.** No se contratan servicios de pago.
 - Las categorías y estados del informe inicial quedan aprobados **provisionalmente** y podrán
   ampliarse. Las categorías deberán incluir también **barreras sensoriales y cognitivas**.
+- **Catálogo inicial de categorías (GSB-008, provisional y ampliable):** Aceras y pavimentos ·
+  Vados y rebajes · Escalones y ausencia de rampas · Rampas inadecuadas · Obstáculos en la vía
+  pública · Pasos de peatones · Aparcamientos PMR · Accesos a edificios públicos · Paradas y
+  transporte público · Parques y espacios públicos · Señalización e iluminación · Barreras visuales ·
+  Barreras auditivas · Barreras cognitivas y de comprensión · Otras. Una incidencia puede tener
+  **varias categorías y varios perfiles afectados** sin duplicarse.
 - El plazo de conservación de los datos personales será **configurable** y queda pendiente de
   aprobación legal.
 - Se mantiene la separación entre administradores y moderadores.

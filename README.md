@@ -7,13 +7,14 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Una iniciativa de **Vecinos
 > ⚠️ **Versión en desarrollo (0.1.0-dev).** La web todavía no recoge incidencias. Los
 > contenidos son provisionales.
 
-- URL prevista: <https://mundobar66.github.io/guadarrama-sin-barreras/> (cuando se active GitHub Pages)
-- Estado: fase **F0 — Cimientos** (ver [`docs/hoja-de-ruta.md`](docs/hoja-de-ruta.md))
+- Web publicada (versión en desarrollo): <https://mundobar66.github.io/guadarrama-sin-barreras/>
+- Estado: F0 cerrada; **F1 — Datos y seguridad** en revisión (ver [`docs/hoja-de-ruta.md`](docs/hoja-de-ruta.md))
 
 ## Tecnología
 
 Next.js (exportación estática) · TypeScript estricto · Tailwind CSS · GitHub Pages.
-En fases posteriores: Supabase, Leaflet y OpenStreetMap.
+Capa de datos (F1): migraciones SQL para Supabase/PostgreSQL con RLS, probadas en local.
+En fases posteriores: Supabase real, Leaflet y OpenStreetMap.
 
 ## Puesta en marcha
 
@@ -23,6 +24,7 @@ Requiere Node 22.
 npm ci
 npm run dev        # http://localhost:3000/guadarrama-sin-barreras/
 npm run check      # lint, tipos, formato, pruebas, build y e2e
+npm run test:db    # pruebas de la base de datos (requiere PostgreSQL local)
 ```
 
 ## Documentación
@@ -31,6 +33,9 @@ npm run check      # lint, tipos, formato, pruebas, build y e2e
 | ---------------------------------------------------------------- | -------------------------------------------------- |
 | [`CLAUDE.md`](CLAUDE.md)                                         | Instrucciones permanentes del proyecto             |
 | [`docs/arquitectura.md`](docs/arquitectura.md)                   | Arquitectura implementada y prevista               |
+| [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md)             | Tablas, códigos y ciclo de vida (F1)               |
+| [`docs/permisos.md`](docs/permisos.md)                           | Matriz de permisos (F1)                            |
+| [`docs/seguridad.md`](docs/seguridad.md)                         | Procedimientos de seguridad y riesgos residuales   |
 | [`docs/requisitos.md`](docs/requisitos.md)                       | Requisitos aprobados por la dirección técnica      |
 | [`docs/sistema-de-diseno.md`](docs/sistema-de-diseno.md)         | Colores, componentes y reglas de accesibilidad     |
 | [`docs/pruebas.md`](docs/pruebas.md)                             | Estrategia de pruebas                              |
