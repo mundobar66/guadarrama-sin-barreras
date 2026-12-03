@@ -1,0 +1,87 @@
+# CLAUDE.md — Instrucciones permanentes del proyecto
+
+**Guadarrama sin barreras** · _Detectar · Documentar · Solucionar_
+Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Guadarrama (VXG)**.
+
+## Gobernanza (obligatorio)
+
+- La **dirección técnica y la supervisión** las ejerce ChatGPT a través del usuario. Cada fase
+  necesita **autorización expresa** (documentos `GSB-NNN`). No empieces una fase sin ella.
+- Estado actual: **F0 completada, pendiente de revisión**. F1 **no autorizada** todavía. Consulta
+  `docs/hoja-de-ruta.md` antes de empezar cualquier trabajo.
+- Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
+  código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo
+  para copiarlo íntegro.
+- Los informes se numeran de forma correlativa: `GSB-003`, `GSB-004`, etc.
+- **No inventes resultados de pruebas.** Distingue "verificado" de "no verificado".
+- Trabaja en la rama de desarrollo asignada. **No fusiones con `main`** sin autorización.
+  Prepara una solicitud de incorporación de cambios (PR) para revisión.
+- No contrates servicios, no introduzcas credenciales reales, no publiques datos personales y no
+  modifiques otros repositorios.
+
+## Reglas de contenido y producto
+
+- **No inventes ni modifiques el logotipo de VXG.** Usa `src/components/LogoReservado.tsx`
+  hasta recibir el archivo oficial.
+- **No asumas la forma jurídica de VXG ni inventes datos legales** (NIF, domicilio, etc.).
+- **No introduzcas incidencias ficticias** que puedan confundirse con reales. En las pruebas, usa
+  datos claramente marcados como de prueba, en entornos que no sean de producción.
+- **No afirmes que se cumple WCAG 2.2 AA** hasta que se haya completado la auditoría manual.
+- Todo el término municipal, incluidas urbanizaciones y barrios periféricos.
+- Público destinatario: personas con discapacidad física, visual, auditiva o cognitiva, con
+  movilidad reducida, personas mayores y familias con carritos infantiles.
+- Las incidencias y fotos se **moderan siempre antes de publicarse**.
+- Distingue las actuaciones de VXG de las actuaciones **acreditadas** del Ayuntamiento. Nunca
+  marques una incidencia como "solucionada" sin comprobarlo.
+- La versión publicada se identifica como **versión en desarrollo** mientras `sitio.enDesarrollo` sea `true`.
+
+## Arquitectura (resumen; detalle en `docs/arquitectura.md`)
+
+- **Next.js (App Router) con `output: 'export'`** → GitHub Pages. No hay servidor: no uses rutas
+  API, Server Actions, middleware, ISR, `next/image` optimizado ni `cookies()`/`headers()`.
+- Para rutas dinámicas usa parámetros de consulta (`/incidencia/?id=`), no `[id]`.
+- `basePath` sale de `NEXT_PUBLIC_BASE_PATH` (por defecto `/guadarrama-sin-barreras`), con `trailingSlash: true`.
+  Usa siempre `next/link` o rutas relativas; nunca escribas a mano `/guadarrama-sin-barreras` en el código.
+- Fases futuras: Supabase (plan gratuito, sin mecanismos que eviten la pausa del proyecto), con RLS como
+  única barrera de seguridad, Edge Functions y Cloudflare Turnstile. Leaflet + OpenStreetMap como
+  componente de cliente (`next/dynamic` con `ssr: false`).
+- La clave `service_role` de Supabase **nunca** va al navegador ni al repositorio.
+
+## Accesibilidad (objetivo WCAG 2.2 AA)
+
+- HTML semántico, un solo `h1` por página, puntos de referencia, `lang="es"`.
+- Todo debe poder usarse con teclado y tener el foco visible (usa los estilos de `globals.css`; no quites `outline`).
+- Objetivos táctiles de al menos 24×24 px (recomendado 44×44).
+- Nunca transmitas información solo con color.
+- Colores: usa **solo los tokens** de `src/app/globals.css`. Si añades o cambias un color, añade el
+  par a `tests/unit/contraste.test.ts`.
+- El mapa necesitará siempre una **alternativa equivalente en listado** y una forma de elegir la
+  ubicación **sin arrastrar**.
+- Respeta `prefers-reduced-motion` y no impidas el zoom.
+
+## Comandos
+
+```bash
+npm ci                 # instalar dependencias
+npm run dev            # desarrollo (http://localhost:3000/guadarrama-sin-barreras/)
+npm run lint           # ESLint + jsx-a11y estricto
+npm run typecheck      # TypeScript estricto
+npm run format         # Prettier (con orden de clases Tailwind)
+npm test               # Vitest (unitarias + contraste)
+npm run build          # exportación estática en out/
+npm run test:e2e       # Playwright + axe sobre out/ (requiere build previo)
+npm run check          # todo lo anterior en orden
+```
+
+- Playwright está **fijado en 1.63.0**, con `overrides.playwright-core`, para coincidir con el
+  Chromium preinstalado en el entorno en la nube de Claude Code. No ejecutes `playwright install` allí.
+- TypeScript está fijado en **6.0.x** porque `eslint-config-next` 16 aún no admite TS 7.
+  ESLint, en 9.x por `eslint-plugin-jsx-a11y`.
+
+## Convenciones
+
+- Idioma: **español** en la interfaz, la documentación, los nombres de componentes y los commits.
+- Componentes en `src/components/` (PascalCase) y utilidades en `src/lib/`.
+- Configuración del sitio (nombre, lema, versión, navegación) en `src/config/site.ts`.
+- Cada decisión técnica relevante se registra en `docs/decisiones/` (ADR).
+- Antes de hacer commit: `npm run check` en verde.
