@@ -40,7 +40,7 @@ jobs:
           # Valores PÚBLICOS (URL del proyecto y clave publishable/anon). Se definen como
           # Variables del repositorio. Nunca la clave service_role.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://gfijpxokvfbekuqxyjgm.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Sb6G45jo4ogfdNTu3t3Ryw_is4CdzE_' }}
 
       - uses: actions/configure-pages@v5
 
