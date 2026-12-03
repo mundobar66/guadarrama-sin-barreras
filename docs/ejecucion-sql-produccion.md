@@ -27,8 +27,9 @@ Procedimiento para la sesión de Claude Code que tenga conectado el conector de 
    (esperado: contactos 365 y fotos rechazadas 30, ambos con `aprobado_por_vxg = false`).
 3. El archivo `supabase/manual/05-intervencion-unica.sql` (versión 4, GSB-048; 317 líneas) tiene
    SHA-256 `8a68046763d3b43bfbaaea45bf6086e9436d9f2f2e9641a7e58d72f15114a6de`
-   (`sha256sum supabase/manual/05-intervencion-unica.sql`). La versión 1 (`99d57dd`, que fijaba
-   90 días aprobados) , la versión 2 (`52b84c1`, que no limpiaba la revocación al reactivar) y la versión 3 (`efb4307`, con verificaciones de permisos incompletas) quedan **anuladas**: la aprobación por VXG no está acreditada.
+   (`sha256sum supabase/manual/05-intervencion-unica.sql`). Quedan **anuladas** la versión 1 (`99d57dd`: fijaba 90 días como aprobados, aprobación no
+   acreditada), la versión 2 (`52b84c1`: no limpiaba la revocación al reactivar) y la versión 3
+   (`efb4307`: verificaciones de permisos incompletas).
 
 La identidad del proyecto no se puede leer desde SQL (en todos los proyectos de Supabase la base
 se llama `postgres` y no hay ninguna variable con la referencia del proyecto). El script la
