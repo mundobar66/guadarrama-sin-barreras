@@ -64,13 +64,12 @@ describe('la Edge Function de recepción usa los mismos catálogos', () => {
 });
 
 describe('la información de privacidad coincide con la configuración de la base de datos', () => {
-  it('plazos de conservación de legal.ts = migración aprobada por VXG', async () => {
+  it('plazos de legal.ts = valores iniciales de la BD, y provisionales (sin aprobación de VXG)', async () => {
     const { datosLegales } = await import('@/config/legal');
-    const m = sql('20261203120000_conservacion_vxg.sql');
-    const valor = (clave: string) => {
-      const sentencia = m.split(';').find((x) => x.includes(`where clave = '${clave}'`))!;
-      return Number(/set valor = '(\d+)'/.exec(sentencia)![1]);
-    };
+    const m = sql('20261203100000_fundamentos.sql');
+    const valor = (clave: string) => Number(new RegExp(`\\('${clave}', '(\\d+)'`).exec(m)![1]);
+    // Ninguna migración aprueba los plazos: la web debe presentarlos como provisionales.
+    expect(datosLegales.plazosProvisionales).toBe(true);
     expect(datosLegales.conservacionContactosDias).toBe(valor('conservacion_contactos_dias'));
     expect(datosLegales.conservacionFotosRechazadasDias).toBe(
       valor('conservacion_fotos_rechazadas_dias'),

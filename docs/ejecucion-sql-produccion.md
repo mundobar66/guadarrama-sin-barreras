@@ -24,23 +24,31 @@ Procedimiento para la sesión de Claude Code que tenga conectado el conector de 
 1. Las herramientas del conector actúan sobre `gfijpxokvfbekuqxyjgm` y no hay herramientas de cuenta.
 2. Lectura: `select current_database(), version();` y
    `select clave, valor, aprobado_por_vxg from gsb.configuracion where clave like 'conservacion_%';`
-3. El archivo `supabase/manual/05-intervencion-unica.sql` del commit `99d57dd` tiene SHA-256
-   `ad6c13cd788b3b67fce4ff7eb6d8e45708dd063849968b372b503f14110bb2b0`
-   (`git show 99d57dd:supabase/manual/05-intervencion-unica.sql | sha256sum`).
+   (esperado: contactos 365 y fotos rechazadas 30, ambos con `aprobado_por_vxg = false`).
+3. El archivo `supabase/manual/05-intervencion-unica.sql` (versión 2, GSB-046; 305 líneas) tiene
+   SHA-256 `36a1037bfa080ae150639d84b2c220a0a722a7620b97f74cd8748f9a1c044d40`
+   (`sha256sum supabase/manual/05-intervencion-unica.sql`). La versión 1 (`99d57dd`, que fijaba
+   90 días aprobados) queda **anulada**: la aprobación por VXG no está acreditada.
+
+La identidad del proyecto no se puede leer desde SQL (en todos los proyectos de Supabase la base
+se llama `postgres` y no hay ninguna variable con la referencia del proyecto). El script la
+comprueba con una huella de datos propia de `gfijpxokvfbekuqxyjgm`: la incidencia de prueba
+`GSB-2026-000001` recibida el 2026-12-03 13:41:11.86226 UTC (dato público del seguimiento) y la
+existencia de `GSB-2026-000002`. Si no coincide, aborta antes de cambiar nada.
 
 ## 2. Ejecución (una sola vez)
 
 - Ejecutar el contenido íntegro del archivo, sin modificar, en **una única llamada** de
   ejecución de SQL (no como migración, para no partirlo ni alterarlo).
-- Exigir **14 filas «OK»**, incluida «INTERVENCIÓN COMPLETADA».
+- Exigir **15 filas «OK»** (14 verificaciones e «INTERVENCIÓN COMPLETADA»).
 - Ante **cualquier error**: detenerse, no repetir y comunicar el mensaje exacto (el script hace
   ROLLBACK completo).
 
 ## 3. Verificación posterior (solo lectura)
 
 - Ejecutar `supabase/manual/06-verificacion-solo-lectura.sql`
-  (SHA-256 `5df35081635550c801ff857fc928df2718fff9fa3be523c3f5f29ec9ae36692b`).
-- Exigir **6 filas «OK»**.
+  (SHA-256 `244822bfc653d036c5ea4a985ba7ac6711208407d51a1265724ed6daac073d88`).
+- Exigir **7 filas «OK»**.
 - Comprobar además desde fuera que `GSB-2026-000001` y `000002` siguen sin ser públicas.
 
 ## 4. Informe

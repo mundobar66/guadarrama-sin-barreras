@@ -589,7 +589,7 @@ export function FormularioIncidencia() {
           <label htmlFor="campo-consentimiento">
             Consiento que se guarde mi correo para contactarme sobre esta incidencia
             {datosLegales.conservacionContactosDias
-              ? ` (se borrará ${datosLegales.conservacionContactosDias} días después de cerrarla)`
+              ? ` (se borrará ${datosLegales.conservacionContactosDias} días después de cerrarla${datosLegales.plazosProvisionales ? '; plazo provisional' : ''})`
               : ''}
             .
           </label>

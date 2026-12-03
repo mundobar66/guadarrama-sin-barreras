@@ -1,6 +1,6 @@
 {
   "responsable": "[PRUEBA] Responsable ficticio",
   "correoPrivacidad": "privacidad@ejemplo.invalid",
-  "conservacionContactosDias": 90,
+  "conservacionContactosDias": 365,
   "conservacionFotosRechazadasDias": 30
 }

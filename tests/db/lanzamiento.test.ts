@@ -278,8 +278,8 @@ describe('moderación de fotos de punta a punta', () => {
   });
 });
 
-describe('plazos de conservación aprobados por VXG (GSB-023)', () => {
-  it('contactos 90 días y fotos rechazadas 30 días, ambos aprobados', async () => {
+describe('plazos de conservación provisionales (GSB-046)', () => {
+  it('contactos 365 días y fotos rechazadas 30 días, ninguno aprobado por VXG', async () => {
     await enTransaccion(async (c) => {
       const filas = await admin<{ clave: string; valor: number; aprobado_por_vxg: boolean }>(
         c,
@@ -288,8 +288,8 @@ describe('plazos de conservación aprobados por VXG (GSB-023)', () => {
          order by clave`,
       );
       expect(filas).toEqual([
-        { clave: 'conservacion_contactos_dias', valor: 90, aprobado_por_vxg: true },
-        { clave: 'conservacion_fotos_rechazadas_dias', valor: 30, aprobado_por_vxg: true },
+        { clave: 'conservacion_contactos_dias', valor: 365, aprobado_por_vxg: false },
+        { clave: 'conservacion_fotos_rechazadas_dias', valor: 30, aprobado_por_vxg: false },
       ]);
     });
   });

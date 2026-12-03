@@ -18,11 +18,15 @@ export type DatosLegales = {
   /** Plazos de conservación aprobados por VXG (días). */
   conservacionContactosDias: number | null;
   conservacionFotosRechazadasDias: number | null;
+  /** true mientras VXG no haya aprobado expresamente los plazos (gsb.configuracion.aprobado_por_vxg). */
+  plazosProvisionales: boolean;
 };
 
 /**
- * Datos confirmados oficialmente por Vecinos por Guadarrama (VXG) en GSB-023 (3/12/2026).
- * Los plazos coinciden con gsb.configuracion (migración 20261203120000_conservacion_vxg.sql).
+ * Responsable y correo de privacidad facilitados por VXG (GSB-023, 3/12/2026).
+ * Plazos de conservación PROVISIONALES (GSB-046): son los valores iniciales de gsb.configuracion
+ * (migración 20261203100000_fundamentos.sql), sin aprobación acreditada de VXG. No se cambian
+ * ni se marcan como aprobados sin confirmación expresa de la dirección.
  * No se indica forma jurídica, domicilio ni NIF (no facilitados).
  */
 const PENDIENTES: DatosLegales = {
@@ -31,8 +35,9 @@ const PENDIENTES: DatosLegales = {
   correoPrivacidad: 'secretariageneralvxg@gmail.com',
   domicilio: null,
   nif: null,
-  conservacionContactosDias: 90,
+  conservacionContactosDias: 365,
   conservacionFotosRechazadasDias: 30,
+  plazosProvisionales: true,
 };
 
 /**

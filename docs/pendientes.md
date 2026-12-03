@@ -43,10 +43,13 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-23** Añadir Cloudflare Turnstile al formulario de comunicación (ADR-0018).
 - **P-24** ~~Programar `gsb.purgar_datos_caducados()`~~ Resuelto en la migración
   `20261203130000_revision_pr5.sql` (pg_cron, diaria). **Pendiente de aplicar en producción.**
-- **P-25** ~~Datos legales confirmados por VXG~~ Resuelto (GSB-023): VXG, secretariageneralvxg@gmail.com,
-  contactos 90 días, fotos rechazadas 30 días.
+- **P-25** Datos legales: responsable VXG y correo secretariageneralvxg@gmail.com (GSB-023).
+  **Plazos de conservación PROVISIONALES** (GSB-046): contactos 365 días y fotos rechazadas 30 días,
+  con `aprobado_por_vxg = false`. La aprobación por VXG no está acreditada: no se marcan como
+  aprobados ni se cambian sin confirmación expresa de la dirección. Mientras no se aprueben, la
+  purga diaria no borra contactos ni fotografías rechazadas (ADR-0014).
 - **P-26** Proyecto real creado (GSB-016). El token de la API de gestión no tiene `database_read` ni
-  `database_write`: las migraciones `20261203120000` y `20261203130000` y el rol de administración
+  `database_write`: la migración `20261203130000` y el rol de administración
   (`supabase/manual/05-intervencion-unica.sql`) están **pendientes de aplicar en producción**.
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de

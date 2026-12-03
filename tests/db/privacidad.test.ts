@@ -341,7 +341,7 @@ describe('validación de coordenadas', () => {
 describe('conservación de datos (plazos configurables)', () => {
   it('no borra nada mientras VXG no apruebe el plazo; lo aplica cuando se aprueba', async () => {
     await enTransaccion(async (c) => {
-      // Se simula un plazo aún sin aprobar (desde GSB-023 los plazos reales están aprobados).
+      // Plazo sin aprobar (estado real; se fija de forma explícita para que la prueba no dependa de él).
       await admin(
         c,
         `update gsb.configuracion set aprobado_por_vxg = false where clave = 'conservacion_contactos_dias'`,

@@ -1,62 +1,68 @@
 -- =============================================================================
--- GSB-030 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-046 · INTERVENCIÓN ÚNICA EN PRODUCCIÓN · VERSIÓN 2 · proyecto gfijpxokvfbekuqxyjgm
 --
 -- CÓMO EJECUTARLO (UNA SOLA VEZ):
---   Supabase → proyecto guadarrama-sin-barreras → SQL Editor → New query →
---   pegar ESTE ARCHIVO COMPLETO → Run.
+--   Supabase → proyecto guadarrama-sin-barreras (gfijpxokvfbekuqxyjgm) → SQL Editor →
+--   New query → pegar ESTE ARCHIVO COMPLETO → Run.
 --
--- RESULTADO ESPERADO: una tabla de 14 filas, todas con «OK», y como última fila
---   «INTERVENCIÓN COMPLETADA | OK».
+-- RESULTADO ESPERADO: una tabla de 15 filas, todas con «OK»: 14 verificaciones y, como
+--   última fila, «INTERVENCIÓN COMPLETADA | OK».
 --   Si aparece un ERROR, NO se ha aplicado nada (ROLLBACK completo): copiar el mensaje.
 --
 -- QUÉ HACE (todo o nada, en una transacción):
---   1. Verifica que existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com.
---   2. Plazos aprobados por VXG: contactos 90 días y fotos rechazadas 30 días
---      (cada UPDATE debe afectar exactamente a una fila).
---   3. Rol «administrador» para esa cuenta (TOTP obligatorio al entrar en /gestion/).
---   4. Refuerzos de la revisión de la PR #5 (migración 20261203130000).
---   5. Purga diaria con pg_cron: la tarea «gsb-purga-diaria» debe quedar activa.
---   6. Verifica, ANTES del COMMIT, permisos y seguridad de las funciones reemplazadas,
---      y que no se ha modificado ninguna incidencia. Cualquier fallo aborta todo.
+--   0. Comprueba la identidad del proyecto mediante una huella de datos propia de
+--      gfijpxokvfbekuqxyjgm (PostgreSQL no conoce el identificador del proyecto: en todos los
+--      proyectos de Supabase la base se llama «postgres»). Si no coincide, aborta.
+--   1. Comprueba la cuenta 5875ea41-… (secretariageneralvxg@gmail.com), activa.
+--   2. Rol «administrador» para esa cuenta (TOTP obligatorio al entrar en /gestion/).
+--   3. Refuerzos de la revisión de la PR #5 (migración 20261203130000).
+--   4. Purga diaria con pg_cron: la tarea «gsb-purga-diaria» debe quedar activa.
+--   5. Verifica, ANTES del COMMIT, la seguridad y los permisos de las funciones reemplazadas,
+--      y que NO cambian la configuración (plazos provisionales 365/30 sin aprobar),
+--      las incidencias, las fotografías, los contactos ni el resto del equipo.
+-- NO cambia los plazos de conservación ni marca su aprobación (GSB-046).
 -- No crea usuarios, no envía invitaciones, no publica ni modifica incidencias.
 -- =============================================================================
 begin;
 
--- Huella de incidencias, fotografías y contactos antes de empezar (no deben cambiar).
+-- 0-1. Identidad del proyecto y cuenta (antes de cualquier cambio) ------------------
+do $$
+begin
+  if current_database() <> 'postgres' or to_regnamespace('gsb') is null then
+    raise exception 'ABORTADO: esta base no es la de Guadarrama sin barreras (falta el esquema gsb)';
+  end if;
+  -- Huella de gfijpxokvfbekuqxyjgm, comprobada desde fuera (seguimiento público, GSB-046):
+  -- la incidencia de PRUEBA GSB-2026-000001 se recibió el 2026-12-03 13:41:11.86226 UTC.
+  if not exists (select 1 from gsb.incidencias
+                 where codigo_publico = 'GSB-2026-000001'
+                   and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+     or not exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002') then
+    raise exception 'ABORTADO: la huella de datos no coincide con el proyecto gfijpxokvfbekuqxyjgm';
+  end if;
+  if not exists (select 1 from auth.users
+                 where id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
+                   and lower(email) = 'secretariageneralvxg@gmail.com'
+                   and deleted_at is null
+                   and (banned_until is null or banned_until < now())) then
+    raise exception 'ABORTADO: no existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com, o está borrada o bloqueada';
+  end if;
+end
+$$;
+
+-- Huella previa de todo lo que NO debe cambiar.
 create temp table gsb_huella_inicial on commit drop as
   select (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) as incidencias,
          (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
-         (select md5(coalesce(string_agg(c::text, '|' order by c.incidencia_id), '')) from gsb.contactos c) as contactos;
+         (select md5(coalesce(string_agg(c::text, '|' order by c.incidencia_id), '')) from gsb.contactos c) as contactos,
+         (select md5(coalesce(string_agg(g::text, '|' order by g.clave), '')) from gsb.configuracion g) as configuracion,
+         (select md5(coalesce(string_agg(m::text, '|' order by m.usuario_id), ''))
+            from gsb.miembros_equipo m where m.usuario_id <> '5875ea41-68c7-471b-a847-5ce5f0fc54af') as otros_miembros;
 
--- 1-3. Cuenta, plazos y rol ------------------------------------------------------
+-- 2. Rol de administración --------------------------------------------------------
 do $$
 declare
   v_n integer;
 begin
-  if not exists (select 1 from auth.users
-                 where id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
-                   and lower(email) = 'secretariageneralvxg@gmail.com') then
-    raise exception 'ABORTADO: no existe la cuenta 5875ea41-… con secretariageneralvxg@gmail.com';
-  end if;
-
-  update gsb.configuracion
-  set valor = '90', aprobado_por_vxg = true, actualizado_en = now(),
-      descripcion = 'Días que se conservan los datos de contacto tras cerrar la incidencia. Aprobado por VXG (GSB-023).'
-  where clave = 'conservacion_contactos_dias';
-  get diagnostics v_n = row_count;
-  if v_n <> 1 then
-    raise exception 'ABORTADO: conservacion_contactos_dias actualizó % filas (se esperaba 1)', v_n;
-  end if;
-
-  update gsb.configuracion
-  set valor = '30', aprobado_por_vxg = true, actualizado_en = now(),
-      descripcion = 'Días que se conservan las fotografías rechazadas antes de eliminarlas. Aprobado por VXG (GSB-023).'
-  where clave = 'conservacion_fotos_rechazadas_dias';
-  get diagnostics v_n = row_count;
-  if v_n <> 1 then
-    raise exception 'ABORTADO: conservacion_fotos_rechazadas_dias actualizó % filas (se esperaba 1)', v_n;
-  end if;
-
   insert into gsb.miembros_equipo (usuario_id, rol)
   values ('5875ea41-68c7-471b-a847-5ce5f0fc54af', 'administrador')
   on conflict (usuario_id) do update set rol = excluded.rol, activo = true;
@@ -67,7 +73,7 @@ begin
 end
 $$;
 
--- 4. Refuerzos de la revisión de la PR #5 (idéntico a la migración 20261203130000) -----
+-- 3. Refuerzos de la revisión de la PR #5 (idéntico a la migración 20261203130000) -----
 create or replace function api.marcar_sin_foto(p_incidencia uuid, p_motivo text)
 returns void
 language plpgsql security definer set search_path = '' as $$
@@ -179,7 +185,7 @@ begin
 end
 $$;
 
--- 5. Purga diaria con pg_cron (obligatoria: si no se puede programar, se aborta) ----
+-- 4. Purga diaria con pg_cron (obligatoria: si no se puede programar, se aborta) ----
 do $$
 begin
   if not exists (select 1 from pg_available_extensions where name = 'pg_cron') then
@@ -190,26 +196,32 @@ begin
 end
 $$;
 
--- 6. Verificaciones ANTES del COMMIT ---------------------------------------------
+-- 5. Verificaciones ANTES del COMMIT ---------------------------------------------
 create temp table gsb_verificacion (orden integer, comprobacion text, ok boolean) on commit preserve rows;
 
 insert into gsb_verificacion
-select 1, 'Cuenta secretariageneralvxg@gmail.com (5875ea41-…) existe',
+select 1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)',
+       current_database() = 'postgres'
+       and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
+                   and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+       and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')
+union all
+select 2, 'Cuenta secretariageneralvxg@gmail.com (5875ea41-…) existe y está activa',
        exists (select 1 from auth.users where id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
-               and lower(email) = 'secretariageneralvxg@gmail.com')
+               and lower(email) = 'secretariageneralvxg@gmail.com'
+               and deleted_at is null and (banned_until is null or banned_until < now()))
 union all
-select 2, 'Rol administrador activo (una sola fila)',
+select 3, 'Rol administrador activo (una sola fila)',
        (select count(*) = 1 from gsb.miembros_equipo
-        where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af'
-          and rol = 'administrador' and activo)
+        where usuario_id = '5875ea41-68c7-471b-a847-5ce5f0fc54af' and rol = 'administrador' and activo)
 union all
-select 3, 'Contactos: 90 días, aprobado por VXG',
+select 4, 'Plazos provisionales sin cambios: contactos 365 y fotos 30, sin aprobar; resto de la configuración intacto',
        exists (select 1 from gsb.configuracion where clave = 'conservacion_contactos_dias'
-               and valor #>> '{}' = '90' and aprobado_por_vxg)
-union all
-select 4, 'Fotos rechazadas: 30 días, aprobado por VXG',
-       exists (select 1 from gsb.configuracion where clave = 'conservacion_fotos_rechazadas_dias'
-               and valor #>> '{}' = '30' and aprobado_por_vxg)
+               and valor #>> '{}' = '365' and not aprobado_por_vxg)
+       and exists (select 1 from gsb.configuracion where clave = 'conservacion_fotos_rechazadas_dias'
+                   and valor #>> '{}' = '30' and not aprobado_por_vxg)
+       and (select md5(coalesce(string_agg(g::text, '|' order by g.clave), '')) from gsb.configuracion g)
+           = (select configuracion from gsb_huella_inicial)
 union all
 select 5, 'marcar_sin_foto: refuerzo, SECURITY DEFINER y search_path vacío',
        pg_get_functiondef(p.oid) like '%pendientes de moderar%'
@@ -261,7 +273,12 @@ select 13, 'Incidencias, fotografías y contactos sin ningún cambio',
        (select (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) = h.incidencias
            and (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) = h.fotos
            and (select md5(coalesce(string_agg(c::text, '|' order by c.incidencia_id), '')) from gsb.contactos c) = h.contactos
-        from gsb_huella_inicial h);
+        from gsb_huella_inicial h)
+union all
+select 14, 'Resto de miembros del equipo sin cambios',
+       (select md5(coalesce(string_agg(m::text, '|' order by m.usuario_id), ''))
+          from gsb.miembros_equipo m where m.usuario_id <> '5875ea41-68c7-471b-a847-5ce5f0fc54af')
+       = (select otros_miembros from gsb_huella_inicial);
 
 do $$
 declare
@@ -270,8 +287,8 @@ declare
 begin
   select count(*), string_agg(orden || '. ' || comprobacion, '; ' order by orden) filter (where ok is not true)
   into v_total, v_fallos from gsb_verificacion;
-  if v_total <> 13 then
-    raise exception 'ABORTADO: se esperaban 13 verificaciones y hay %', v_total;
+  if v_total <> 14 then
+    raise exception 'ABORTADO: se esperaban 14 verificaciones y hay %', v_total;
   end if;
   if v_fallos is not null then
     raise exception 'ABORTADO (ROLLBACK completo). Verificaciones fallidas: %', v_fallos;
@@ -279,10 +296,10 @@ begin
 end
 $$;
 
-insert into gsb_verificacion values (14, 'INTERVENCIÓN COMPLETADA', true);
+insert into gsb_verificacion values (15, 'INTERVENCIÓN COMPLETADA', true);
 
 commit;
 
--- Resultado que debe verse: 14 filas, todas «OK».
+-- Resultado que debe verse: 15 filas, todas «OK».
 select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado
 from gsb_verificacion order by orden;

@@ -120,8 +120,9 @@ $$;
 
 
 -- -----------------------------------------------------------------------------
--- P-24 · Purga diaria (03:17 UTC) de los datos caducados: contactos (90 días tras el
--- cierre), fotos rechazadas (30 días), intentos de seguimiento y huella de envíos.
+-- P-24 · Purga diaria (03:17 UTC) de los datos caducados: contactos y fotos rechazadas
+-- (según gsb.configuracion y solo si VXG ha aprobado el plazo), intentos de seguimiento
+-- y huella de envíos.
 -- Solo donde pg_cron está disponible (Supabase); en PostgreSQL local no se programa.
 -- -----------------------------------------------------------------------------
 do $$

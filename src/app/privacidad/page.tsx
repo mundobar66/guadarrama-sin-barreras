@@ -76,14 +76,14 @@ export default function Privacidad() {
             <li>
               Datos de contacto:{' '}
               {d.conservacionContactosDias
-                ? `${d.conservacionContactosDias} días después de cerrar la incidencia`
+                ? `${d.conservacionContactosDias} días después de cerrar la incidencia${d.plazosProvisionales ? ' (plazo provisional, pendiente de aprobación por VXG)' : ''}`
                 : pendiente}
               .
             </li>
             <li>
               Fotografías rechazadas:{' '}
               {d.conservacionFotosRechazadasDias
-                ? `${d.conservacionFotosRechazadasDias} días`
+                ? `${d.conservacionFotosRechazadasDias} días${d.plazosProvisionales ? ' (plazo provisional, pendiente de aprobación por VXG)' : ''}`
                 : pendiente}
               .
             </li>

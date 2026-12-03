@@ -1,7 +1,7 @@
 -- ⚠ SUSTITUIDO por 05-intervencion-unica.sql (GSB-030). No ejecutar este archivo.
 -- =============================================================================
 -- GSB-025 · Refuerzos de la revisión de la PR #5. Ejecutar UNA vez en producción, después
--- de 03-gsb-023.sql. Contenido idéntico a la migración 20261203130000_revision_pr5.sql.
+-- de 03-gsb-023.sql (eliminado en GSB-046). Contenido idéntico a la migración 20261203130000_revision_pr5.sql.
 -- =============================================================================
 begin;
 create or replace function api.marcar_sin_foto(p_incidencia uuid, p_motivo text)
@@ -117,8 +117,8 @@ $$;
 
 
 -- -----------------------------------------------------------------------------
--- P-24 · Purga diaria (03:17 UTC) de los datos caducados: contactos (90 días tras el
--- cierre), fotos rechazadas (30 días), intentos de seguimiento y huella de envíos.
+-- P-24 · Purga diaria (03:17 UTC) de los datos caducados: contactos y fotos rechazadas
+-- (según gsb.configuracion y solo si VXG ha aprobado el plazo), intentos de seguimiento y huella de envíos.
 -- Solo donde pg_cron está disponible (Supabase); en PostgreSQL local no se programa.
 -- -----------------------------------------------------------------------------
 do $$
