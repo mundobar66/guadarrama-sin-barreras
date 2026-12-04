@@ -4,19 +4,24 @@ import { CODIGO_DETALLE, EN_REMOTO, TOTAL_PRUEBA, expect, test } from './fixture
 /**
  * Mapa público (F2). Las pruebas con datos usan la API interceptada con DATOS DE PRUEBA y solo
  * se ejecutan contra la compilación local (`npm run build:pruebas`). Contra la web publicada,
- * que aún no tiene datos (P-12), se comprueba el estado sin incidencias.
+ * conectada a la API real desde F3 (GSB-062), solo se comprueba que el mapa carga sin errores:
+ * el número de incidencias publicadas cambia con el tiempo y no se fija aquí.
  */
 const ETIQUETAS_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const recuento = (page: import('@playwright/test').Page) => page.getByTestId('recuento');
 
-test.describe('web publicada sin datos', () => {
+test.describe('web publicada conectada a la API', () => {
   test.skip(!EN_REMOTO, 'solo contra la web publicada');
 
-  test('muestra el mapa vacío y el aviso, sin incidencias', async ({ page }) => {
+  test('carga el mapa y el recuento de incidencias publicadas, sin errores', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByTestId('aviso-sin-datos')).toBeVisible();
     await expect(page.getByTestId('mapa-leaflet')).toBeVisible();
-    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0);
+    await expect(recuento(page)).toHaveText(
+      /^(Todavía no hay incidencias publicadas\.|1 incidencia publicada\.|\d+ incidencias publicadas\.)/,
+    );
+    // Conectada: ni el aviso de «sin configurar» ni el error de carga.
+    await expect(page.getByTestId('aviso-sin-datos')).toHaveCount(0);
+    await expect(page.getByText('No se han podido cargar las incidencias.')).toHaveCount(0);
   });
 });
 

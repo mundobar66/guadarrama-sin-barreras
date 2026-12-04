@@ -19,5 +19,7 @@
 | [0015](ADR-0015-mapa-publico.md)                       | Mapa público con Leaflet y listado equivalente                              | Propuesta (F2)                    |
 | [0016](ADR-0016-paleta-derivada-del-logotipo.md)       | Paleta derivada del logotipo (valores aproximados)                          | Propuesta (F2)                    |
 | [0017](ADR-0017-datos-de-prueba-en-e2e.md)             | Datos de prueba solo en e2e, mediante interceptación                        | Propuesta (F2)                    |
+| [0018](ADR-0018-lanzamiento-f3.md)                     | Lanzamiento mínimo de la F3                                                 | Propuesta (F3)                    |
+| [0019](ADR-0019-activacion-cuenta-equipo.md)           | Activación de la cuenta del equipo y recuperación de la contraseña          | Propuesta (GSB-065)               |
 
 Formato: contexto → decisión → consecuencias. Las decisiones nuevas se añaden con el siguiente número.

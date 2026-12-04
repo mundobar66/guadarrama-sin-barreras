@@ -1,8 +1,8 @@
 'use client';
 
-import { createClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { conexionDatos } from '@/config/datos';
+import { MENSAJE_RECUPERACION_ENVIADA, mensajeErrorAcceso } from '@/lib/gestion/acceso';
+import { crearClienteGestion, urlActivacion } from '@/lib/gestion/cliente';
 import { nombreCategoria } from '@/lib/incidencias/catalogos';
 import { fechaLegible } from '@/lib/incidencias/formato';
 
@@ -11,6 +11,8 @@ import { fechaLegible } from '@/lib/incidencias/formato';
  *   · sesión en sessionStorage (se cierra al cerrar el navegador)
  *   · segundo factor TOTP obligatorio: sin aal2 la base de datos rechaza toda operación
  *   · el rol se comprueba en la base de datos (api.mi_perfil); la interfaz solo lo refleja
+ *   · la contraseña se crea o se restablece en /gestion/activar/ con un enlace por correo
+ *     (GSB-065); la respuesta a «¿Has olvidado…?» es la misma exista o no la cuenta
  */
 
 type Pendiente = {
@@ -40,6 +42,7 @@ type FotoModeracion = {
 type Fase =
   | { tipo: 'cargando' }
   | { tipo: 'acceso' }
+  | { tipo: 'recuperar' }
   | { tipo: 'mfa-alta'; factorId: string; qr: string; secreto: string }
   | { tipo: 'mfa-codigo'; factorId: string }
   | { tipo: 'sin-rol' }
@@ -48,37 +51,23 @@ type Fase =
 const claseCampo =
   'mt-1 block min-h-11 w-full rounded-md border-2 border-borde bg-blanco px-3 py-2 text-base text-tinta';
 
-function mensajeError(e: unknown): string {
-  const m = (e as { message?: string } | null)?.message ?? '';
-  if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
-  if (/Invalid TOTP|invalid code|expired/i.test(m)) return 'El código no es válido o ha caducado.';
-  if (/multifactor|aal2/i.test(m)) return 'Necesitas verificar el segundo factor.';
-  if (/reservada|permission/i.test(m)) return 'Tu cuenta no tiene permiso para esta operación.';
-  return m || 'Ha ocurrido un error.';
-}
+const mensajeError = mensajeErrorAcceso;
 
-function crearCliente() {
-  return createClient(conexionDatos.url, conexionDatos.claveAnonima, {
-    db: { schema: 'api' },
-    auth: {
-      storage: window.sessionStorage,
-      storageKey: 'gsb-gestion',
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-    },
-  });
-}
-let clienteUnico: ReturnType<typeof crearCliente> | null = null;
+let clienteUnico: ReturnType<typeof crearClienteGestion> | null = null;
 function cliente() {
-  clienteUnico ??= crearCliente();
+  clienteUnico ??= crearClienteGestion();
   return clienteUnico;
 }
 
 export default function PanelGestion() {
   const [fase, setFase] = useState<Fase>({ tipo: 'cargando' });
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
+  // Vuelta desde /gestion/activar/ tras guardar la contraseña (el panel solo se monta en el navegador).
+  const [aviso, setAviso] = useState(() =>
+    new URLSearchParams(window.location.search).get('activada') === '1'
+      ? 'Contraseña guardada. Entra con tu correo y tu contraseña nueva. Si es tu primer acceso, después configurarás la verificación en dos pasos.'
+      : '',
+  );
   const [ocupado, setOcupado] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
 
@@ -115,6 +104,9 @@ export default function PanelGestion() {
   }, []);
 
   useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
     void (async () => {
       try {
         await evaluar();
@@ -212,9 +204,80 @@ export default function PanelGestion() {
             className={claseCampo}
           />
         </div>
-        <button type="submit" className="boton boton-primario" disabled={ocupado}>
-          Entrar
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" className="boton boton-primario" disabled={ocupado}>
+            Entrar
+          </button>
+          <button
+            type="button"
+            className="boton boton-secundario"
+            onClick={() => {
+              setError('');
+              setAviso('');
+              setFase({ tipo: 'recuperar' });
+            }}
+          >
+            ¿Has olvidado la contraseña o no la has creado todavía?
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (fase.tipo === 'recuperar') {
+    return (
+      <form
+        className="max-w-md space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const correo = String(new FormData(e.currentTarget).get('correo') ?? '').trim();
+          void ejecutar(async () => {
+            const { error: err } = await cliente().auth.resetPasswordForEmail(correo, {
+              redirectTo: urlActivacion(),
+            });
+            // Solo se informa de los errores que no revelan si la cuenta existe.
+            if (err && (err.status === 429 || /rate.limit/i.test(err.code ?? ''))) throw err;
+            setAviso(MENSAJE_RECUPERACION_ENVIADA);
+          });
+        }}
+      >
+        <h2 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-azul-900">
+          Crear o restablecer la contraseña
+        </h2>
+        {alertas}
+        <p>
+          Escribe el correo de tu cuenta del equipo. Te enviaremos un enlace para elegir tu
+          contraseña. Sirve también para el primer acceso si todavía no la has creado.
+        </p>
+        <div>
+          <label htmlFor="g-correo-recuperar" className="font-semibold">
+            Correo electrónico
+          </label>
+          <input
+            id="g-correo-recuperar"
+            name="correo"
+            type="email"
+            autoComplete="username"
+            required
+            className={claseCampo}
+          />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" className="boton boton-primario" disabled={ocupado}>
+            Enviar el enlace
+          </button>
+          <button
+            type="button"
+            className="boton boton-secundario"
+            onClick={() => {
+              setError('');
+              setAviso('');
+              setFase({ tipo: 'acceso' });
+            }}
+          >
+            Volver al acceso
+          </button>
+        </div>
       </form>
     );
   }

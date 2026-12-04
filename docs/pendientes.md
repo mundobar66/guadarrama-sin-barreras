@@ -54,4 +54,9 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
-- **P-28** Subir la longitud mínima de contraseña de 6 a 12 (requiere `project_admin_write`).
+- **P-28** Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
+  `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065.
+- **P-29** (GSB-065) Ajustes manuales de Supabase Auth: URL de redirección `/gestion/activar/` y
+  plantillas «Invite user» y «Reset password» con `token_hash`
+  (`docs/configuracion-auth-supabase.md`). Requiere autorización. Después, la persona titular
+  activa su cuenta con «¿Has olvidado la contraseña…?» (guía de moderación, paso 0).
