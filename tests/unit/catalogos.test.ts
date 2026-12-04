@@ -49,3 +49,30 @@ describe('los catálogos de la web coinciden con las migraciones (F1)', () => {
     ]);
   });
 });
+
+describe('la Edge Function de recepción usa los mismos catálogos', () => {
+  const funcion = readFileSync(
+    resolve(__dirname, '../../supabase/functions/enviar-incidencia/index.ts'),
+    'utf8',
+  );
+  const lista = (nombre: string) => {
+    const m = funcion.match(new RegExp(`const ${nombre} = new Set\\(\\[([\\s\\S]*?)\\]\\);`));
+    return [...m![1]!.matchAll(/'([a-z_-]+)'/g)].map((x) => x[1]);
+  };
+  it('categorías', () => expect(lista('CATEGORIAS')).toEqual(CATEGORIAS.map((c) => c.slug)));
+  it('perfiles', () => expect(lista('PERFILES')).toEqual([...PERFILES]));
+});
+
+describe('la información de privacidad coincide con la configuración de la base de datos', () => {
+  it('plazos de legal.ts = valores iniciales de la BD, y provisionales (sin aprobación de VXG)', async () => {
+    const { datosLegales } = await import('@/config/legal');
+    const m = sql('20261203100000_fundamentos.sql');
+    const valor = (clave: string) => Number(new RegExp(`\\('${clave}', '(\\d+)'`).exec(m)![1]);
+    // Ninguna migración aprueba los plazos: la web debe presentarlos como provisionales.
+    expect(datosLegales.plazosProvisionales).toBe(true);
+    expect(datosLegales.conservacionContactosDias).toBe(valor('conservacion_contactos_dias'));
+    expect(datosLegales.conservacionFotosRechazadasDias).toBe(
+      valor('conservacion_fotos_rechazadas_dias'),
+    );
+  });
+});

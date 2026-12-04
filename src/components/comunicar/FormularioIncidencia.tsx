@@ -1,0 +1,639 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { datosLegales } from '@/config/legal';
+import {
+  BORRADOR_VACIO,
+  MAX_FOTOS,
+  enviarIncidencia,
+  recodificarFoto,
+  validarBorrador,
+  ErrorEnvio,
+  type Borrador,
+  type Errores,
+  type Recibo,
+} from '@/lib/comunicar/envio';
+import { CATEGORIAS, NOMBRES_PERFILES } from '@/lib/incidencias/catalogos';
+import { PERFILES, type Perfil } from '@/lib/incidencias/tipos';
+import type { ControlSelector } from './SelectorUbicacion';
+
+const SelectorUbicacion = dynamic(() => import('./SelectorUbicacion'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[320px] items-center justify-center rounded-md border-2 border-borde-suave bg-azul-50 md:h-[400px]">
+      <p>Cargando el mapa…</p>
+    </div>
+  ),
+});
+
+const claseCampo =
+  'mt-1 block min-h-11 w-full rounded-md border-2 border-borde bg-blanco px-3 py-2 text-base text-tinta aria-[invalid=true]:border-error-texto';
+const claseLeyenda = 'text-xl font-bold text-azul-900';
+const claseCasilla = 'size-6 shrink-0 accent-azul-700';
+
+type Foto = { id: number; blob: Blob; url: string };
+
+/** Orden de los campos en el resumen de errores (el mismo que en el formulario). */
+const ORDEN: (keyof Errores)[] = [
+  'ubicacion',
+  'referenciaLugar',
+  'categoria',
+  'titulo',
+  'descripcion',
+  'perfiles',
+  'fotos',
+  'contactoEmail',
+  'consentimiento',
+  'aceptaPrivacidad',
+];
+const ID_CAMPO: Record<keyof Errores, string> = {
+  ubicacion: 'boton-gps',
+  referenciaLugar: 'campo-referencia',
+  categoria: 'campo-categoria',
+  titulo: 'campo-titulo',
+  descripcion: 'campo-descripcion',
+  perfiles: 'perfil-0',
+  fotos: 'campo-fotos',
+  contactoNombre: 'campo-nombre',
+  contactoEmail: 'campo-email',
+  consentimiento: 'campo-consentimiento',
+  aceptaPrivacidad: 'campo-privacidad',
+  lat: 'boton-gps',
+  lng: 'boton-gps',
+};
+
+function MensajeError({ id, texto }: { id: string; texto?: string }) {
+  if (!texto) return null;
+  return (
+    <p id={id} className="mt-1 font-semibold text-error-texto">
+      <span aria-hidden="true">⚠ </span>
+      {texto}
+    </p>
+  );
+}
+
+function Ayuda({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-1 text-sm text-tinta-suave">
+      {children}
+    </p>
+  );
+}
+
+export function FormularioIncidencia() {
+  const [b, setB] = useState<Borrador>(BORRADOR_VACIO);
+  const [fotos, setFotos] = useState<Foto[]>([]);
+  const [errores, setErrores] = useState<Errores>({});
+  const [intentado, setIntentado] = useState(false);
+  const [estadoUbicacion, setEstadoUbicacion] = useState('');
+  const [estadoFotos, setEstadoFotos] = useState('');
+  const [procesandoFotos, setProcesandoFotos] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState('');
+  const [recibo, setRecibo] = useState<Recibo | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const trampa = useRef<HTMLInputElement>(null);
+  const resumen = useRef<HTMLDivElement>(null);
+  const tituloRecibo = useRef<HTMLHeadingElement>(null);
+  const control = useRef<ControlSelector | null>(null);
+  const contador = useRef(0);
+  const [mapaListo, setMapaListo] = useState(false);
+  const registrarControl = useCallback((c: ControlSelector | null) => {
+    control.current = c;
+    setMapaListo(c !== null);
+  }, []);
+
+  const actualizar = <K extends keyof Borrador>(campo: K, valor: Borrador[K]) => {
+    const nuevo = { ...b, [campo]: valor };
+    setB(nuevo);
+    if (intentado) setErrores(validarBorrador(nuevo, fotos.length));
+  };
+
+  // Libera las vistas previas al desmontar.
+  const fotosActuales = useRef(fotos);
+  fotosActuales.current = fotos;
+  useEffect(() => () => fotosActuales.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
+
+  useEffect(() => {
+    if (recibo) tituloRecibo.current?.focus();
+  }, [recibo]);
+
+  function elegir(lat: number, lng: number, origen: string) {
+    const nuevo = { ...b, lat, lng };
+    setB(nuevo);
+    if (intentado) setErrores(validarBorrador(nuevo, fotos.length));
+    setEstadoUbicacion(`Ubicación elegida ${origen}: ${lat.toFixed(5)}, ${lng.toFixed(5)}.`);
+  }
+
+  function usarGps() {
+    if (!('geolocation' in navigator)) {
+      setEstadoUbicacion('Tu navegador no permite obtener la ubicación. Usa el mapa.');
+      return;
+    }
+    setEstadoUbicacion('Obteniendo tu ubicación…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        control.current?.irA(lat, lng);
+        elegir(lat, lng, 'con tu ubicación actual');
+      },
+      (e) =>
+        setEstadoUbicacion(
+          e.code === e.PERMISSION_DENIED
+            ? 'No has dado permiso para usar tu ubicación. Puedes elegirla en el mapa.'
+            : 'No se ha podido obtener tu ubicación. Puedes elegirla en el mapa.',
+        ),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+
+  function usarCentro() {
+    const c = control.current?.centro();
+    if (c) elegir(c.lat, c.lng, 'en el centro del mapa');
+  }
+
+  async function anadirFotos(lista: FileList | null) {
+    if (!lista || lista.length === 0) return;
+    const libres = MAX_FOTOS - fotos.length;
+    const archivos = Array.from(lista).slice(0, Math.max(libres, 0));
+    if (lista.length > libres) {
+      setEstadoFotos(`Solo se admiten ${MAX_FOTOS} fotografías; se han descartado las demás.`);
+    }
+    if (archivos.length === 0) return;
+    setProcesandoFotos(true);
+    const nuevas: Foto[] = [];
+    let fallidas = 0;
+    for (const archivo of archivos) {
+      try {
+        const blob = await recodificarFoto(archivo);
+        contador.current += 1;
+        nuevas.push({ id: contador.current, blob, url: URL.createObjectURL(blob) });
+      } catch {
+        fallidas += 1;
+      }
+    }
+    setProcesandoFotos(false);
+    const total = fotos.length + nuevas.length;
+    setFotos((f) => [...f, ...nuevas]);
+    setEstadoFotos(
+      `${nuevas.length === 1 ? 'Se ha añadido 1 fotografía' : `Se han añadido ${nuevas.length} fotografías`}` +
+        (fallidas ? ` (${fallidas} no se han podido leer; prueba con otro formato)` : '') +
+        `. Total: ${total} de ${MAX_FOTOS}.`,
+    );
+  }
+
+  function quitarFoto(id: number, n: number) {
+    setFotos((f) => {
+      const quitada = f.find((x) => x.id === id);
+      if (quitada) URL.revokeObjectURL(quitada.url);
+      return f.filter((x) => x.id !== id);
+    });
+    setEstadoFotos(`Fotografía ${n} eliminada.`);
+    document.getElementById('campo-fotos')?.focus();
+  }
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setIntentado(true);
+    setErrorEnvio('');
+    const v = validarBorrador(b, fotos.length);
+    setErrores(v);
+    if (Object.keys(v).length > 0) {
+      requestAnimationFrame(() => resumen.current?.focus());
+      return;
+    }
+    setEnviando(true);
+    try {
+      const r = await enviarIncidencia(
+        b,
+        fotos.map((f) => f.blob),
+        trampa.current?.value ?? '',
+      );
+      fotos.forEach((f) => URL.revokeObjectURL(f.url));
+      setFotos([]);
+      setRecibo(r);
+    } catch (err) {
+      setErrorEnvio(
+        err instanceof ErrorEnvio ? err.message : 'Error inesperado. Inténtalo de nuevo.',
+      );
+      requestAnimationFrame(() => resumen.current?.focus());
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (recibo) {
+    return (
+      <section
+        aria-labelledby="titulo-recibo"
+        className="rounded-lg border-2 border-verde-700 bg-verde-50 p-6"
+        data-testid="recibo"
+      >
+        <h2
+          id="titulo-recibo"
+          ref={tituloRecibo}
+          tabIndex={-1}
+          className="text-2xl font-bold text-azul-900"
+        >
+          Incidencia recibida. ¡Gracias!
+        </h2>
+        <p className="mt-3">
+          Hemos recibido tu comunicación con el código público{' '}
+          <strong data-testid="codigo-publico">{recibo.codigoPublico}</strong>. El equipo de{' '}
+          {datosLegales.responsable ?? 'moderación'} la revisará antes de publicarla en el mapa.
+        </p>
+        {recibo.fotosEnviadas > 0 ? (
+          <p className="mt-2">
+            Fotografías recibidas: {recibo.fotosRecibidas} de {recibo.fotosEnviadas}.
+            {recibo.fotosRecibidas < recibo.fotosEnviadas
+              ? ' Alguna no se ha podido guardar; la incidencia se ha registrado igualmente.'
+              : ''}
+          </p>
+        ) : null}
+        <div className="mt-4 rounded-md border-2 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
+          <p className="font-bold">Tu código privado de seguimiento</p>
+          <p
+            className="mt-1 font-mono text-xl break-all text-tinta"
+            data-testid="codigo-seguimiento"
+          >
+            {recibo.codigoSeguimiento}
+          </p>
+          <p className="mt-2">
+            Guárdalo ahora: <strong>solo se muestra esta vez</strong> y no lo podemos recuperar. Es
+            personal; no lo compartas.
+          </p>
+          <button
+            type="button"
+            className="boton boton-secundario mt-3"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(recibo.codigoSeguimiento);
+                setCopiado(true);
+              } catch {
+                setCopiado(false);
+              }
+            }}
+          >
+            Copiar el código
+          </button>
+          <p role="status" className="mt-2">
+            {copiado ? 'Código copiado.' : ''}
+          </p>
+        </div>
+        <p className="mt-4">
+          <Link href="/">Volver al mapa</Link>
+        </p>
+      </section>
+    );
+  }
+
+  const clavesError = ORDEN.filter((k) => errores[k]);
+  const describe = (...ids: (string | false | undefined)[]) =>
+    ids.filter(Boolean).join(' ') || undefined;
+
+  return (
+    <form noValidate onSubmit={enviar} aria-describedby="nota-obligatorios" className="space-y-10">
+      <p id="nota-obligatorios">
+        Los campos marcados con <span aria-hidden="true">*</span>
+        <span className="sr-only">un asterisco</span> son obligatorios.
+      </p>
+
+      <div ref={resumen} tabIndex={-1} className="outline-offset-4">
+        {clavesError.length > 0 || errorEnvio ? (
+          <div
+            className="rounded-md border-2 border-error-texto bg-error-fondo p-4 text-error-texto"
+            data-testid="resumen-errores"
+          >
+            <h2 className="text-lg font-bold">
+              {errorEnvio
+                ? 'No se ha podido enviar la incidencia'
+                : clavesError.length === 1
+                  ? 'Hay 1 dato que revisar'
+                  : `Hay ${clavesError.length} datos que revisar`}
+            </h2>
+            {errorEnvio ? <p className="mt-1">{errorEnvio}</p> : null}
+            {clavesError.length > 0 ? (
+              <ul className="mt-2 list-disc pl-6">
+                {clavesError.map((k) => (
+                  <li key={k}>
+                    <a href={`#${ID_CAMPO[k]}`} className="text-error-texto">
+                      {errores[k]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Trampa para robots: oculta para las personas, también para lectores de pantalla. */}
+      <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+        <label htmlFor="campo-sitio-web">No rellenes este campo</label>
+        <input
+          ref={trampa}
+          id="campo-sitio-web"
+          name="sitio_web"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </div>
+
+      <fieldset className="space-y-4">
+        <legend className={claseLeyenda}>1. ¿Dónde está la barrera? *</legend>
+        <p id="ayuda-ubicacion" className="text-tinta-suave">
+          Usa tu ubicación actual, o mueve el mapa (con el dedo, o con las flechas del teclado tras
+          seleccionarlo) hasta que la cruz quede sobre la barrera y pulsa «Usar el centro del mapa».
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            id="boton-gps"
+            type="button"
+            className="boton boton-primario"
+            onClick={usarGps}
+            aria-describedby={describe(errores.ubicacion && 'error-ubicacion')}
+          >
+            Usar mi ubicación actual
+          </button>
+        </div>
+        <SelectorUbicacion
+          alListo={registrarControl}
+          seleccion={b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null}
+          etiqueta="Mapa para elegir la ubicación de la barrera"
+          idDescripcion="ayuda-ubicacion"
+        />
+        <button
+          type="button"
+          className="boton boton-secundario"
+          onClick={usarCentro}
+          disabled={!mapaListo}
+        >
+          {mapaListo ? 'Usar el centro del mapa como ubicación' : 'Cargando el mapa…'}
+        </button>
+        <p role="status" className="font-semibold" data-testid="estado-ubicacion">
+          {estadoUbicacion}
+        </p>
+        <MensajeError id="error-ubicacion" texto={errores.ubicacion} />
+        <div>
+          <label htmlFor="campo-referencia" className="font-semibold">
+            Referencia del lugar (opcional)
+          </label>
+          <Ayuda id="ayuda-referencia">
+            Calle, número, comercio o edificio cercano, urbanización…
+          </Ayuda>
+          <input
+            id="campo-referencia"
+            className={claseCampo}
+            value={b.referenciaLugar}
+            maxLength={500}
+            autoComplete="off"
+            aria-invalid={Boolean(errores.referenciaLugar)}
+            aria-describedby={describe(
+              'ayuda-referencia',
+              errores.referenciaLugar && 'error-referencia',
+            )}
+            onChange={(e) => actualizar('referenciaLugar', e.target.value)}
+          />
+          <MensajeError id="error-referencia" texto={errores.referenciaLugar} />
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className={claseLeyenda}>2. ¿Qué ocurre?</legend>
+        <div>
+          <label htmlFor="campo-categoria" className="font-semibold">
+            Tipo de barrera *
+          </label>
+          <select
+            id="campo-categoria"
+            className={claseCampo}
+            value={b.categoria}
+            required
+            aria-invalid={Boolean(errores.categoria)}
+            aria-describedby={describe(errores.categoria && 'error-categoria')}
+            onChange={(e) => actualizar('categoria', e.target.value)}
+          >
+            <option value="">Elige una opción</option>
+            {CATEGORIAS.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+          <MensajeError id="error-categoria" texto={errores.categoria} />
+        </div>
+        <div>
+          <label htmlFor="campo-titulo" className="font-semibold">
+            Título breve *
+          </label>
+          <Ayuda id="ayuda-titulo">Por ejemplo: «Paso de peatones sin rebaje en la acera».</Ayuda>
+          <input
+            id="campo-titulo"
+            className={claseCampo}
+            value={b.titulo}
+            maxLength={120}
+            required
+            autoComplete="off"
+            aria-invalid={Boolean(errores.titulo)}
+            aria-describedby={describe('ayuda-titulo', errores.titulo && 'error-titulo')}
+            onChange={(e) => actualizar('titulo', e.target.value)}
+          />
+          <MensajeError id="error-titulo" texto={errores.titulo} />
+        </div>
+        <div>
+          <label htmlFor="campo-descripcion" className="font-semibold">
+            Descripción *
+          </label>
+          <Ayuda id="ayuda-descripcion">
+            Explica la barrera y a quién impide el paso. No incluyas nombres ni datos de otras
+            personas.
+          </Ayuda>
+          <textarea
+            id="campo-descripcion"
+            className={`${claseCampo} min-h-32`}
+            value={b.descripcion}
+            maxLength={4000}
+            required
+            aria-invalid={Boolean(errores.descripcion)}
+            aria-describedby={describe(
+              'ayuda-descripcion',
+              errores.descripcion && 'error-descripcion',
+            )}
+            onChange={(e) => actualizar('descripcion', e.target.value)}
+          />
+          <MensajeError id="error-descripcion" texto={errores.descripcion} />
+        </div>
+        <fieldset>
+          <legend className="font-semibold">¿A quién afecta? (opcional)</legend>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {PERFILES.map((p: Perfil, i) => (
+              <li key={p} className="flex items-center gap-3">
+                <input
+                  id={`perfil-${i}`}
+                  type="checkbox"
+                  className={claseCasilla}
+                  checked={b.perfiles.includes(p)}
+                  onChange={(e) =>
+                    actualizar(
+                      'perfiles',
+                      e.target.checked ? [...b.perfiles, p] : b.perfiles.filter((x) => x !== p),
+                    )
+                  }
+                />
+                <label htmlFor={`perfil-${i}`}>{NOMBRES_PERFILES[p]}</label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className={claseLeyenda}>3. Fotografías (opcional)</legend>
+        <div>
+          <label htmlFor="campo-fotos" className="font-semibold">
+            Añadir fotografías desde la cámara o la galería
+          </label>
+          <Ayuda id="ayuda-fotos">
+            Hasta {MAX_FOTOS}. Evita que aparezcan caras o matrículas. Antes de enviarlas, tu
+            dispositivo las reduce y elimina sus datos ocultos (como la ubicación GPS). Si no puedes
+            aportar fotos, puedes enviar la incidencia igualmente.
+          </Ayuda>
+          <input
+            id="campo-fotos"
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={procesandoFotos || fotos.length >= MAX_FOTOS}
+            className="mt-2 block min-h-11 w-full text-base file:mr-3 file:min-h-11 file:rounded-md file:border-2 file:border-azul-700 file:bg-blanco file:px-4 file:font-semibold file:text-azul-700"
+            aria-describedby={describe('ayuda-fotos', errores.fotos && 'error-fotos')}
+            onChange={(e) => {
+              void anadirFotos(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <MensajeError id="error-fotos" texto={errores.fotos} />
+        </div>
+        <p role="status">{procesandoFotos ? 'Preparando las fotografías…' : estadoFotos}</p>
+        {fotos.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="Fotografías añadidas">
+            {fotos.map((f, i) => (
+              <li key={f.id} className="rounded-md border border-borde-suave p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
+                <img
+                  src={f.url}
+                  alt={`Vista previa de la fotografía ${i + 1}`}
+                  className="aspect-square w-full rounded object-cover"
+                />
+                <button
+                  type="button"
+                  className="boton boton-secundario mt-2 w-full"
+                  onClick={() => quitarFoto(f.id, i + 1)}
+                >
+                  Quitar <span className="sr-only">la fotografía {i + 1}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className={claseLeyenda}>4. Contacto (opcional)</legend>
+        <p className="text-tinta-suave">
+          Si nos dejas un correo, podremos pedirte aclaraciones. No se publica nunca.
+        </p>
+        <div>
+          <label htmlFor="campo-nombre" className="font-semibold">
+            Nombre (opcional)
+          </label>
+          <input
+            id="campo-nombre"
+            className={claseCampo}
+            value={b.contactoNombre}
+            maxLength={120}
+            autoComplete="name"
+            onChange={(e) => actualizar('contactoNombre', e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="campo-email" className="font-semibold">
+            Correo electrónico (opcional)
+          </label>
+          <input
+            id="campo-email"
+            type="email"
+            inputMode="email"
+            className={claseCampo}
+            value={b.contactoEmail}
+            maxLength={254}
+            autoComplete="email"
+            aria-invalid={Boolean(errores.contactoEmail)}
+            aria-describedby={describe(errores.contactoEmail && 'error-email')}
+            onChange={(e) => actualizar('contactoEmail', e.target.value)}
+          />
+          <MensajeError id="error-email" texto={errores.contactoEmail} />
+        </div>
+        <div className="flex items-start gap-3">
+          <input
+            id="campo-consentimiento"
+            type="checkbox"
+            className={`${claseCasilla} mt-0.5`}
+            checked={b.consentimiento}
+            aria-invalid={Boolean(errores.consentimiento)}
+            aria-describedby={describe(errores.consentimiento && 'error-consentimiento')}
+            onChange={(e) => actualizar('consentimiento', e.target.checked)}
+          />
+          <label htmlFor="campo-consentimiento">
+            Consiento que se guarde mi correo para contactarme sobre esta incidencia
+            {datosLegales.conservacionContactosDias
+              ? ` (se borrará ${datosLegales.conservacionContactosDias} días después de cerrarla${datosLegales.plazosProvisionales ? '; plazo provisional' : ''})`
+              : ''}
+            .
+          </label>
+        </div>
+        <MensajeError id="error-consentimiento" texto={errores.consentimiento} />
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className={claseLeyenda}>5. Privacidad y envío</legend>
+        <div className="rounded-md border border-borde-suave bg-azul-50 p-4">
+          <p>
+            <strong>Responsable:</strong> {datosLegales.responsable}. <strong>Finalidad:</strong>{' '}
+            gestionar y publicar, tras revisarla, la barrera comunicada. Las fotografías y
+            descripciones aprobadas se publican; tu correo, nunca. <strong>Derechos:</strong>{' '}
+            {datosLegales.correoPrivacidad}.{' '}
+            <Link href="/privacidad/">Información completa de privacidad</Link>.
+          </p>
+        </div>
+        <div className="flex items-start gap-3">
+          <input
+            id="campo-privacidad"
+            type="checkbox"
+            className={`${claseCasilla} mt-0.5`}
+            checked={b.aceptaPrivacidad}
+            required
+            aria-invalid={Boolean(errores.aceptaPrivacidad)}
+            aria-describedby={describe(errores.aceptaPrivacidad && 'error-privacidad')}
+            onChange={(e) => actualizar('aceptaPrivacidad', e.target.checked)}
+          />
+          <label htmlFor="campo-privacidad">He leído la información de privacidad. *</label>
+        </div>
+        <MensajeError id="error-privacidad" texto={errores.aceptaPrivacidad} />
+        <button
+          type="submit"
+          className="boton boton-primario text-lg"
+          disabled={enviando || procesandoFotos}
+          aria-describedby="estado-envio"
+        >
+          {enviando ? 'Enviando…' : 'Enviar la incidencia'}
+        </button>
+        <p id="estado-envio" role="status">
+          {enviando ? 'Enviando la incidencia, espera un momento…' : ''}
+        </p>
+      </fieldset>
+    </form>
+  );
+}

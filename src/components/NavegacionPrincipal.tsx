@@ -39,14 +39,14 @@ export function NavegacionPrincipal() {
   }, [abierto, cerrar]);
 
   return (
-    <nav aria-label="Principal" className="lg:ml-auto">
+    <nav aria-label="Principal" className="xl:ml-auto">
       <button
         ref={boton}
         type="button"
         aria-expanded={abierto}
         aria-controls={idLista}
         onClick={() => setAbierto((valor) => !valor)}
-        className="boton boton-secundario px-3 lg:hidden"
+        className="boton boton-secundario px-3 xl:hidden"
       >
         <svg
           aria-hidden="true"
@@ -64,7 +64,7 @@ export function NavegacionPrincipal() {
 
       <ul
         id={idLista}
-        className={`${abierto ? 'flex' : 'hidden'} absolute inset-x-0 top-full z-40 flex-col gap-1 border-b-2 border-borde-suave bg-blanco p-4 shadow-md lg:static lg:flex lg:flex-row lg:gap-2 lg:border-0 lg:p-0 lg:shadow-none`}
+        className={`${abierto ? 'flex' : 'hidden'} absolute inset-x-0 top-full z-40 flex-col gap-1 border-b-2 border-borde-suave bg-blanco p-4 shadow-md xl:static xl:flex xl:flex-row xl:gap-2 xl:border-0 xl:p-0 xl:shadow-none`}
       >
         {navegacionPrincipal.map(({ href, texto }) => {
           const actual = esRutaActual(href, rutaActual);

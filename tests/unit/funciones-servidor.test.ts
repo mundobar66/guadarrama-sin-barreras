@@ -1,0 +1,310 @@
+/**
+ * Pruebas de las Edge Functions con `fetch` simulado (no se conecta a ningún servidor).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ORIGEN = 'https://mundobar66.github.io';
+
+// JPEG mínimo sintético: SOI, APP0 (JFIF), APP1 (EXIF con "GPS" falso), COM, DQT, SOF0, SOS + datos, EOI.
+function seg(marcador: number, cuerpo: number[]): number[] {
+  const largo = cuerpo.length + 2;
+  return [0xff, marcador, largo >> 8, largo & 0xff, ...cuerpo];
+}
+const ascii = (t: string) => [...t].map((c) => c.charCodeAt(0));
+const JPEG = new Uint8Array([
+  0xff,
+  0xd8,
+  ...seg(0xe0, ascii('JFIF\0')),
+  ...seg(0xe1, ascii('Exif\0\0GPS 40.6727 -4.0889 PRUEBA')),
+  ...seg(0xfe, ascii('comentario PRUEBA')),
+  ...seg(0xdb, [0, 1, 2, 3]),
+  ...seg(0xc0, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]),
+  ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]),
+  0x12,
+  0x34,
+  0x56,
+  0xff,
+  0xd9,
+]);
+const texto = (b: Uint8Array) => String.fromCharCode(...b);
+
+const DATOS_OK = {
+  titulo: 'PRUEBA bordillo sin rebaje',
+  descripcion: 'PRUEBA: descripción sintética, no real',
+  lat: 40.6727,
+  lng: -4.0889,
+  categorias: ['vados-rebajes'],
+  perfiles: ['movilidad_reducida'],
+  referencia_lugar: 'PRUEBA calle ficticia',
+};
+
+describe('enviar-incidencia', () => {
+  let llamadas: { url: string; init: RequestInit }[];
+  let modulo: typeof import('../../supabase/functions/enviar-incidencia/index');
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubGlobal('Deno', {
+      env: {
+        get: (n: string) =>
+          ({
+            SUPABASE_URL: 'https://prueba.invalid',
+            SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+          })[n],
+      },
+    });
+    llamadas = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        llamadas.push({ url, init });
+        if (url.endsWith('/rpc/servidor_registrar_incidencia')) {
+          return Response.json([
+            {
+              incidencia_id: '11111111-1111-4111-8111-111111111111',
+              codigo_publico: 'GSB-2026-000001',
+              codigo_seguimiento: 'ABCD-EFGH',
+            },
+          ]);
+        }
+        if (url.endsWith('/rpc/servidor_registrar_foto'))
+          return Response.json('22222222-2222-4222-8222-222222222222');
+        if (url.includes('/storage/v1/object/fotos-cuarentena/'))
+          return Response.json({ Key: 'x' });
+        return new Response('no', { status: 404 });
+      }),
+    );
+    modulo = await import('../../supabase/functions/enviar-incidencia/index');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function peticion(datos: unknown, fotos: Uint8Array[] = [], trampa = '') {
+    const f = new FormData();
+    f.set('datos', JSON.stringify(datos));
+    f.set('sitio_web', trampa);
+    for (const foto of fotos)
+      f.append('fotos', new File([foto as unknown as BlobPart], 'f.jpg', { type: 'image/jpeg' }));
+    return new Request('https://prueba.invalid/functions/v1/enviar-incidencia', {
+      method: 'POST',
+      body: f,
+      headers: { origin: ORIGEN, 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+    });
+  }
+
+  it('limpiarJpeg elimina EXIF/GPS y comentarios y conserva la imagen', () => {
+    const limpio = modulo.limpiarJpeg(JPEG);
+    expect(texto(JPEG)).toContain('GPS');
+    expect(texto(limpio)).not.toContain('GPS');
+    expect(texto(limpio)).not.toContain('comentario');
+    expect(texto(limpio)).toContain('JFIF');
+    expect([...limpio.slice(-5)]).toEqual([0x12, 0x34, 0x56, 0xff, 0xd9]);
+  });
+
+  it('limpiarJpeg rechaza lo que no es JPEG o está truncado', () => {
+    expect(() => modulo.limpiarJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toThrow(/JPEG/);
+    expect(() => modulo.limpiarJpeg(JPEG.slice(0, 30))).toThrow(/dañada/);
+  });
+
+  it('validarDatos exige categoría válida, textos con longitud y consentimiento para el correo', () => {
+    expect(modulo.validarDatos(DATOS_OK).categorias).toEqual(['vados-rebajes']);
+    expect(() => modulo.validarDatos({ ...DATOS_OK, categorias: ['inventada'] })).toThrow(
+      /tipo de barrera/,
+    );
+    expect(() => modulo.validarDatos({ ...DATOS_OK, titulo: 'abc' })).toThrow(/título/);
+    expect(() => modulo.validarDatos({ ...DATOS_OK, lat: 'x' })).toThrow(/ubicación/);
+    expect(() =>
+      modulo.validarDatos({ ...DATOS_OK, contacto_email: 'prueba@ejemplo.invalid' }),
+    ).toThrow(/consentimiento/);
+    const c = modulo.validarDatos({
+      ...DATOS_OK,
+      contacto_email: 'prueba@ejemplo.invalid',
+      consentimiento: true,
+    });
+    expect(c.contacto_email).toBe('prueba@ejemplo.invalid');
+  });
+
+  it('registra la incidencia, limpia y sube las fotos a cuarentena y devuelve los códigos', async () => {
+    const r = await modulo.atender(peticion(DATOS_OK, [JPEG]));
+    expect(r.status).toBe(201);
+    expect(r.headers.get('access-control-allow-origin')).toBe(ORIGEN);
+    expect(await r.json()).toEqual({
+      codigo_publico: 'GSB-2026-000001',
+      codigo_seguimiento: 'ABCD-EFGH',
+      fotos_recibidas: 1,
+      fotos_enviadas: 1,
+    });
+    const registro = llamadas.find((l) => l.url.endsWith('servidor_registrar_incidencia'))!;
+    const cuerpo = JSON.parse(String(registro.init.body));
+    expect(cuerpo.p_cliente).toBe('203.0.113.5');
+    expect(cuerpo.p_foto_no_aportada).toBe(false);
+    expect((registro.init.headers as Record<string, string>)['Content-Profile']).toBe('api');
+    const subida = llamadas.find((l) => l.url.includes('fotos-cuarentena'))!;
+    expect(subida.url).toMatch(
+      /fotos-cuarentena\/11111111-1111-4111-8111-111111111111\/[0-9a-f-]{36}\.jpg$/,
+    );
+    expect(texto(subida.init.body as Uint8Array)).not.toContain('GPS');
+  });
+
+  it('sin fotos marca la incidencia como «sin foto aportada»', async () => {
+    const r = await modulo.atender(peticion(DATOS_OK));
+    expect(r.status).toBe(201);
+    const cuerpo = JSON.parse(String(llamadas[0]!.init.body));
+    expect(cuerpo.p_foto_no_aportada).toBe(true);
+  });
+
+  it('rechaza el envío si se rellena el campo trampa, sin tocar la base de datos', async () => {
+    const r = await modulo.atender(peticion(DATOS_OK, [], 'https://spam.invalid'));
+    expect(r.status).toBe(400);
+    expect(llamadas).toEqual([]);
+  });
+
+  it('rechaza archivos que no son JPEG antes de registrar nada', async () => {
+    const r = await modulo.atender(peticion(DATOS_OK, [new Uint8Array([0x47, 0x49, 0x46, 0x38])]));
+    expect(r.status).toBe(400);
+    expect(llamadas).toEqual([]);
+  });
+
+  it('traduce el límite de envíos de la base de datos a HTTP 429', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ code: 'GS429' }, { status: 400 })),
+    );
+    const r = await modulo.atender(peticion(DATOS_OK));
+    expect(r.status).toBe(429);
+  });
+
+  it('identifica al cliente por el primer valor de x-forwarded-for', () => {
+    const h = (c: Record<string, string>) => modulo.identificarCliente(new Headers(c));
+    expect(h({ 'x-forwarded-for': '198.51.100.9, 10.0.0.1' })).toBe('198.51.100.9');
+    expect(h({})).toBe('');
+  });
+
+  it('rechaza fotografías de más de 5 MiB (límite del bucket público)', async () => {
+    const grande = new Uint8Array(5 * 1024 * 1024 + 1);
+    grande.set(JPEG);
+    const r = await modulo.atender(peticion(DATOS_OK, [grande]));
+    expect(r.status).toBe(413);
+  });
+
+  it('responde a OPTIONS (CORS) y no admite GET', async () => {
+    const pre = await modulo.atender(
+      new Request('https://x.invalid', { method: 'OPTIONS', headers: { origin: ORIGEN } }),
+    );
+    expect(pre.status).toBe(204);
+    expect((await modulo.atender(new Request('https://x.invalid'))).status).toBe(405);
+  });
+});
+
+describe('aprobar-foto', () => {
+  let llamadas: { url: string; init: RequestInit }[];
+  let perfil: { rol: string | null; mfa_verificado: boolean };
+  let fallarModeracion: boolean;
+  let modulo: typeof import('../../supabase/functions/aprobar-foto/index');
+  const FOTO = '22222222-2222-4222-8222-222222222222';
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubGlobal('Deno', {
+      env: {
+        get: (n: string) =>
+          ({
+            SUPABASE_URL: 'https://prueba.invalid',
+            SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+            SUPABASE_ANON_KEY: 'eyJ.anonima.prueba',
+          })[n],
+      },
+    });
+    llamadas = [];
+    perfil = { rol: 'moderador', mfa_verificado: true };
+    fallarModeracion = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        llamadas.push({ url, init });
+        if (url.endsWith('/rpc/mi_perfil')) return Response.json([perfil]);
+        if (url.endsWith('/rpc/servidor_foto_pendiente'))
+          return Response.json([{ ruta_cuarentena: 'inc/f.jpg' }]);
+        if (url.endsWith('/storage/v1/object/copy')) return Response.json({ Key: 'x' });
+        if (url.endsWith('/rpc/servidor_marcar_foto_procesada')) return Response.json(null);
+        if (url.endsWith('/rpc/moderar_foto')) {
+          return fallarModeracion
+            ? Response.json({ code: '42501' }, { status: 403 })
+            : Response.json(null);
+        }
+        if (url.endsWith('/storage/v1/object/fotos-publicas')) return Response.json([]);
+        return new Response('no', { status: 404 });
+      }),
+    );
+    modulo = await import('../../supabase/functions/aprobar-foto/index');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const peticion = (cuerpo: unknown, jwt = 'eyJ.persona.prueba') =>
+    new Request('https://prueba.invalid/functions/v1/aprobar-foto', {
+      method: 'POST',
+      body: JSON.stringify(cuerpo),
+      headers: {
+        origin: ORIGEN,
+        authorization: `Bearer ${jwt}`,
+        'content-type': 'application/json',
+      },
+    });
+
+  it('copia a fotos-publicas y aprueba con el JWT de la persona (auditado a su nombre)', async () => {
+    const r = await modulo.atender(
+      peticion({ foto: FOTO, texto_alternativo: 'PRUEBA: bordillo alto' }),
+    );
+    expect(r.status).toBe(200);
+    const copia = JSON.parse(String(llamadas.find((l) => l.url.endsWith('/copy'))!.init.body));
+    expect(copia).toEqual({
+      bucketId: 'fotos-cuarentena',
+      sourceKey: 'inc/f.jpg',
+      destinationBucket: 'fotos-publicas',
+      destinationKey: 'inc/f.jpg',
+    });
+    const moderar = llamadas.find((l) => l.url.endsWith('/rpc/moderar_foto'))!;
+    expect((moderar.init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer eyJ.persona.prueba',
+    );
+    const marcar = llamadas.find((l) => l.url.endsWith('servidor_marcar_foto_procesada'))!;
+    expect((marcar.init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer eyJ.servicio.prueba',
+    );
+  });
+
+  it('sin MFA o sin rol no copia nada', async () => {
+    perfil = { rol: 'moderador', mfa_verificado: false };
+    expect(
+      (await modulo.atender(peticion({ foto: FOTO, texto_alternativo: 'PRUEBA texto' }))).status,
+    ).toBe(403);
+    perfil = { rol: null, mfa_verificado: true };
+    expect(
+      (await modulo.atender(peticion({ foto: FOTO, texto_alternativo: 'PRUEBA texto' }))).status,
+    ).toBe(403);
+    expect(llamadas.some((l) => l.url.endsWith('/copy'))).toBe(false);
+  });
+
+  it('exige sesión, identificador válido y texto alternativo', async () => {
+    expect(
+      (await modulo.atender(peticion({ foto: FOTO, texto_alternativo: 'PRUEBA' }, 'nada'))).status,
+    ).toBe(401);
+    expect(
+      (await modulo.atender(peticion({ foto: '../x', texto_alternativo: 'PRUEBA texto' }))).status,
+    ).toBe(400);
+    expect((await modulo.atender(peticion({ foto: FOTO, texto_alternativo: 'abc' }))).status).toBe(
+      400,
+    );
+    expect(llamadas).toEqual([]);
+  });
+
+  it('si la aprobación falla, borra la copia pública', async () => {
+    fallarModeracion = true;
+    const r = await modulo.atender(
+      peticion({ foto: FOTO, texto_alternativo: 'PRUEBA: bordillo alto' }),
+    );
+    expect(r.status).toBe(403);
+    const borrado = llamadas.find((l) => l.init.method === 'DELETE')!;
+    expect(borrado.url).toMatch(/fotos-publicas$/);
+    expect(JSON.parse(String(borrado.init.body))).toEqual({ prefixes: ['inc/f.jpg'] });
+  });
+});

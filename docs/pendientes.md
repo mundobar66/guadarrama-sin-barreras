@@ -37,3 +37,21 @@ declara conformidad con WCAG 2.2 AA**.
 | P-20 | Pruebas manuales del mapa con lectores de pantalla (NVDA, VoiceOver, **TalkBack**) y con zoom al 400 % (forma parte de P-02 y P-03)                                                                                                                                      | Accesibilidad               | F6               |
 | P-21 | Pruebas e2e del mapa en **Firefox** y **WebKit** (forma parte de P-01)                                                                                                                                                                                                   | Pruebas                     | Antes de F6      |
 | P-22 | Conectar la web a Supabase real (`NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en las variables de GitHub Actions) cuando exista el proyecto (P-12)                                                                                                       | Acción humana               | Tras P-12        |
+
+## Lanzamiento F3 (GSB-012-URG)
+
+- **P-23** Añadir Cloudflare Turnstile al formulario de comunicación (ADR-0018).
+- **P-24** ~~Programar `gsb.purgar_datos_caducados()`~~ Resuelto en la migración
+  `20261203130000_revision_pr5.sql` (pg_cron, diaria). **Pendiente de aplicar en producción.**
+- **P-25** Datos legales: responsable VXG y correo secretariageneralvxg@gmail.com (GSB-023).
+  **Plazos de conservación PROVISIONALES** (GSB-046): contactos 365 días y fotos rechazadas 30 días,
+  con `aprobado_por_vxg = false`. La aprobación por VXG no está acreditada: no se marcan como
+  aprobados ni se cambian sin confirmación expresa de la dirección. Mientras no se aprueben, la
+  purga diaria no borra contactos ni fotografías rechazadas (ADR-0014).
+- **P-26** Proyecto real creado (GSB-016). El token de la API de gestión no tiene `database_read` ni
+  `database_write`: la migración `20261203130000` y el rol de administración
+  (`supabase/manual/05-intervencion-unica.sql`) están **pendientes de aplicar en producción**.
+- **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
+  `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
+  300 envíos/hora si la cabecera usada se pudiera falsear.
+- **P-28** Subir la longitud mínima de contraseña de 6 a 12 (requiere `project_admin_write`).

@@ -9,8 +9,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   necesita **autorización expresa** (documentos `GSB-NNN`). No empieces una fase sin ella.
 - Estado actual: **F0 cerrada (GSB-008)**. **F1 cerrada (GSB-010)** en implementación y pruebas
   locales, con la validación sobre Supabase real pendiente. **F2 «Mapa público» autorizada (GSB-010)**,
-  implementada y pendiente de revisión (GSB-011). F3 **no autorizada**. No crear el proyecto real
-  de Supabase sin autorización. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
+  implementada y pendiente de revisión (GSB-011). **F3 «Comunicar» autorizada con carácter urgente
+  (GSB-012-URG)** y proyecto real de Supabase autorizado y creado (GSB-016, ref `gfijpxokvfbekuqxyjgm`);
+  lanzamiento en revisión en la PR #5 (GSB-018 a GSB-025). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
   código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo

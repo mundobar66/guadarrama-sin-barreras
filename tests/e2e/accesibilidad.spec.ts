@@ -10,6 +10,9 @@ const paginas = [
   { ruta: 'proyecto/', titulo: 'El proyecto' },
   { ruta: 'como-participar/', titulo: 'Cómo participar' },
   { ruta: 'accesibilidad/', titulo: 'Accesibilidad' },
+  { ruta: 'privacidad/', titulo: 'Información de privacidad' },
+  { ruta: 'comunicar/', titulo: 'Comunicar una barrera' },
+  { ruta: 'gestion/', titulo: 'Panel de moderación' },
 ];
 
 const ETIQUETAS_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
