@@ -5,12 +5,36 @@ Dirección del panel: <https://mundobar66.github.io/guadarrama-sin-barreras/gest
 
 ## Antes de empezar (requisitos técnicos)
 
-1. La cuenta existe en Supabase Auth y tiene contraseña propia (la eligió la persona titular
-   desde la invitación; nadie más la conoce).
+1. La cuenta existe en Supabase Auth. Está creada por invitación y **todavía no tiene
+   contraseña**: se crea en el paso 0.
+   - Corrección de GSB-064/GSB-065: hasta la versión con `/gestion/activar/`, la web no tenía
+     ninguna pantalla para elegir la contraseña desde la invitación.
 2. La cuenta figura en `gsb.miembros_equipo` con el rol `administrador`
    (`supabase/manual/05-intervencion-unica.sql`). Sin este paso, el panel muestra «Sin permisos».
-3. Una app de autenticación en el móvil: Google Authenticator, Microsoft Authenticator u otra
+3. Los ajustes de Supabase Auth de `docs/configuracion-auth-supabase.md` (URL de redirección,
+   plantillas de correo y contraseña mínima de 12) están hechos y la web con `/gestion/activar/`
+   está publicada.
+4. Una app de autenticación en el móvil: Google Authenticator, Microsoft Authenticator u otra
    compatible con TOTP.
+
+## 0. Crear la contraseña (activación de la cuenta)
+
+La contraseña la elige **solo la persona titular**, en su navegador. Nadie la pide ni la guarda.
+
+1. Abrir el panel y pulsar **«¿Has olvidado la contraseña o no la has creado todavía?»**.
+2. Escribir el correo de la cuenta → **Enviar el enlace**. La respuesta es la misma exista o no la
+   cuenta.
+3. Abrir el correo «Crear o restablecer tu contraseña» y pulsar el enlace. Si no llega, mirar la
+   carpeta de correo no deseado.
+4. En la página «Activar la cuenta del equipo», pulsar **Continuar**. El enlace no se gasta hasta
+   ese momento.
+5. Escribir dos veces una contraseña de **12 caracteres como mínimo** (mejor, una frase de varias
+   palabras) → **Guardar la contraseña**.
+6. La web vuelve al panel con el aviso «Contraseña guardada». Seguir con el apartado 1.
+
+Si aparece «No se puede usar este enlace», el enlace ha caducado o ya se usó: pedir otro desde el
+punto 1. No hace falta borrar ni reinvitar la cuenta. Un enlace de invitación con la plantilla
+nueva funciona igual: lleva a la misma página.
 
 ## 1. Primer acceso y verificación en dos pasos (obligatoria)
 

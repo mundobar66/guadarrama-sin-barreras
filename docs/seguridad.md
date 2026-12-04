@@ -47,6 +47,12 @@ Cuando se autorice crear el proyecto:
   3. revisar en `gsb.auditoria` todas sus acciones (`usuario_id`);
   4. comprobar la integridad del historial con `api.verificar_historial`.
 
+- **Activación y recuperación (GSB-065, ADR-0019):** la contraseña la elige solo la persona
+  titular en `/gestion/activar/`, con un enlace de un solo uso que no se consume hasta pulsar
+  «Continuar». La sesión del enlace vive en memoria y se cierra al guardar. Con TOTP activo, el
+  código se exige antes de cambiar la contraseña. Nunca se fija una contraseña con `service_role`
+  ni se borran o recrean usuarios.
+
 ## 4. Secretos y datos personales
 
 - El repositorio no contiene credenciales. Las pruebas usan la contraseña local `postgres` en

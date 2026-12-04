@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { RedireccionEnlaceAcceso } from '@/components/gestion/RedireccionEnlaceAcceso';
 import { ExploradorIncidencias } from '@/components/incidencias/ExploradorIncidencias';
 import { sitio } from '@/config/site';
 
@@ -22,6 +24,7 @@ const pasos = [
 export default function Inicio() {
   return (
     <>
+      <RedireccionEnlaceAcceso />
       <div className="bg-verde-50">
         <div className="contenedor py-10 md:py-14">
           <h1 className="text-3xl font-bold text-azul-900 md:text-5xl">{sitio.nombre}</h1>
@@ -61,8 +64,8 @@ export default function Inicio() {
           ))}
         </ol>
         <p className="texto-legible mt-8 rounded-md border-l-4 border-azul-700 bg-azul-50 p-4">
-          Todavía no se pueden comunicar incidencias. Esta función estará disponible en una próxima
-          versión.
+          ¿Has encontrado una barrera? <Link href="/comunicar/">Comunícala con el formulario</Link>.
+          Cada comunicación se revisa antes de publicarse en el mapa.
         </p>
       </section>
     </>

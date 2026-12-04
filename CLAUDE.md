@@ -11,7 +11,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   locales, con la validación sobre Supabase real pendiente. **F2 «Mapa público» autorizada (GSB-010)**,
   implementada y pendiente de revisión (GSB-011). **F3 «Comunicar» autorizada con carácter urgente
   (GSB-012-URG)** y proyecto real de Supabase autorizado y creado (GSB-016, ref `gfijpxokvfbekuqxyjgm`);
-  lanzamiento en revisión en la PR #5 (GSB-018 a GSB-025). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
+  lanzamiento fusionado y publicado (PR #5, GSB-062). **GSB-065**: activación de la cuenta del equipo
+  y recuperación de la contraseña (`/gestion/activar/`), en revisión; los ajustes de Supabase Auth
+  están en `docs/configuracion-auth-supabase.md` y requieren autorización. No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
   código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo
