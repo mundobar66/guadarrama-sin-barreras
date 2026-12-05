@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MENSAJE_RECUPERACION_ENVIADA, mensajeErrorAcceso } from '@/lib/gestion/acceso';
-import { crearClienteGestion, urlActivacion } from '@/lib/gestion/cliente';
+import { MENSAJE_RECUPERACION_ENVIADA } from '@/lib/gestion/acceso';
+import { clienteGestion, urlActivacion } from '@/lib/gestion/cliente';
 import {
   COMENTARIO_MIN,
   ESTADOS_PUBLICOS,
@@ -13,6 +13,8 @@ import {
   nombreEstado,
   rutasPublicas,
 } from '@/lib/gestion/moderacion';
+import { mensajeErrorGestion } from '@/lib/gestion/seguimiento';
+import SeguimientoPublicada from './SeguimientoPublicada';
 import { nombreCategoria } from '@/lib/incidencias/catalogos';
 import { fechaLegible } from '@/lib/incidencias/formato';
 
@@ -63,13 +65,8 @@ type Fase =
 const claseCampo =
   'mt-1 block min-h-11 w-full rounded-md border-2 border-borde bg-blanco px-3 py-2 text-base text-tinta';
 
-const mensajeError = mensajeErrorAcceso;
-
-let clienteUnico: ReturnType<typeof crearClienteGestion> | null = null;
-function cliente() {
-  clienteUnico ??= crearClienteGestion();
-  return clienteUnico;
-}
+const mensajeError = mensajeErrorGestion;
+const cliente = clienteGestion;
 
 /**
  * Borra de «fotos-publicas» los archivos que ya no deben ser públicos (P-34 y retirada). La base
@@ -473,31 +470,29 @@ function Bandeja({
           </button>
         </div>
       </div>
-      {esAdmin ? (
-        <nav aria-label="Listas del panel" className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="boton boton-secundario"
-            aria-pressed={vista === 'pendientes'}
-            onClick={() => cambiarVista('pendientes')}
-          >
-            Pendientes de revisión
-          </button>
-          <button
-            type="button"
-            className="boton boton-secundario"
-            aria-pressed={vista === 'publicadas'}
-            onClick={() => cambiarVista('publicadas')}
-          >
-            Publicadas
-          </button>
-        </nav>
-      ) : null}
+      <nav aria-label="Listas del panel" className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className="boton boton-secundario"
+          aria-pressed={vista === 'pendientes'}
+          onClick={() => cambiarVista('pendientes')}
+        >
+          Pendientes de revisión
+        </button>
+        <button
+          type="button"
+          className="boton boton-secundario"
+          aria-pressed={vista === 'publicadas'}
+          onClick={() => cambiarVista('publicadas')}
+        >
+          Publicadas
+        </button>
+      </nav>
       <p className="text-tinta-suave">
         Rol: {rol}.{' '}
         {vista === 'pendientes'
           ? 'Nada se publica sin tu decisión.'
-          : 'Retirar una publicación es excepcional y queda registrado a tu nombre.'}
+          : `Los cambios de estado, actuaciones, comprobaciones y consultas de contacto quedan registrados a tu nombre.${esAdmin ? ' Retirar una publicación es excepcional.' : ''}`}
       </p>
       {alertas}
       {lista === null ? (
@@ -523,6 +518,7 @@ function Bandeja({
               ) : (
                 <FichaPublicada
                   inc={inc}
+                  esAdmin={esAdmin}
                   ocupado={ocupado}
                   ejecutar={ejecutar}
                   setAviso={setAviso}
@@ -539,12 +535,14 @@ function Bandeja({
 
 function FichaPublicada({
   inc,
+  esAdmin,
   ocupado,
   ejecutar,
   setAviso,
   alTerminar,
 }: {
   inc: Pendiente;
+  esAdmin: boolean;
   ocupado: boolean;
   ejecutar: (fn: () => Promise<void>) => Promise<void>;
   setAviso: (t: string) => void;
@@ -580,7 +578,14 @@ function FichaPublicada({
           Ver la ficha pública<span className="sr-only"> de {inc.codigo_publico}</span>
         </Link>
       </p>
-      {!abierta ? (
+      <SeguimientoPublicada
+        inc={inc}
+        ocupado={ocupado}
+        ejecutar={ejecutar}
+        setAviso={setAviso}
+        alTerminar={alTerminar}
+      />
+      {!esAdmin ? null : !abierta ? (
         <button
           type="button"
           className="boton boton-secundario mt-3"

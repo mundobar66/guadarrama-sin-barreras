@@ -41,3 +41,10 @@ export function crearClienteActivacion() {
 export function urlActivacion(origen: string = window.location.origin): string {
   return `${origen}${basePath}/gestion/activar/`;
 }
+
+let clienteUnico: ReturnType<typeof crearClienteGestion> | null = null;
+/** Cliente único del panel, compartido por sus componentes (solo navegador). */
+export function clienteGestion() {
+  clienteUnico ??= crearClienteGestion();
+  return clienteUnico;
+}

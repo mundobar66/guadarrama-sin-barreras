@@ -323,6 +323,12 @@ const FOTO_PENDIENTE = {
   texto_alternativo: null,
   motivo_rechazo: null,
 };
+const CONTACTO_PRUEBA = {
+  nombre: 'Persona ficticia de PRUEBA',
+  email: 'contacto-prueba@ejemplo.invalid',
+  telefono: null,
+  consentimiento_en: '2099-01-01T10:00:00Z',
+};
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
@@ -333,6 +339,7 @@ type Panel = {
   fotos?: (typeof FOTO_PENDIENTE)[];
   pendientes?: number;
   retirada?: 'ok' | 'sin-migracion';
+  contacto?: 'ok' | 'limite';
 };
 
 async function simularPanel(page: Page, opciones: Panel = {}) {
@@ -341,6 +348,7 @@ async function simularPanel(page: Page, opciones: Panel = {}) {
     fotos = [],
     pendientes = fotos.length,
     retirada = 'ok',
+    contacto = 'ok',
   } = opciones;
   const rpc: { nombre: string; cuerpo: Record<string, unknown> }[] = [];
   const borrados: string[][] = [];
@@ -411,6 +419,17 @@ async function simularPanel(page: Page, opciones: Panel = {}) {
           });
         }
         return route.fulfill({ json: [{ ruta_publica: 'prueba/publica-1.jpg' }] });
+      case 'registrar_actuacion':
+      case 'registrar_comprobacion':
+        return route.fulfill({ json: '00000000-0000-4000-8000-0000000000e1' });
+      case 'ver_contacto':
+        if (contacto === 'limite') {
+          return route.fulfill({
+            status: 400,
+            json: { code: 'GS429', message: 'Límite de consultas de datos de contacto alcanzado.' },
+          });
+        }
+        return route.fulfill({ json: [CONTACTO_PRUEBA] });
       default:
         return route.fulfill({ status: 204, body: '' });
     }
@@ -550,13 +569,174 @@ test.describe('moderación: confirmaciones, fotos y retirada (GSB-073)', () => {
     expect(borrados).toEqual([]);
   });
 
-  test('moderación sin rol de administración: no hay lista de publicadas', async ({ page }) => {
+  test('moderación sin rol de administración: ve las publicadas, pero no puede retirarlas', async ({
+    page,
+  }) => {
     await simularPanel(page, { rol: 'moderador' });
     await page.goto('gestion/');
     await expect(
       page.getByRole('heading', { name: 'Incidencias pendientes de revisión' }),
     ).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Listas del panel' })).toHaveCount(0);
+    await page
+      .getByRole('navigation', { name: 'Listas del panel' })
+      .getByRole('button', { name: 'Publicadas' })
+      .click();
+    await expect(page.getByRole('heading', { name: INC_PUBLICADA.titulo })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Cambiar el estado de ${INC_PUBLICADA.codigo_publico}` }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: /Retirar de la publicación/ })).toHaveCount(0);
+  });
+});
+
+/**
+ * Seguimiento de publicadas (GSB-083, F4): estado, actuaciones, comprobaciones y contacto.
+ * API y sesión SIMULADAS; incidencia y contacto FICTICIOS marcados como PRUEBA.
+ */
+test.describe('seguimiento de incidencias publicadas (GSB-083)', () => {
+  test.skip(EN_REMOTO, 'Simula la API: solo contra la exportación de pruebas.');
+  const COD = INC_PUBLICADA.codigo_publico;
+
+  async function abrirPublicadas(page: Page) {
+    await page.goto('gestion/');
+    await page
+      .getByRole('navigation', { name: 'Listas del panel' })
+      .getByRole('button', { name: 'Publicadas' })
+      .click();
+    await expect(page.getByRole('heading', { name: INC_PUBLICADA.titulo })).toBeVisible();
+  }
+
+  test('cambio de estado: solo transiciones válidas, comentario y código obligatorios', async ({
+    page,
+  }) => {
+    const { rpc } = await simularPanel(page);
+    await abrirPublicadas(page);
+    await page.getByRole('button', { name: `Cambiar el estado de ${COD}` }).click();
+    const grupo = page.getByRole('group', {
+      name: `Cambiar el estado de ${COD} (ahora: publicada)`,
+    });
+    await expect(grupo.getByLabel('documentada')).toBeFocused();
+    await expect(grupo.getByRole('radio')).toHaveCount(3);
+    await expect(grupo.getByLabel('solucionada')).toHaveCount(0);
+    await expect(grupo).toContainText('registra antes una comprobación con resultado «resuelta»');
+    await axeSinInfracciones(page);
+
+    const confirmar = grupo.getByRole('button', { name: 'Confirmar el cambio de estado' });
+    await grupo.getByLabel('comunicada al Ayuntamiento').check();
+    await grupo.getByLabel(/Comentario del cambio/).fill('Escrito presentado en prueba');
+    await expect(confirmar).toBeDisabled();
+    await grupo.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    await expect(confirmar).toBeEnabled();
+    await confirmar.click();
+
+    await expect(page.locator('#contenido')).toContainText(
+      `Incidencia ${COD}: estado cambiado a «comunicada al Ayuntamiento».`,
+    );
+    expect(rpc.find((r) => r.nombre === 'cambiar_estado')?.cuerpo).toEqual({
+      p_incidencia: INC_PUBLICADA.id,
+      p_estado: 'comunicada',
+      p_comentario: 'Escrito presentado en prueba',
+    });
+    await expect(page.getByRole('button', { name: `Cambiar el estado de ${COD}` })).toBeFocused();
+  });
+
+  test('actuación del Ayuntamiento: exige referencia verificable', async ({ page }) => {
+    const { rpc } = await simularPanel(page);
+    await abrirPublicadas(page);
+    await page.getByRole('button', { name: `Registrar una actuación de ${COD}` }).click();
+    const grupo = page.getByRole('group', { name: `Registrar una actuación en ${COD}` });
+    await grupo.getByLabel('Ayuntamiento (actuación acreditada)').check();
+    await grupo.getByLabel(/Descripción de la actuación/).fill('Rebaje ficticio de PRUEBA');
+    await grupo.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    const confirmar = grupo.getByRole('button', { name: 'Confirmar la actuación' });
+    await expect(confirmar).toBeDisabled();
+    await expect(grupo).toContainText('Falta completar: Una actuación del Ayuntamiento necesita');
+    await axeSinInfracciones(page);
+
+    await grupo.getByLabel(/Referencia verificable/).fill('Registro PRUEBA-1');
+    await grupo.getByLabel('Mostrar esta actuación en la ficha pública').uncheck();
+    await confirmar.click();
+    await expect(page.locator('#contenido')).toContainText(`Actuación registrada en ${COD}.`);
+    expect(rpc.find((r) => r.nombre === 'registrar_actuacion')?.cuerpo).toMatchObject({
+      p_incidencia: INC_PUBLICADA.id,
+      p_autor: 'ayuntamiento',
+      p_descripcion: 'Rebaje ficticio de PRUEBA',
+      p_acreditacion: 'Registro PRUEBA-1',
+      p_publica: false,
+    });
+  });
+
+  test('«solucionada» solo aparece tras registrar una comprobación «resuelta»', async ({
+    page,
+  }) => {
+    const { rpc } = await simularPanel(page);
+    await abrirPublicadas(page);
+    await page.getByRole('button', { name: `Registrar una comprobación de ${COD}` }).click();
+    const grupo = page.getByRole('group', { name: `Registrar una comprobación de ${COD}` });
+    await expect(grupo.getByRole('radio', { name: /Fotografía «después»/ })).toBeDisabled();
+    await grupo.getByLabel(/^Resuelta/).check();
+    await grupo.getByLabel('Visita presencial').check();
+    await grupo.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    await axeSinInfracciones(page);
+    await grupo.getByRole('button', { name: 'Confirmar la comprobación' }).click();
+    await expect(page.locator('#contenido')).toContainText(
+      `Comprobación «resuelta» registrada en ${COD}.`,
+    );
+    const comprobacion = rpc.find((r) => r.nombre === 'registrar_comprobacion');
+    expect(comprobacion?.cuerpo).toMatchObject({
+      p_incidencia: INC_PUBLICADA.id,
+      p_resultado: 'resuelta',
+      p_metodo: 'visita_presencial',
+      p_foto: null,
+    });
+    expect(comprobacion?.cuerpo.p_fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    await page.getByRole('button', { name: `Cambiar el estado de ${COD}` }).click();
+    const estado = page.getByRole('group', { name: /^Cambiar el estado de/ });
+    await estado.getByLabel('solucionada').check();
+    await expect(estado).toContainText('figurará como solucionada');
+    await estado.getByLabel(/Comentario del cambio/).fill('Comprobada en prueba');
+    await estado.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    await estado.getByRole('button', { name: 'Confirmar el cambio de estado' }).click();
+    await expect(page.locator('#contenido')).toContainText('estado cambiado a «solucionada»');
+    expect(rpc.find((r) => r.nombre === 'cambiar_estado')?.cuerpo).toMatchObject({
+      p_estado: 'solucionada',
+    });
+  });
+
+  test('datos de contacto: solo tras confirmar, con aviso de registro', async ({ page }) => {
+    const { rpc } = await simularPanel(page);
+    await abrirPublicadas(page);
+    expect(rpc.some((r) => r.nombre === 'ver_contacto')).toBe(false);
+    await page.getByRole('button', { name: `Ver datos de contacto de ${COD}` }).click();
+    const grupo = page.getByRole('group', { name: `Ver los datos de contacto de ${COD}` });
+    await expect(grupo).toContainText('queda registrada a tu nombre en la auditoría');
+    await expect(grupo.getByLabel(`Para confirmar, escribe el código ${COD}`)).toBeFocused();
+    await axeSinInfracciones(page);
+    await grupo.getByRole('button', { name: 'Cancelar' }).click();
+    expect(rpc.some((r) => r.nombre === 'ver_contacto')).toBe(false);
+
+    await page.getByRole('button', { name: `Ver datos de contacto de ${COD}` }).click();
+    await page.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    await page.getByRole('button', { name: 'Confirmar y ver los datos' }).click();
+    await expect(
+      page.getByRole('heading', { name: `Datos de contacto de ${COD} (consulta registrada)` }),
+    ).toBeFocused();
+    await expect(page.getByText(CONTACTO_PRUEBA.email)).toBeVisible();
+    expect(rpc.filter((r) => r.nombre === 'ver_contacto')).toEqual([
+      { nombre: 'ver_contacto', cuerpo: { p_incidencia: INC_PUBLICADA.id } },
+    ]);
+    await axeSinInfracciones(page);
+    await page.getByRole('button', { name: 'Ocultar los datos de contacto' }).click();
+    await expect(page.getByText(CONTACTO_PRUEBA.email)).toHaveCount(0);
+  });
+
+  test('datos de contacto: el límite por hora se explica en español', async ({ page }) => {
+    await simularPanel(page, { contacto: 'limite' });
+    await abrirPublicadas(page);
+    await page.getByRole('button', { name: `Ver datos de contacto de ${COD}` }).click();
+    await page.getByLabel(`Para confirmar, escribe el código ${COD}`).fill(COD);
+    await page.getByRole('button', { name: 'Confirmar y ver los datos' }).click();
+    await expect(alerta(page)).toContainText('límite de consultas de datos de contacto por hora');
   });
 });
