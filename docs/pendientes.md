@@ -62,7 +62,8 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
-- **P-28** Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
+- **P-28** **Cerrada (GSB-106):** longitud mínima de 12 caracteres verificada en producción por la
+  persona titular. Historial: ~~Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
   `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICABLE**
   (Work, GSB-083): el panel no muestra el valor efectivo del servidor. Mitigación vigente: la web
   exige 12 caracteres en la activación y la recuperación. Solución preparada en
@@ -84,8 +85,9 @@ declara conformidad con WCAG 2.2 AA**.
   el TOTP o el acceso al correo bloquea la moderación. Bloqueo añadido (GSB-083): sin SMTP
   personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
   Solución preparada (GSB-095): sección «Equipo» del panel con `api.asignar_rol` y `api.revocar_rol`,
-  ya existentes. Procedimiento en `docs/autenticacion-pendientes.md` §5.3. Datos pendientes de VXG en
-  `docs/datos-pendientes-vxg.md`.
+  ya existentes. Procedimiento en `docs/autenticacion-pendientes.md` §5.3. **Retirada de la
+  interfaz en la puesta en servicio (GSB-106/107)** hasta resolver P-40: el código está en el
+  commit `c5bbcef` y se recupera deshaciendo la retirada.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
@@ -162,5 +164,14 @@ declara conformidad con WCAG 2.2 AA**.
   quedar ninguna. Hoy no puede ocurrir (solo hay una). Mejora propuesta: serializar `asignar_rol` y
   `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
   autorización. Detalle en `docs/revision-seguridad-equipo.md`.
+- **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
+  El flujo y el script están listos y verificados en local. Falta que la persona titular cree el
+  entorno `copias-seguridad`, con sus dos secretos. Si no se conoce la contraseña de la base de
+  datos, restablecerla necesita autorización. Mejora posterior: rol de solo lectura exclusivo
+  para las copias.
+- **P-42** (GSB-106) **Bases jurídicas sin confirmar**: la recepción de incidencias está cerrada
+  hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
+  bases de gestión y publicación y de prevención de abusos. Se abre rellenando
+  `baseJuridicaGestion` y `baseJuridicaAbusos` en `src/config/legal.ts`.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

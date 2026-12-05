@@ -1,0 +1,82 @@
+# Copia de seguridad cifrada, automática y verificada (GSB-106). Ver docs/copias-de-seguridad.md.
+# Sin coste: GitHub Actions y artefactos son gratuitos en repositorios públicos.
+# Los secretos están en el ENTORNO «copias-seguridad», restringido a la rama main: ningún flujo de
+# otra rama puede leerlos. Si aún no existen, el flujo termina sin hacer nada (no falla).
+name: Copia de seguridad
+
+on:
+  schedule:
+    - cron: '23 2 * * *' # todos los días a las 02:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-seguridad
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    name: Copia cifrada y restauración de prueba
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: copias-seguridad
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Contraseña de un contenedor EFÍMERO local para la restauración de prueba (no es real).
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      GSB_COPIA_DB_URL: ${{ secrets.GSB_COPIA_DB_URL }}
+      GSB_COPIA_FRASE: ${{ secrets.GSB_COPIA_FRASE }}
+      GSB_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://gfijpxokvfbekuqxyjgm.supabase.co' }}
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      GSB_PG_DOCKER: postgres:17
+    steps:
+      - name: Comprobar que la copia está configurada
+        id: config
+        run: |
+          if [ -z "$GSB_COPIA_DB_URL" ] || [ -z "$GSB_COPIA_FRASE" ]; then
+            echo "::notice::Copias sin activar: faltan los secretos del entorno copias-seguridad (docs/copias-de-seguridad.md)."
+            echo "activa=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "activa=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.config.outputs.activa == 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.config.outputs.activa == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        if: steps.config.outputs.activa == 'true'
+        run: npm ci
+
+      - name: Copiar, cifrar y verificar la restauración
+        if: steps.config.outputs.activa == 'true'
+        run: |
+          docker pull -q postgres:17
+          node scripts/copias/copia-seguridad.mjs copia
+
+      - name: Guardar la copia cifrada (90 días)
+        if: steps.config.outputs.activa == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: copia-gsb-${{ github.run_number }}
+          path: copia/*.tar.gpg
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

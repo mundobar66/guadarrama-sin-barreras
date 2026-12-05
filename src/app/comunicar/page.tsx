@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { FormularioIncidencia } from '@/components/comunicar/FormularioIncidencia';
 import { conexionDatos } from '@/config/datos';
 import { legalConfirmado } from '@/config/legal';
@@ -22,9 +23,11 @@ export default function Comunicar() {
             className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto"
             data-testid="comunicar-no-disponible"
           >
-            <strong>Próxima activación.</strong> Estamos terminando de poner en marcha la recepción
-            de incidencias. Muy pronto podrás comunicar aquí las barreras que encuentres. Mientras
-            tanto, puedes consultar el mapa.
+            <strong>Recepción temporalmente cerrada.</strong> Vecinos por Guadarrama está
+            completando la información de protección de datos necesaria para recibir incidencias. En
+            cuanto esté lista, podrás comunicar aquí las barreras que encuentres. Mientras tanto
+            puedes consultar el <Link href="/">mapa</Link> y, si ya enviaste una incidencia,{' '}
+            <Link href="/seguimiento/">consultar su estado</Link>.
           </p>
         )}
       </div>

@@ -18,9 +18,9 @@ export default function Accesibilidad() {
       </p>
       <h2 className="text-2xl font-bold text-azul-900">Situación actual</h2>
       <p>
-        Esta es una versión en desarrollo. Todavía <strong>no se ha realizado</strong> la auditoría
-        de accesibilidad, por lo que no se declara el cumplimiento de WCAG 2.2 AA. Durante el
-        desarrollo se hacen comprobaciones automáticas, que no sustituyen a la revisión manual.
+        Todavía <strong>no se ha realizado</strong> la auditoría de accesibilidad, por lo que no se
+        declara el cumplimiento de WCAG 2.2 AA. Cada versión pasa comprobaciones automáticas, que no
+        sustituyen a la revisión manual.
       </p>
       <h2 className="text-2xl font-bold text-azul-900">El mapa y su alternativa</h2>
       <p>
@@ -45,7 +45,7 @@ export default function Accesibilidad() {
         ) : (
           <PendienteVXG />
         )}
-        . Canal específico para accesibilidad: <PendienteVXG />.
+        .
       </p>
       <p>La declaración de accesibilidad completa se publicará tras la auditoría.</p>
     </PaginaProvisional>

@@ -23,9 +23,10 @@ describe('identidad corporativa', () => {
     expect(logo.getAttribute('srcset')).toContain('logo-vxg-320.jpg 320w');
   });
 
-  it('el aviso identifica la versión en desarrollo', () => {
-    render(<AvisoDesarrollo />);
-    expect(screen.getByText(/versión en desarrollo/i)).toHaveTextContent(sitio.version);
+  it('puesta en servicio (GSB-106): sin franja de «versión en desarrollo»', () => {
+    const { container } = render(<AvisoDesarrollo />);
+    expect(sitio.enDesarrollo).toBe(false);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -115,8 +116,8 @@ describe('listado equivalente al mapa', () => {
 });
 
 describe('configuración', () => {
-  it('la versión es de desarrollo', () => {
-    expect(sitio.version).toMatch(/-dev$/);
-    expect(sitio.enDesarrollo).toBe(true);
+  it('versión de puesta en servicio (GSB-106)', () => {
+    expect(sitio.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(sitio.enDesarrollo).toBe(false);
   });
 });

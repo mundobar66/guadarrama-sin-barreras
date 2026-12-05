@@ -25,6 +25,38 @@ indicados, con una PR revisada.
 Mientras tanto, la web usa como contacto el correo ya confirmado: `secretariageneralvxg@gmail.com`
 (P-25).
 
+## Estado (GSB-106)
+
+Facilitados por la dirección (documentación de SoftwareLOPD y de la Secretaría General) e
+incorporados a la web:
+
+- 1, forma jurídica: partido político;
+- 2, NIF;
+- 3, domicilio registrado;
+- 11, región `eu-central-1` (Fráncfort, Alemania; AWS).
+
+La separación respecto de cualquier actividad electoral, de afiliación o de comunicación política
+figura en Privacidad por orden de GSB-106.
+
+**Siguen pendientes:**
+
+- 6 y 7, las bases jurídicas. Mientras falten, **la recepción de incidencias está cerrada** (P-42).
+- 5, si hay delegado o delegada de protección de datos;
+- 4, la inscripción registral;
+- 8–10, los plazos;
+- 12, la aplicación contractual del DPA de Supabase;
+- 13, las licencias.
+
+VXG ha consultado a su servicio de protección de datos (Consulpyme/SoftwareLOPD).
+
+Nota para esa consulta: al ser el responsable un **partido político**, conviene que valoren:
+
+- si el interés legítimo es la base adecuada;
+- el riesgo de que el envío se interprete como dato de opinión política (art. 9 RGPD);
+- la separación ya publicada.
+
+Las propuestas de abajo son técnicas y se formularon antes de conocer la forma jurídica.
+
 ## Propuestas de base jurídica (GSB-098; decide VXG)
 
 Son **propuestas técnicas razonadas, no asesoramiento jurídico**. Ninguna se ha incorporado a la

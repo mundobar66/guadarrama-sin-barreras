@@ -1,8 +1,9 @@
 import { expect, test } from './fixtures';
 
 /**
- * Textos públicos (F5, GSB-083 y GSB-089): no se afirma la conformidad con WCAG, no se inventan
- * datos legales (NIF, domicilio…) y los plazos de conservación se presentan como provisionales.
+ * Textos públicos (F5, GSB-083, GSB-089 y GSB-106): no se afirma la conformidad con WCAG, no se
+ * inventan datos legales (el único NIF admitido es el facilitado por la dirección en GSB-106) y los
+ * plazos de conservación se presentan como provisionales.
  */
 const PAGINAS = [
   './',
@@ -19,14 +20,16 @@ const PAGINAS = [
 const CONFORMIDAD =
   /(cumple(n|mos)? (con |el |las )?(nivel |pautas )?(WCAG|AA)|es (plenamente |totalmente |parcialmente )?conforme|conformidad (total|plena|parcial)|accesibilidad certificada)/i;
 /** Formatos de NIF/CIF/NIE españoles. */
-const NIF = /\b([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|\d{8}[A-HJ-NP-TV-Z]|[XYZ]\d{7}[A-Z])\b/;
+const NIF = /\b([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|\d{8}[A-HJ-NP-TV-Z]|[XYZ]\d{7}[A-Z])\b/g;
+/** NIF de VXG facilitado por la dirección (GSB-106). Cualquier otro sería inventado. */
+const NIF_AUTORIZADO = 'G88307038';
 
 for (const ruta of PAGINAS) {
-  test(`sin afirmaciones de conformidad WCAG ni NIF: ${ruta}`, async ({ page }) => {
+  test(`sin afirmaciones de conformidad WCAG ni NIF ajenos: ${ruta}`, async ({ page }) => {
     await page.goto(ruta);
     const texto = await page.locator('body').innerText();
     expect(texto).not.toMatch(CONFORMIDAD);
-    expect(texto).not.toMatch(NIF);
+    for (const nif of texto.match(NIF) ?? []) expect(nif).toBe(NIF_AUTORIZADO);
   });
 }
 
@@ -49,16 +52,36 @@ test('el pie enlaza las normas, la privacidad y el aviso legal', async ({ page }
   ).toBeVisible();
 });
 
-test('el aviso legal marca como pendientes los datos que no ha dado VXG', async ({ page }) => {
+test('el aviso legal muestra los datos facilitados y marca como pendiente lo que falta', async ({
+  page,
+}) => {
   await page.goto('aviso-legal/');
-  for (const dato of ['Forma jurídica', 'NIF', 'Domicilio']) {
-    await expect(
-      page
-        .getByRole('listitem')
-        .filter({ hasText: `${dato}:` })
-        .getByTestId('pendiente-vxg'),
-    ).toHaveText('pendiente de confirmar por VXG');
-  }
+  const dato = (n: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ hasText: `${n}:` })
+      .first();
+  await expect(dato('Forma jurídica')).toContainText('Partido político');
+  await expect(dato('NIF')).toContainText(NIF_AUTORIZADO);
+  await expect(dato('Domicilio')).toContainText('28440 Guadarrama');
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Datos de inscripción' })
+      .getByTestId('pendiente-vxg'),
+  ).toBeVisible();
+});
+
+test('privacidad: región de los datos y separación de la actividad política', async ({ page }) => {
+  await page.goto('privacidad/');
+  await expect(page.getByRole('region', { name: /Proveedores técnicos/ })).toContainText(
+    'eu-central-1 (Fráncfort, Alemania)',
+  );
+  const separacion = page.getByRole('region', {
+    name: 'Separación de cualquier actividad política',
+  });
+  await expect(separacion).toContainText('No los usa para fines electorales');
+  await expect(separacion).toContainText('no supone afiliación');
 });
 
 test('privacidad: plazos provisionales, sin borrado automático y supresión por correo', async ({

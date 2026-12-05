@@ -20,7 +20,7 @@ export default function AvisoLegal() {
         <li>NIF: {d.nif ?? <PendienteVXG />}.</li>
         <li>Domicilio: {d.domicilio ?? <PendienteVXG />}.</li>
         <li>
-          Datos de inscripción en registros públicos, si los hay: <PendienteVXG />.
+          Datos de inscripción en el registro público correspondiente: <PendienteVXG />.
         </li>
         <li>
           Correo de contacto:{' '}
@@ -36,8 +36,9 @@ export default function AvisoLegal() {
       <h2 className={claseH2}>Objeto</h2>
       <p>
         {sitio.nombre} es una plataforma ciudadana para detectar, documentar y ayudar a solucionar
-        las barreras de accesibilidad del término municipal de Guadarrama. Es una versión en
-        desarrollo. No es un servicio del Ayuntamiento de Guadarrama.
+        las barreras de accesibilidad del término municipal de Guadarrama. No es un servicio del
+        Ayuntamiento de Guadarrama. Comunicar una incidencia no supone afiliación ni apoyo a ninguna
+        opción política.
       </p>
 
       <h2 className={claseH2}>Contenido publicado</h2>

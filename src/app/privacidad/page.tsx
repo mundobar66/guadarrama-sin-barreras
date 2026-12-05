@@ -18,9 +18,9 @@ function Seccion({ id, titulo, children }: { id: string; titulo: string; childre
 }
 
 /**
- * Información de privacidad (F5, GSB-083 y GSB-089). Describe lo que la plataforma hace
- * realmente. Los datos legales que solo puede dar VXG se muestran como pendientes; los plazos de
- * conservación son provisionales y el borrado automático no está activo (ADR-0014, P-13, P-25).
+ * Información de privacidad (F5, GSB-083, GSB-089 y GSB-106). Describe lo que la plataforma hace
+ * realmente. Los datos que VXG aún no ha confirmado (bases jurídicas, plazos) se muestran como
+ * pendientes y, mientras falten las bases jurídicas, la recepción de incidencias está cerrada.
  */
 export default function Privacidad() {
   const d = datosLegales;
@@ -38,15 +38,11 @@ export default function Privacidad() {
             className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto"
             data-testid="privacidad-pendiente"
           >
-            Esta información está pendiente de los datos que debe confirmar Vecinos por Guadarrama.
-            Mientras tanto, la web no recoge datos personales.
+            La comunicación de nuevas incidencias está <strong>temporalmente cerrada</strong>{' '}
+            mientras Vecinos por Guadarrama confirma las bases jurídicas indicadas como pendientes.
+            Mientras tanto, la web no recoge datos de nuevas incidencias.
           </p>
         ) : null}
-        <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
-          Texto en revisión: describe el funcionamiento actual de la plataforma, que es una versión
-          en desarrollo. Los datos marcados como «pendiente de confirmar por VXG» los tiene que
-          facilitar Vecinos por Guadarrama.
-        </p>
 
         <Seccion id="p-responsable" titulo="Responsable del tratamiento">
           <ul className="list-disc space-y-1 pl-6">
@@ -57,7 +53,8 @@ export default function Privacidad() {
             <li>Correo de contacto para privacidad: {correo}.</li>
             <li>
               Delegado o delegada de protección de datos:{' '}
-              <PendienteVXG>pendiente de confirmar por VXG si existe</PendienteVXG>.
+              <PendienteVXG>pendiente de confirmar por VXG</PendienteVXG>. Mientras tanto, dirige
+              cualquier consulta sobre protección de datos a {correo}.
             </li>
           </ul>
         </Seccion>
@@ -151,7 +148,7 @@ export default function Privacidad() {
           <ul className="list-disc space-y-2 pl-6">
             <li>
               Revisar las barreras comunicadas, publicarlas en el mapa si se aprueban y hacer su
-              seguimiento. Base jurídica: <PendienteVXG />.
+              seguimiento. Base jurídica: {d.baseJuridicaGestion ?? <PendienteVXG />}.
             </li>
             <li>
               Contactarte sobre tu incidencia, solo si nos das tu correo. Base jurídica: tu
@@ -159,7 +156,27 @@ export default function Privacidad() {
             </li>
             <li>
               Proteger la plataforma frente a abusos (huellas seudonimizadas). Base jurídica:{' '}
-              <PendienteVXG />.
+              {d.baseJuridicaAbusos ?? <PendienteVXG />}.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-separacion" titulo="Separación de cualquier actividad política">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              {d.responsable ?? 'El responsable'} usa los datos de esta plataforma{' '}
+              <strong>solo</strong> para gestionar las incidencias de accesibilidad.
+            </li>
+            <li>
+              No los usa para fines electorales, afiliación, propaganda ni comunicación política, y
+              no los incorpora a ficheros de afiliados, simpatizantes o contactos.
+            </li>
+            <li>
+              Se guardan en un sistema propio de la plataforma, separado de cualquier otra
+              actividad, al que solo accede el equipo de moderación.
+            </li>
+            <li>
+              Comunicar una incidencia no supone afiliación ni apoyo a ninguna opción política.
             </li>
           </ul>
         </Seccion>
@@ -223,11 +240,13 @@ export default function Privacidad() {
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong>Supabase</strong>: base de datos, almacenamiento de fotografías, funciones del
-              servidor y cuentas del equipo de moderación. Región del centro de datos:{' '}
-              <PendienteVXG />.
+              servidor y cuentas del equipo de moderación. Los datos se alojan en la región
+              eu-central-1 (Fráncfort, Alemania), sobre infraestructura de Amazon Web Services.
             </li>
             <li>
-              <strong>GitHub Pages</strong> (GitHub): sirve las páginas de esta web.
+              <strong>GitHub Pages</strong> (GitHub): sirve las páginas de esta web. GitHub puede
+              guardar también copias de seguridad <strong>cifradas</strong> de la base de datos; la
+              clave para descifrarlas la custodia {d.responsable ?? 'el responsable'}, no GitHub.
             </li>
             <li>
               <strong>OpenStreetMap</strong> (OpenStreetMap Foundation, Reino Unido): al mostrarse

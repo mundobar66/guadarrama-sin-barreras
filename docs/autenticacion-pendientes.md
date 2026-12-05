@@ -13,7 +13,7 @@ el panel de Supabase; Claude no tiene acceso.
 | Registro público                           | Desactivado (`disable_signup: true`)         |
 | TOTP                                       | Activado                                     |
 | Límite de sesión AAL1                      | 15 min                                       |
-| Longitud mínima de contraseña del servidor | **No visible en el panel** (P-28)            |
+| Longitud mínima de contraseña del servidor | **12, verificada en producción (GSB-106)**   |
 | Plantillas «Invite» y «Reset password»     | Predeterminadas (`ConfirmationURL`) (P-29)   |
 | SMTP personalizado                         | Desactivado                                  |
 | «Secure password change»                   | Desactivado                                  |
@@ -57,7 +57,7 @@ Nota: el control positivo de «Secure password change» (exigir un código por c
 tiene más de 24 h) **no se ha verificado** en local, porque haría falta una sesión de más de 24 h.
 Solo está comprobado que activarla no rompe ningún flujo.
 
-## 3. P-28 · Longitud mínima de contraseña en el servidor
+## 3. P-28 · Longitud mínima de contraseña en el servidor (CERRADA, GSB-106)
 
 - **Problema:** no se puede ver en el panel. Si el servidor sigue en 6, alguien que llame a la API
   directamente con una sesión de recuperación podría fijar una contraseña corta. La web ya exige
@@ -111,7 +111,8 @@ la propia cuenta.
 
 ### 5.3 Alta del segundo administrador (solución preparada, GSB-095)
 
-Ya no hace falta SQL manual: el panel tiene una sección **«Equipo (solo administración)»**.
+La sección **«Equipo (solo administración)»** del panel (commit `c5bbcef`) se **retiró de la
+interfaz en la puesta en servicio** hasta resolver P-40 (GSB-102, GSB-106).
 Usa `api.asignar_rol` y `api.revocar_rol`, que ya existen en producción y:
 
 - exigen administración con segundo factor (aal2);

@@ -17,7 +17,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   antes de publicar (P-30), corrección de P-34 y retirada auditada de publicaciones (ADR-0020), fusionada y
   publicada (PR #8, GSB-075); la migración `20261205100000` está **aplicada en producción** (SQL 07 v3, GSB-094;
   no volver a ejecutar 07). **P-36 cerrada (GSB-103)**: borrado real de fotos verificado en producción con
-  GSB-2026-000004, rechazada y nunca publicada. Requisitos de lanzamiento en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
+  GSB-2026-000004, rechazada y nunca publicada. **Puesta en servicio (GSB-106)**: web pública v1.0.0 (`sitio.enDesarrollo = false`); recepción de
+  incidencias **cerrada** hasta que VXG confirme las bases jurídicas (P-42); sección «Equipo» retirada hasta P-40;
+  copias cifradas preparadas (P-41). Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`

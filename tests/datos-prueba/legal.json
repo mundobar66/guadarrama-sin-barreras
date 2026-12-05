@@ -2,5 +2,7 @@
   "responsable": "[PRUEBA] Responsable ficticio",
   "correoPrivacidad": "privacidad@ejemplo.invalid",
   "conservacionContactosDias": 365,
-  "conservacionFotosRechazadasDias": 30
+  "conservacionFotosRechazadasDias": 30,
+  "baseJuridicaGestion": "[PRUEBA] Base jurídica ficticia de gestión",
+  "baseJuridicaAbusos": "[PRUEBA] Base jurídica ficticia de abusos"
 }
