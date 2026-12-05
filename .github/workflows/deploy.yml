@@ -19,7 +19,10 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: 1
   # Para un dominio propio, cambiar a cadena vacía (ver docs/despliegue.md).
-  NEXT_PUBLIC_BASE_PATH: /guadarrama-sin-barreras
+  # Ruta base. Sin la variable del repositorio GSB_BASE_PATH: /guadarrama-sin-barreras (GitHub
+  # Pages). Con GSB_BASE_PATH = "/": raíz del dominio propio barreras.vecinosporguadarrama.es
+  # (docs/dominio-propio.md). Se cambia SOLO al activar el dominio, nunca antes.
+  NEXT_PUBLIC_BASE_PATH: ${{ vars.GSB_BASE_PATH || '/guadarrama-sin-barreras' }}
 
 jobs:
   build:

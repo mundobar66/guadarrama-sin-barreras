@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { EN_REMOTO, URL_DATOS, expect, test } from './fixtures';
+import { EN_REMOTO, URL_DATOS, expect, test, RUTA_BASE_RE } from './fixtures';
 
 /**
  * Acceso del equipo de moderación (GSB-065): activación por invitación, recuperación de la
@@ -265,7 +265,7 @@ test.describe('activación y recuperación de la cuenta del equipo', () => {
     expect(recover?.cuerpo.email).toBe(CORREO);
     const destino = new URL(recover!.url).searchParams.get('redirect_to') ?? '';
     expect(destino).toMatch(
-      /^http:\/\/127\.0\.0\.1:\d+\/guadarrama-sin-barreras\/gestion\/activar\/$/,
+      new RegExp(`^http://127\\.0\\.0\\.1:\\d+${RUTA_BASE_RE}/gestion/activar/$`),
     );
 
     await page.getByRole('button', { name: 'Volver al acceso' }).click();

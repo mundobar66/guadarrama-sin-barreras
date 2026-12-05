@@ -1,4 +1,4 @@
-import { EN_REMOTO, expect, test } from './fixtures';
+import { EN_REMOTO, RUTA_BASE_RE, expect, test } from './fixtures';
 
 test('el idioma del documento es español', async ({ page }) => {
   await page.goto('./');
@@ -60,7 +60,7 @@ test('el favicon y el icono de Apple existen bajo la ruta base', async ({ page, 
     .evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!));
   expect(hrefs.length).toBeGreaterThanOrEqual(2);
   for (const href of hrefs) {
-    expect(href).toMatch(/^\/guadarrama-sin-barreras\//);
+    expect(href).toMatch(new RegExp(`^${RUTA_BASE_RE}/`));
     const r = await request.get(new URL(href, page.url()).toString());
     expect(r.status(), href).toBe(200);
   }
@@ -77,7 +77,7 @@ test('los recursos se sirven bajo la ruta base', async ({ page }) => {
     .locator('link[rel="stylesheet"]')
     .evaluateAll((ls) => ls.map((l) => l.getAttribute('href')));
   expect(hojas.length).toBeGreaterThan(0);
-  for (const href of hojas) expect(href).toMatch(/^\/guadarrama-sin-barreras\/_next\//);
+  for (const href of hojas) expect(href).toMatch(new RegExp(`^${RUTA_BASE_RE}/_next/`));
   expect(fallidas).toEqual([]);
 });
 
@@ -96,7 +96,7 @@ test('la navegación lleva a cada página y marca la actual', async ({ page, isM
   if (isMobile) await page.getByRole('button', { name: 'Menú' }).click();
   const nav = page.getByRole('navigation', { name: 'Principal' });
   await nav.getByRole('link', { name: 'El proyecto' }).click();
-  await expect(page).toHaveURL(/\/guadarrama-sin-barreras\/proyecto\/$/);
+  await expect(page).toHaveURL(new RegExp(`${RUTA_BASE_RE}/proyecto/$`));
   await expect(page.getByRole('heading', { level: 1, name: 'El proyecto' })).toBeVisible();
   if (isMobile) {
     await expect(page.getByRole('button', { name: 'Menú' })).toHaveAttribute(

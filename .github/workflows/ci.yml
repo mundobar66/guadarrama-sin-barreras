@@ -74,6 +74,34 @@ jobs:
           path: out/
           retention-days: 7
 
+  dominio-propio:
+    # Dominio propio (docs/dominio-propio.md): la web se sirve en la RAÍZ de
+    # barreras.vecinosporguadarrama.es. Se compila y se prueba entera con la ruta base "/".
+    name: Dominio propio (ruta raíz, e2e + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_BASE_PATH: /
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Build estático (pruebas) en la raíz
+        run: npm run build:pruebas
+
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas e2e y axe en la raíz
+        run: npm run test:e2e
+
   base-de-datos:
     name: Base de datos (migraciones, RLS y seguridad) · PostgreSQL ${{ matrix.postgres }}
     runs-on: ubuntu-latest
