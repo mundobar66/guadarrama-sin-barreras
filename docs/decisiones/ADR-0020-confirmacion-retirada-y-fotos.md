@@ -48,4 +48,17 @@
 
 - Una retirada no borra nada de la base de datos: la incidencia queda «rechazada» y trazable.
 - Una incidencia reabierta tras un rechazo conserva sus fotos rechazadas (P-37).
-- El borrado real en Supabase Storage con las nuevas políticas no está verificado (P-36).
+- El borrado real en Supabase Storage con las nuevas políticas está verificado en local con el
+  servidor real de Storage (GSB-078). Falta la prueba controlada en producción (P-36).
+
+## Addendum GSB-078 · SQL manual verificable y recuperable
+
+- 07 (versión 2), 08 (estado, solo lectura) y 09 (reversión) los genera
+  `scripts/sql-manual/generar-07.mjs` y comparten la misma consulta de estado.
+- 07 exige, **antes del COMMIT**, que el estado sea APLICADA:
+  - cuerpos de las funciones idénticos por MD5;
+  - permisos efectivos de todos los roles, incluida la herencia;
+  - conjunto y predicados exactos de todas las políticas de Storage.
+    Además exige que los datos ajenos no cambien. Deja una marca en la auditoría.
+- Una respuesta perdida se resuelve con 08, nunca reejecutando a ciegas.
+  Procedimiento: `docs/procedimiento-sql-07.md`.

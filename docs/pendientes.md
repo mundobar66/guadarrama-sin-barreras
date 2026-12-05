@@ -98,16 +98,22 @@ declara conformidad con WCAG 2.2 AA**.
   2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
-- **P-35** (GSB-073) **Aplicar en producción** `supabase/manual/07-p34-y-retirada.sql` (SQL Editor,
-  una vez, todo o nada; resultado esperado 13 filas «OK»). Autorizado por GSB-075. **Bloqueado:** este entorno no tiene acceso a la base de producción; lo ejecuta Work. Ensayado
-  en local sobre una copia con la huella simulada: 13/13 «OK», idempotente y aborta con otra huella.
-  Mientras no se aplique, el panel funciona igual que antes salvo la retirada, que avisa de que
-  falta la migración.
-- **P-36** (GSB-073) **Retirada de una publicación** (`api.retirar_publicacion`, ADR-0020): solo
-  administración con MFA, motivo de al menos 10 caracteres y código de confirmación; queda en el
-  historial y en la auditoría. **NO VERIFICADO** en producción el borrado real de archivos de
-  `fotos-publicas` con las nuevas políticas (el almacenamiento local es una emulación). Si falla, el
-  panel lo avisa y los archivos se pueden borrar a mano desde Storage.
+- **P-35** (GSB-073, revisado en GSB-078) **Aplicar en producción** la migración `20261205100000`
+  con `supabase/manual/07-p34-y-retirada.sql` **versión 2**. Procedimiento completo, recuperación y
+  reversión en `docs/procedimiento-sql-07.md`: primero la consulta de solo lectura 08 (debe decir
+  `NO APLICADA`), después 07 y después 08 otra vez (`APLICADA`). GSB-078 ordena **no ejecutarlo
+  todavía**. Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
+  Verificado en local (16 escenarios de base de datos) y sobre PostgreSQL, Auth y Storage reales de
+  Supabase en contenedores (16/16).
+- **P-36** (GSB-073) **Borrado real de archivos de `fotos-publicas`.** **VERIFICADO en local con el
+  servidor real de Supabase Storage** (GSB-078, `scripts/storage-local/ejecutar.sh`):
+  - nadie borra una foto publicada;
+  - moderación sin segundo factor no borra;
+  - moderación con aal2 borra el archivo de una foto rechazada;
+  - administración borra el de una publicación retirada;
+  - después el archivo deja de ser accesible por URL.
+    **Pendiente en producción:** la prueba controlada con `GSB-2026-000003`
+    (`docs/procedimiento-sql-07.md` §5), tras aplicar 07.
 - **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
   (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
   desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.

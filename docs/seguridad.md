@@ -97,7 +97,9 @@ Cuando se autorice crear el proyecto:
 6. **Retirada de publicaciones (GSB-073, ADR-0020).** Solo la administración con aal2, con motivo
    y código escrito, por `api.retirar_publicacion`; queda en el historial y en la auditoría. El
    equipo solo puede borrar de `fotos-publicas` archivos de fotos rechazadas
-   (`gsb.foto_publica_retirable`). El borrado real en Supabase Storage está NO VERIFICADO (P-36).
+   (`gsb.foto_publica_retirable`). El borrado real está verificado en local con el servidor real de
+   Supabase Storage (GSB-078); falta la prueba controlada en producción (P-36). La aplicación en
+   producción sigue `docs/procedimiento-sql-07.md`.
 
 ## 8. Respuesta ante incidentes
 

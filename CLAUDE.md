@@ -15,8 +15,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   y recuperación de la contraseña (`/gestion/activar/`), fusionada y publicada (PR #6). **GSB-068**:
   acceso de administración con TOTP operativo en producción (05/12/2026). **GSB-073**: confirmación
   antes de publicar (P-30), corrección de P-34 y retirada auditada de publicaciones (ADR-0020), fusionada y
-  publicada (PR #8, GSB-075); la migración `20261205100000` está autorizada y pendiente de que
-  Work ejecute `supabase/manual/07-p34-y-retirada.sql` (P-35). P-33 en curso: `GSB-2026-000003`
+  publicada (PR #8, GSB-075); la migración `20261205100000` se aplicará con
+  `supabase/manual/07-p34-y-retirada.sql` v2 según `docs/procedimiento-sql-07.md` (P-35); GSB-078
+  ordena no ejecutarla todavía. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. P-33 en curso: `GSB-2026-000003`
   es la incidencia de PRUEBA P-33 y debe rechazarse, nunca publicarse. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
