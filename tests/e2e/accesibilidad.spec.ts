@@ -11,6 +11,8 @@ const paginas = [
   { ruta: 'como-participar/', titulo: 'Cómo participar' },
   { ruta: 'accesibilidad/', titulo: 'Accesibilidad' },
   { ruta: 'privacidad/', titulo: 'Información de privacidad' },
+  { ruta: 'normas/', titulo: 'Normas de publicación y moderación' },
+  { ruta: 'aviso-legal/', titulo: 'Aviso legal' },
   { ruta: 'comunicar/', titulo: 'Comunicar una barrera' },
   { ruta: 'gestion/', titulo: 'Panel de moderación' },
   { ruta: 'gestion/activar/', titulo: 'Activar la cuenta del equipo' },

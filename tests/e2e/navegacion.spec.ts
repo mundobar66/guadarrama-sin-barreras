@@ -113,7 +113,14 @@ test('escritorio: la navegación está visible sin botón de menú', async ({ pa
 for (const ancho of [320, 800, 1024]) {
   test(`sin desbordamiento horizontal a ${ancho} px (WCAG 1.4.10)`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 700 });
-    for (const ruta of ['./', 'proyecto/', 'accesibilidad/', 'incidencia/?id=GSB-2026-000007']) {
+    for (const ruta of [
+      './',
+      'proyecto/',
+      'accesibilidad/',
+      'privacidad/',
+      'normas/',
+      'incidencia/?id=GSB-2026-000007',
+    ]) {
       await page.goto(ruta);
       // Ningún elemento visible de la cabecera puede salirse del viewport.
       const fuera = await page.evaluate(() =>

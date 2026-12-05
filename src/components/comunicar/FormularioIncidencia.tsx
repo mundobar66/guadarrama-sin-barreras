@@ -583,17 +583,23 @@ export function FormularioIncidencia() {
             className={`${claseCasilla} mt-0.5`}
             checked={b.consentimiento}
             aria-invalid={Boolean(errores.consentimiento)}
-            aria-describedby={describe(errores.consentimiento && 'error-consentimiento')}
+            aria-describedby={describe(
+              'ayuda-consentimiento',
+              errores.consentimiento && 'error-consentimiento',
+            )}
             onChange={(e) => actualizar('consentimiento', e.target.checked)}
           />
           <label htmlFor="campo-consentimiento">
-            Consiento que se guarde mi correo para contactarme sobre esta incidencia
-            {datosLegales.conservacionContactosDias
-              ? ` (se borrará ${datosLegales.conservacionContactosDias} días después de cerrarla${datosLegales.plazosProvisionales ? '; plazo provisional' : ''})`
-              : ''}
-            .
+            Consiento que se guarde mi correo para contactarme sobre esta incidencia.
           </label>
         </div>
+        <Ayuda id="ayuda-consentimiento">
+          {datosLegales.plazosProvisionales
+            ? `El plazo de conservación está pendiente de aprobación por ${datosLegales.responsable ?? 'el responsable'}${datosLegales.conservacionContactosDias ? ` (propuesta provisional: ${datosLegales.conservacionContactosDias} días después de cerrar la incidencia)` : ''} y el borrado automático aún no está activo. `
+            : ''}
+          Puedes retirar tu consentimiento y pedir que se borre tu correo en cualquier momento
+          escribiendo a {datosLegales.correoPrivacidad}.
+        </Ayuda>
         <MensajeError id="error-consentimiento" texto={errores.consentimiento} />
       </fieldset>
 
@@ -605,7 +611,8 @@ export function FormularioIncidencia() {
             gestionar y publicar, tras revisarla, la barrera comunicada. Las fotografías y
             descripciones aprobadas se publican; tu correo, nunca. <strong>Derechos:</strong>{' '}
             {datosLegales.correoPrivacidad}.{' '}
-            <Link href="/privacidad/">Información completa de privacidad</Link>.
+            <Link href="/privacidad/">Información completa de privacidad</Link> ·{' '}
+            <Link href="/normas/">Normas de publicación</Link>.
           </p>
         </div>
         <div className="flex items-start gap-3">

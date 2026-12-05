@@ -26,3 +26,12 @@ export const navegacionPrincipal: readonly EnlaceNavegacion[] = [
   { href: '/como-participar/', texto: 'Cómo participar' },
   { href: '/accesibilidad/', texto: 'Accesibilidad' },
 ];
+
+/** Enlaces del pie de página (información y textos legales). */
+export const navegacionPie: readonly EnlaceNavegacion[] = [
+  { href: '/proyecto/', texto: 'El proyecto' },
+  { href: '/normas/', texto: 'Normas de publicación' },
+  { href: '/accesibilidad/', texto: 'Accesibilidad' },
+  { href: '/privacidad/', texto: 'Privacidad' },
+  { href: '/aviso-legal/', texto: 'Aviso legal' },
+];
