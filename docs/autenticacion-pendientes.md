@@ -13,7 +13,7 @@ el panel de Supabase; Claude no tiene acceso.
 | Registro público                           | Desactivado (`disable_signup: true`)         |
 | TOTP                                       | Activado                                     |
 | Límite de sesión AAL1                      | 15 min                                       |
-| Longitud mínima de contraseña del servidor | **No visible en el panel** (P-28)            |
+| Longitud mínima de contraseña del servidor | **12, verificada en producción (GSB-106)**   |
 | Plantillas «Invite» y «Reset password»     | Predeterminadas (`ConfirmationURL`) (P-29)   |
 | SMTP personalizado                         | Desactivado                                  |
 | «Secure password change»                   | Desactivado                                  |
@@ -57,7 +57,7 @@ Nota: el control positivo de «Secure password change» (exigir un código por c
 tiene más de 24 h) **no se ha verificado** en local, porque haría falta una sesión de más de 24 h.
 Solo está comprobado que activarla no rompe ningún flujo.
 
-## 3. P-28 · Longitud mínima de contraseña en el servidor
+## 3. P-28 · Longitud mínima de contraseña en el servidor (CERRADA, GSB-106)
 
 - **Problema:** no se puede ver en el panel. Si el servidor sigue en 6, alguien que llame a la API
   directamente con una sesión de recuperación podría fijar una contraseña corta. La web ya exige
@@ -109,20 +109,33 @@ Recomendación: **A**. La credencial se introduce solo en _Authentication → Em
 Settings_ y nunca en el repositorio ni en el chat. Después hay que probar con una recuperación de
 la propia cuenta.
 
-### 5.3 Alta del segundo administrador (tras SMTP)
+### 5.3 Alta del segundo administrador (solución preparada, GSB-095)
 
-1. Decisión expresa: quién será y con qué rol (`administrador` o `moderador`).
-2. _Authentication → Users → Invite user_ con su correo. Recibe la invitación con `token_hash`,
-   elige la contraseña en `/gestion/activar/` y da de alta su TOTP.
-3. **Asignación del rol.** `api.asignar_rol(usuario, rol)` existe y exige un administrador con
-   aal2, pero **el panel aún no tiene una pantalla de equipo** y la función pide el identificador
-   (UUID) del usuario. Opciones:
-   - (a) Work ejecuta en el SQL Editor un SQL manual revisado: inserción en
-     `gsb.miembros_equipo` con auditoría, verificación previa de la identidad y del usuario por su
-     correo, y verificación posterior. Requiere autorización, porque cambia roles;
-   - (b) desarrollar una pantalla «Equipo» en el panel que use `api.asignar_rol`. Requiere además
-     una RPC nueva para buscar por correo, solo para administración. Es una mejora posterior.
-4. Comprobación: la persona entra en el panel con TOTP y ve la bandeja.
+La sección **«Equipo (solo administración)»** del panel (commit `c5bbcef`) se **retiró de la
+interfaz en la puesta en servicio** hasta resolver P-40 (GSB-102, GSB-106).
+Usa `api.asignar_rol` y `api.revocar_rol`, que ya existen en producción y:
+
+- exigen administración con segundo factor (aal2);
+- impiden cambiar el propio rol;
+- dejan auditoría a nombre de quien actúa.
+
+Para confirmar hay que marcar una casilla de comprobación y escribir los 8 primeros caracteres del
+identificador. Pruebas: 4 unitarias (`tests/unit/equipo.test.ts`) y 3 e2e, en escritorio y móvil
+(`tests/e2e/gestion.spec.ts`).
+
+**Nadie crea cuentas ni asigna roles sin decisión expresa de VXG.** Cuando se autorice:
+
+1. VXG decide quién será y con qué rol (`moderador` o `administrador`).
+2. Requisito: SMTP personalizado (§5.2, opción A). Sin él, la invitación no llega a quien no sea
+   miembro de la organización de Supabase.
+3. Work, en Supabase: _Authentication → Users → Invite user_ con el correo de esa persona.
+4. La persona abre el correo, pulsa «Continuar», elige su contraseña y da de alta su segundo
+   factor la primera vez que entra en `/gestion/`. Todavía no ve nada, porque no tiene rol.
+5. Work copia su **UID** en _Authentication → Users_ y se lo pasa a la persona titular. El UID no
+   es secreto.
+6. La persona titular, en el panel → «Equipo», pega el UID, elige el rol, marca la comprobación,
+   escribe los 8 primeros caracteres y pulsa **Asignar el rol**.
+7. Comprobación: la nueva persona entra con su segundo factor y ve la bandeja.
 
 ## 6. Decisiones que requieren autorización expresa
 
@@ -137,3 +150,36 @@ la propia cuenta.
 
 1–4 no dependen entre sí y se pueden hacer en una sola sesión del panel, en unos 5 minutos.
 Después conviene una recuperación de la propia cuenta como comprobación, que es el flujo C.
+
+## 7. Procedimiento único para Work: D3 (solo con autorización expresa)
+
+Desde el teléfono, con Chrome en «Sitio de escritorio», en <https://supabase.com/dashboard>,
+proyecto `gfijpxokvfbekuqxyjgm`. **No tocar ningún otro ajuste ni ningún otro proyecto.**
+
+Antes de cambiar nada, anotar o capturar el valor actual de cada ajuste para poder volver atrás.
+
+1. **Longitud mínima (P-28).** _Authentication → Sign In / Providers → Email_ →
+   «Minimum password length» = `12` → **Save**.
+2. **Plantillas (P-29).** _Authentication → Emails → Templates_:
+   - «Invite user»: asunto y cuerpo de `docs/configuracion-auth-supabase.md` §2 → **Save**;
+   - «Reset password»: igual → **Save**.
+
+   No cambiar las demás plantillas.
+
+3. **Secure password change.** En la misma pantalla de _Email_, activar «Secure password change»
+   → **Save**.
+4. **Require current password.** Activar «Require current password when updating» → **Save**.
+   El nombre exacto puede variar con la versión del panel.
+5. **Comprobación final (la hace la persona titular, unos 2 minutos):**
+   - en `/gestion/`, pulsar «¿Has olvidado la contraseña…?»;
+   - llega un correo cuyo enlace contiene `token_hash=` y `/gestion/activar/`;
+   - pulsar «Continuar», escribir el código de 6 cifras y elegir una contraseña nueva de 12 o más
+     caracteres;
+   - entrar con ella y el código.
+
+   Es el flujo C, verificado en local con estos mismos ajustes (23/23).
+
+6. **Si algo falla:** restaurar los valores anotados (las plantillas tienen «Reset to default») e
+   informar con la captura del error. No reintentar otros cambios.
+
+Resultado esperado para el informe: los 4 ajustes guardados y la comprobación final correcta.

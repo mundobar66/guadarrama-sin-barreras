@@ -35,7 +35,9 @@ export function Pie() {
         <div className="text-sm">
           <h2 className="text-base font-bold">Estado</h2>
           <p className="mt-2">
-            Versión en desarrollo {sitio.version} · Fase {sitio.fase}.
+            {sitio.enDesarrollo
+              ? `Versión en desarrollo ${sitio.version} · Fase ${sitio.fase}.`
+              : `Versión ${sitio.version}.`}
           </p>
         </div>
       </div>

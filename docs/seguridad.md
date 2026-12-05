@@ -98,8 +98,8 @@ Cuando se autorice crear el proyecto:
    y código escrito, por `api.retirar_publicacion`; queda en el historial y en la auditoría. El
    equipo solo puede borrar de `fotos-publicas` archivos de fotos rechazadas
    (`gsb.foto_publica_retirable`). El borrado real está verificado en local con el servidor real de
-   Supabase Storage (GSB-078); falta la prueba controlada en producción (P-36). La aplicación en
-   producción sigue `docs/procedimiento-sql-07.md`.
+   Supabase Storage (GSB-078) y en producción con la prueba controlada P-36 (GSB-2026-000004,
+   GSB-103). La migración está aplicada en producción (SQL 07 v3, GSB-094).
 
 ## 8. Respuesta ante incidentes
 

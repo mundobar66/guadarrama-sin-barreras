@@ -2,8 +2,9 @@
  * Datos legales para la información de privacidad.
  *
  * SOLO se rellenan con datos CONFIRMADOS POR VXG (CLAUDE.md: no se inventan datos legales ni
- * se asume la forma jurídica). Mientras `responsable` o `correoPrivacidad` sean `null`, el
- * formulario de comunicación NO se activa y la página de privacidad lo indica.
+ * se asume la forma jurídica). Mientras falte el responsable, el correo o alguna de las dos bases
+ * jurídicas, el formulario de comunicación NO se activa (recepción cerrada) y la página de
+ * privacidad lo indica (GSB-106).
  */
 export type DatosLegales = {
   /** Denominación del responsable del tratamiento, tal como VXG quiere que aparezca. */
@@ -15,6 +16,12 @@ export type DatosLegales = {
   /** Domicilio y NIF: solo si VXG quiere publicarlos. */
   domicilio: string | null;
   nif: string | null;
+  /**
+   * Base jurídica de la gestión y publicación de incidencias, y de la protección frente a abusos,
+   * tal como la confirme VXG (con su servicio de protección de datos). `null` = sin confirmar.
+   */
+  baseJuridicaGestion: string | null;
+  baseJuridicaAbusos: string | null;
   /** Plazos de conservación aprobados por VXG (días). */
   conservacionContactosDias: number | null;
   conservacionFotosRechazadasDias: number | null;
@@ -23,18 +30,22 @@ export type DatosLegales = {
 };
 
 /**
- * Responsable y correo de privacidad facilitados por VXG (GSB-023, 3/12/2026).
+ * Responsable y correo de privacidad facilitados por VXG (GSB-023, 3/12/2026). Forma jurídica, NIF
+ * y domicilio registrado facilitados por la dirección (GSB-106, de la documentación de
+ * SoftwareLOPD y de la Secretaría General). Bases jurídicas: SIN CONFIRMAR (consulta de VXG a su
+ * servicio de protección de datos); mientras sean `null`, la recepción sigue cerrada.
  * Plazos de conservación PROVISIONALES (GSB-046): son los valores iniciales de gsb.configuracion
  * (migración 20261203100000_fundamentos.sql), sin aprobación acreditada de VXG. No se cambian
  * ni se marcan como aprobados sin confirmación expresa de la dirección.
- * No se indica forma jurídica, domicilio ni NIF (no facilitados).
  */
 const PENDIENTES: DatosLegales = {
-  responsable: 'Vecinos por Guadarrama (VXG)',
-  formaJuridica: null,
+  responsable: 'Vecinos por Guadarrama',
+  formaJuridica: 'Partido político',
   correoPrivacidad: 'secretariageneralvxg@gmail.com',
-  domicilio: null,
-  nif: null,
+  domicilio: 'Calle Nuevo Guadarrama, 16, 4.º D, 28440 Guadarrama (Madrid)',
+  nif: 'G88307038',
+  baseJuridicaGestion: null,
+  baseJuridicaAbusos: null,
   conservacionContactosDias: 365,
   conservacionFotosRechazadasDias: 30,
   plazosProvisionales: true,
@@ -52,5 +63,10 @@ export const datosLegales: DatosLegales = DE_PRUEBA
   : PENDIENTES;
 
 export function legalConfirmado(d: DatosLegales = datosLegales): boolean {
-  return Boolean(d.responsable?.trim() && d.correoPrivacidad?.trim());
+  return Boolean(
+    d.responsable?.trim() &&
+    d.correoPrivacidad?.trim() &&
+    d.baseJuridicaGestion?.trim() &&
+    d.baseJuridicaAbusos?.trim(),
+  );
 }

@@ -31,7 +31,7 @@ export default function Proyecto() {
         comprobado.
       </p>
       <p>
-        Es una versión en desarrollo. Con el código privado de seguimiento puedes{' '}
+        Con el código privado de seguimiento puedes{' '}
         <Link href="/seguimiento/">consultar el estado de tu incidencia</Link>.
       </p>
     </PaginaProvisional>

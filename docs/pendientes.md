@@ -62,7 +62,8 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
-- **P-28** Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
+- **P-28** **Cerrada (GSB-106):** longitud mínima de 12 caracteres verificada en producción por la
+  persona titular. Historial: ~~Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
   `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICABLE**
   (Work, GSB-083): el panel no muestra el valor efectivo del servidor. Mitigación vigente: la web
   exige 12 caracteres en la activación y la recuperación. Solución preparada en
@@ -83,8 +84,10 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación. Bloqueo añadido (GSB-083): sin SMTP
   personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
-  Además, el panel no tiene pantalla de equipo para `api.asignar_rol`. Opciones y decisiones en
-  `docs/autenticacion-pendientes.md` §5–§6.
+  Solución preparada (GSB-095): sección «Equipo» del panel con `api.asignar_rol` y `api.revocar_rol`,
+  ya existentes. Procedimiento en `docs/autenticacion-pendientes.md` §5.3. **Retirada de la
+  interfaz en la puesta en servicio (GSB-106/107)** hasta resolver P-40: el código está en el
+  commit `c5bbcef` y se recupera deshaciendo la retirada.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
@@ -111,25 +114,25 @@ declara conformidad con WCAG 2.2 AA**.
   2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
-- **P-35** (GSB-073, revisado en GSB-078) **Aplicar en producción** la migración `20261205100000`
-  con `supabase/manual/07-p34-y-retirada.sql` **versión 3** (GSB-089: la v2 daba `INESPERADO` en producción por los finales de línea CRLF de la función original, GSB-086/088). Procedimiento completo, recuperación y
-  reversión en `docs/procedimiento-sql-07.md`: primero la consulta de solo lectura 08 (debe decir
-  `NO APLICADA`), después 07 y después 08 otra vez (`APLICADA`). GSB-078 ordena **no ejecutarlo
-  todavía**; GSB-083 lo desbloquea tras fusionar la PR #9 (`415bdac`, SHA-256 comprobados en
-  `main`). Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
-  Verificado en local (16 escenarios de base de datos) y sobre PostgreSQL, Auth y Storage reales de
-  Supabase en contenedores (16/16).
-- **P-36** (GSB-073) **Borrado real de archivos de `fotos-publicas`.** **VERIFICADO en local con el
-  servidor real de Supabase Storage** (GSB-078, `scripts/storage-local/ejecutar.sh`):
-  - nadie borra una foto publicada;
-  - moderación sin segundo factor no borra;
-  - moderación con aal2 borra el archivo de una foto rechazada;
-  - administración borra el de una publicación retirada;
-  - después el archivo deja de ser accesible por URL.
-    **Pendiente en producción, autorizada por GSB-083:** prueba controlada con un envío nuevo
-    «PRUEBA P-36 - NO PUBLICAR» (`docs/procedimiento-sql-07.md` §5), **solo después** de que Work
-    confirme 07 v3 aplicada (08 = `APLICADA`). Work coordina la aprobación de la foto y el rechazo.
-    No se publica.
+- **P-35** ~~Aplicar en producción la migración `20261205100000`~~ **Cerrada (GSB-094, GSB-098).**
+  Work aplicó `supabase/manual/07-p34-y-retirada.sql` v3 según `docs/procedimiento-sql-07.md`:
+  08 antes `NO APLICADA`; 07 20/20 OK e «INTERVENCIÓN COMPLETADA»; 08 después `APLICADA`
+  (fila 10 OK, fila 13 0 / 0). **No volver a ejecutar 07.** Comprobado desde fuera (GSB-099):
+  `api.retirar_publicacion` existe y deniega a anónimos (42501).
+- **P-36** ~~Borrado real de archivos de `fotos-publicas`~~ **Cerrada (GSB-102, GSB-103).**
+  Verificada antes en local con el servidor real de Supabase Storage (GSB-078). Prueba controlada
+  en producción con **GSB-2026-000004** «PRUEBA P-36 - NO PUBLICAR» (05/12/2026). Nunca se publicó.
+  1. Claude: envío desde la web publicada, con 1 de 1 foto sintética (rectángulo de color, sin
+     personas ni datos). Seguimiento «Recibida, pendiente de revisión»; 0 públicas.
+  2. Work: aprobó solo la foto, y 08 dio en la fila 13 1 / 0. Después rechazó la incidencia, y 08
+     dio en la fila 13 0 / 0, fila 10 OK y fila 99 `APLICADA`. Bandeja vacía; «Publicadas» sin
+     errores (GSB-101).
+  3. Claude, desde fuera (GSB-103), verificó:
+     - la URL pública de la foto da `Object not found` / `NoSuchKey` (HTTP 400 con
+       `statusCode` 404, como responde Supabase Storage);
+     - el seguimiento con el código privado da «No publicada» y «¿Aparece en el mapa? No», con el
+       código solo en el cuerpo del POST;
+     - `incidencias_publicas` devuelve `[]` y la ficha de GSB-2026-000004, `null`.
 - **P-37** (GSB-073) ~~Fotos rechazadas al reabrir~~ **Implementado en código (GSB-089), NO aplicado
   en producción.** Migración `20261205120000_reapertura_fotos.sql`:
   - marca aparte (`gsb.fotos_rechazo_cierre`) para las fotos rechazadas por el disparador de cierre;
@@ -157,5 +160,18 @@ declara conformidad con WCAG 2.2 AA**.
   - Mensajes genéricos; límite del servidor (GS429) y pausa local tras 3 fallos.
   - Enlazada desde el menú, el recibo del envío, El proyecto, Cómo participar y Privacidad.
   - 18 pruebas unitarias y 11 e2e, en escritorio y móvil, con axe, 390/320 px y privacidad.
+- **P-40** (GSB-098) Revocación cruzada simultánea entre dos cuentas de administración: podría no
+  quedar ninguna. Hoy no puede ocurrir (solo hay una). Mejora propuesta: serializar `asignar_rol` y
+  `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
+  autorización. Detalle en `docs/revision-seguridad-equipo.md`.
+- **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
+  El flujo y el script están listos y verificados en local. Falta que la persona titular cree el
+  entorno `copias-seguridad`, con sus dos secretos. Si no se conoce la contraseña de la base de
+  datos, restablecerla necesita autorización. Mejora posterior: rol de solo lectura exclusivo
+  para las copias.
+- **P-42** (GSB-106) **Bases jurídicas sin confirmar**: la recepción de incidencias está cerrada
+  hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
+  bases de gestión y publicación y de prevención de abusos. Se abre rellenando
+  `baseJuridicaGestion` y `baseJuridicaAbusos` en `src/config/legal.ts`.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

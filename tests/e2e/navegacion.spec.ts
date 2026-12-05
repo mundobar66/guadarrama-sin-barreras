@@ -1,14 +1,41 @@
-import { expect, test } from './fixtures';
+import { EN_REMOTO, expect, test } from './fixtures';
 
 test('el idioma del documento es español', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 });
 
-test('identifica la versión en desarrollo y no se indexa', async ({ page }) => {
+test('puesta en servicio: sin franja de desarrollo y la portada se puede indexar', async ({
+  page,
+}) => {
   await page.goto('./');
-  await expect(page.getByTestId('aviso-desarrollo')).toContainText('Versión en desarrollo');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.getByTestId('aviso-desarrollo')).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+});
+
+test('web publicada: recepción cerrada hasta confirmar las bases jurídicas (P-42)', async ({
+  page,
+}) => {
+  test.skip(!EN_REMOTO, 'la compilación de pruebas inyecta bases jurídicas ficticias');
+  await page.goto('comunicar/');
+  await expect(page.getByTestId('comunicar-no-disponible')).toContainText(
+    'Recepción temporalmente cerrada',
+  );
+  await expect(page.locator('form')).toHaveCount(0);
+});
+
+test('aviso legal con la identificación del titular (GSB-106)', async ({ page }) => {
+  await page.goto('aviso-legal/');
+  const main = page.getByRole('main');
+  for (const dato of [
+    'Vecinos por Guadarrama',
+    'Partido político',
+    'G88307038',
+    '28440 Guadarrama',
+  ]) {
+    await expect(main).toContainText(dato);
+  }
+  await expect(main).not.toContainText('Contenido provisional');
 });
 
 test('muestra el logotipo oficial en la cabecera y en el pie, y el mapa', async ({ page }) => {
