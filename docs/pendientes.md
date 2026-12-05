@@ -83,8 +83,9 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación. Bloqueo añadido (GSB-083): sin SMTP
   personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
-  Además, el panel no tiene pantalla de equipo para `api.asignar_rol`. Opciones y decisiones en
-  `docs/autenticacion-pendientes.md` §5–§6.
+  Solución preparada (GSB-095): sección «Equipo» del panel con `api.asignar_rol` y `api.revocar_rol`,
+  ya existentes. Procedimiento en `docs/autenticacion-pendientes.md` §5.3. Datos pendientes de VXG en
+  `docs/datos-pendientes-vxg.md`.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
