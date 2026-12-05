@@ -148,5 +148,14 @@ declara conformidad con WCAG 2.2 AA**.
   - no se ofrece «duplicada» (falta elegir la incidencia original);
   - no hay forma de subir fotos «después»: el método «fotografía después» queda desactivado;
   - la base de datos no limita la fecha de las actuaciones (decisión de VXG).
+- **P-39** (GSB-095, D2) ~~Página de seguimiento~~ **Implementada:** `/seguimiento/` («Consultar mi
+  incidencia»), con `api.consultar_seguimiento`, ya existente (sin SQL nuevo).
+  - El código privado solo viaja en el cuerpo de una petición POST. No se guarda en la URL, el
+    almacenamiento, las cookies ni la analítica, y se borra del campo tras consultar.
+  - El campo no tiene `name`; se valida el formato antes de enviar.
+  - La respuesta se valida y solo se conservan cinco campos, sin datos personales.
+  - Mensajes genéricos; límite del servidor (GS429) y pausa local tras 3 fallos.
+  - Enlazada desde el menú, el recibo del envío, El proyecto, Cómo participar y Privacidad.
+  - 18 pruebas unitarias y 11 e2e, en escritorio y móvil, con axe, 390/320 px y privacidad.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

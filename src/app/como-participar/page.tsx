@@ -32,8 +32,8 @@ export default function ComoParticipar() {
       </p>
       <p>
         Al enviarla recibirás un código público y un código privado de seguimiento. El código
-        privado solo se muestra una vez y es personal: guárdalo y no lo compartas. La consulta del
-        estado con ese código todavía no está disponible en esta web.
+        privado solo se muestra una vez y es personal: guárdalo y no lo compartas. Con él puedes{' '}
+        <Link href="/seguimiento/">consultar el estado de tu incidencia</Link>.
       </p>
     </PaginaProvisional>
   );

@@ -98,8 +98,10 @@ export default function Privacidad() {
             <li>
               <strong>Código privado de seguimiento</strong>: al enviar la incidencia recibes un
               código que solo se muestra esa vez. En la base de datos se guarda solo un resumen
-              cifrado irreversible, por lo que no se puede recuperar. Esta web todavía no ofrece una
-              página para consultar el estado con ese código.
+              cifrado irreversible, por lo que no se puede recuperar. Con él puedes consultar el
+              estado en <Link href="/seguimiento/">Consultar mi incidencia</Link>, que solo muestra
+              el estado y las fechas; el código se envía cifrado (HTTPS) y no se guarda en el
+              navegador.
             </li>
           </ul>
         </Seccion>
