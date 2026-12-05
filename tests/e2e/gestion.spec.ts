@@ -287,3 +287,276 @@ test.describe('activación y recuperación de la cuenta del equipo', () => {
     await expect(alerta(page)).toHaveText(/demasiadas solicitudes/);
   });
 });
+
+/**
+ * Moderación (GSB-073): confirmación explícita antes de publicar (P-30), fotos pendientes al
+ * rechazar (P-34) y retirada auditada de una publicación. Sesión aal2, API y almacenamiento
+ * SIMULADOS: las incidencias son ficticias y solo existen en el navegador de pruebas.
+ */
+const INC_PENDIENTE = {
+  id: '00000000-0000-4000-8000-0000000000c1',
+  codigo_publico: 'GSB-2099-000901',
+  estado: 'pendiente_revision',
+  titulo: '[PRUEBA] Bordillo sin rebaje ficticio',
+  descripcion: 'Incidencia ficticia de prueba automatizada.',
+  lat: 40.67,
+  lng: -4.01,
+  referencia_lugar: 'Lugar ficticio',
+  categorias: ['acera'],
+  perfiles_afectados: [],
+  foto_no_aportada: false,
+  motivo_sin_foto: null,
+  creada_en: '2099-01-01T10:00:00Z',
+};
+const INC_PUBLICADA = {
+  ...INC_PENDIENTE,
+  id: '00000000-0000-4000-8000-0000000000c2',
+  codigo_publico: 'GSB-2099-000902',
+  estado: 'publicada',
+  titulo: '[PRUEBA] Rampa ficticia publicada',
+  fotos_pendientes: 0,
+};
+const FOTO_PENDIENTE = {
+  id: '00000000-0000-4000-8000-0000000000d1',
+  estado_moderacion: 'pendiente',
+  ruta_cuarentena: 'prueba/foto-1.jpg',
+  texto_alternativo: null,
+  motivo_rechazo: null,
+};
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+type Panel = {
+  rol?: 'administrador' | 'moderador';
+  fotos?: (typeof FOTO_PENDIENTE)[];
+  pendientes?: number;
+  retirada?: 'ok' | 'sin-migracion';
+};
+
+async function simularPanel(page: Page, opciones: Panel = {}) {
+  const {
+    rol = 'administrador',
+    fotos = [],
+    pendientes = fotos.length,
+    retirada = 'ok',
+  } = opciones;
+  const rpc: { nombre: string; cuerpo: Record<string, unknown> }[] = [];
+  const borrados: string[][] = [];
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const usuario = {
+    id: '00000000-0000-4000-8000-000000000001',
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: CORREO,
+    app_metadata: {},
+    user_metadata: {},
+    factors: [{ id: FACTOR, factor_type: 'totp', status: 'verified', friendly_name: 'gsb-prueba' }],
+    created_at: '2026-12-01T00:00:00Z',
+  };
+  const sesion = JSON.stringify({
+    access_token: jwt('aal2'),
+    refresh_token: 'refresco-aal2',
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: exp,
+    user: usuario,
+  });
+  await page.addInitScript((s) => sessionStorage.setItem('gsb-gestion', s), sesion);
+
+  await page.route(`${URL_DATOS}/auth/v1/**`, (route) => {
+    const ruta = new URL(route.request().url()).pathname.replace('/auth/v1', '');
+    if (ruta === '/user') return route.fulfill({ json: usuario });
+    if (ruta === '/logout') return route.fulfill({ status: 204, body: '' });
+    return route.fulfill({ status: 404, json: { msg: 'no simulado' } });
+  });
+  await page.route(`${URL_DATOS}/storage/v1/**`, (route) => {
+    const req = route.request();
+    if (req.method() === 'DELETE') {
+      const cuerpo = req.postDataJSON() as { prefixes: string[] };
+      borrados.push(cuerpo.prefixes);
+      return route.fulfill({ json: cuerpo.prefixes.map((name) => ({ name })) });
+    }
+    return route.fulfill({ body: PNG_1X1, contentType: 'image/png' });
+  });
+  await page.route(`${URL_DATOS}/rest/v1/rpc/**`, (route) => {
+    const req = route.request();
+    const nombre = new URL(req.url()).pathname.split('/').pop() ?? '';
+    let cuerpo: Record<string, unknown> = {};
+    try {
+      cuerpo = req.postDataJSON() ?? {};
+    } catch {
+      /* sin cuerpo */
+    }
+    rpc.push({ nombre, cuerpo });
+    switch (nombre) {
+      case 'mi_perfil':
+        return route.fulfill({ json: [{ rol }] });
+      case 'bandeja_moderacion':
+        if (cuerpo.p_estado === 'pendiente_revision') {
+          return route.fulfill({ json: [{ ...INC_PENDIENTE, fotos_pendientes: pendientes }] });
+        }
+        return route.fulfill({ json: cuerpo.p_estado === 'publicada' ? [INC_PUBLICADA] : [] });
+      case 'fotos_moderacion':
+        return route.fulfill({ json: fotos });
+      case 'retirar_publicacion':
+        if (retirada === 'sin-migracion') {
+          return route.fulfill({
+            status: 404,
+            json: {
+              code: 'PGRST202',
+              message: 'Could not find the function api.retirar_publicacion',
+            },
+          });
+        }
+        return route.fulfill({ json: [{ ruta_publica: 'prueba/publica-1.jpg' }] });
+      default:
+        return route.fulfill({ status: 204, body: '' });
+    }
+  });
+  return { rpc, borrados };
+}
+
+test.describe('moderación: confirmaciones, fotos y retirada (GSB-073)', () => {
+  test.skip(EN_REMOTO, 'Simula la API: solo contra la exportación de pruebas.');
+
+  test('P-30: publicar exige escribir el código de la incidencia', async ({ page }) => {
+    const { rpc } = await simularPanel(page);
+    await page.goto('gestion/');
+    await expect(
+      page.getByRole('heading', { name: 'Incidencias pendientes de revisión' }),
+    ).toBeVisible();
+    await page.getByLabel(/Comentario de la decisión/).fill('Revisada en prueba');
+    await page.getByRole('button', { name: /^Publicar sin fotografías/ }).click();
+
+    const grupo = page.getByRole('group', {
+      name: `Confirmar la publicación de ${INC_PENDIENTE.codigo_publico}`,
+    });
+    await expect(grupo).toBeVisible();
+    const campo = grupo.getByLabel(
+      `Para confirmar, escribe el código ${INC_PENDIENTE.codigo_publico}`,
+    );
+    await expect(campo).toBeFocused();
+    const confirmar = grupo.getByRole('button', { name: 'Confirmar la publicación' });
+    await expect(confirmar).toBeDisabled();
+    await campo.fill('GSB-2099-000999');
+    await expect(confirmar).toBeDisabled();
+    await axeSinInfracciones(page);
+
+    // Cancelar no envía nada.
+    await grupo.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(grupo).toHaveCount(0);
+    expect(rpc.some((r) => r.nombre === 'cambiar_estado')).toBe(false);
+
+    await page.getByRole('button', { name: /^Publicar sin fotografías/ }).click();
+    await page
+      .getByLabel(`Para confirmar, escribe el código ${INC_PENDIENTE.codigo_publico}`)
+      .fill(INC_PENDIENTE.codigo_publico.toLowerCase());
+    await page.getByRole('button', { name: 'Confirmar la publicación' }).click();
+    await expect(page.locator('#contenido')).toContainText(
+      `Incidencia ${INC_PENDIENTE.codigo_publico} publicada en el mapa.`,
+    );
+    const cambio = rpc.find((r) => r.nombre === 'cambiar_estado');
+    expect(cambio?.cuerpo).toMatchObject({ p_incidencia: INC_PENDIENTE.id, p_estado: 'publicada' });
+    expect(rpc.findIndex((r) => r.nombre === 'marcar_sin_foto')).toBeLessThan(
+      rpc.findIndex((r) => r.nombre === 'cambiar_estado'),
+    );
+  });
+
+  test('P-34: al rechazar, las fotos pendientes se rechazan antes que la incidencia', async ({
+    page,
+  }) => {
+    const { rpc } = await simularPanel(page, { fotos: [FOTO_PENDIENTE] });
+    await page.goto('gestion/');
+    await expect(page.getByText('Fotografías (0 aprobadas, 1 pendientes)')).toBeVisible();
+    // Con una foto pendiente no se puede publicar.
+    await page.getByLabel(/Comentario de la decisión/).fill('No es una barrera');
+    await expect(page.getByRole('button', { name: /^Publicar/ })).toBeDisabled();
+
+    await page
+      .getByRole('button', { name: `Rechazar la incidencia ${INC_PENDIENTE.codigo_publico}` })
+      .click();
+    await expect(page.locator('#contenido')).toContainText(
+      `Incidencia ${INC_PENDIENTE.codigo_publico} rechazada.`,
+    );
+    const foto = rpc.findIndex((r) => r.nombre === 'moderar_foto');
+    const estado = rpc.findIndex((r) => r.nombre === 'cambiar_estado');
+    expect(foto).toBeGreaterThanOrEqual(0);
+    expect(foto).toBeLessThan(estado);
+    expect(rpc[foto]?.cuerpo).toMatchObject({
+      p_foto: FOTO_PENDIENTE.id,
+      p_decision: 'rechazada',
+      p_motivo: 'Incidencia rechazada: No es una barrera',
+    });
+    expect(rpc[estado]?.cuerpo).toMatchObject({ p_estado: 'rechazada' });
+  });
+
+  test('retirada: solo administración, con motivo y código, y retira los archivos públicos', async ({
+    page,
+  }) => {
+    const { rpc, borrados } = await simularPanel(page);
+    await page.goto('gestion/');
+    const nav = page.getByRole('navigation', { name: 'Listas del panel' });
+    await expect(nav.getByRole('button', { name: 'Pendientes de revisión' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await nav.getByRole('button', { name: 'Publicadas' }).click();
+    await expect(page.getByRole('heading', { name: 'Incidencias publicadas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: INC_PUBLICADA.titulo })).toBeVisible();
+
+    await page
+      .getByRole('button', { name: `Retirar de la publicación ${INC_PUBLICADA.codigo_publico}` })
+      .click();
+    const grupo = page.getByRole('group', {
+      name: `Retirar ${INC_PUBLICADA.codigo_publico} de la publicación`,
+    });
+    const motivo = grupo.getByLabel(/Motivo de la retirada/);
+    await expect(motivo).toBeFocused();
+    const confirmar = grupo.getByRole('button', { name: 'Confirmar la retirada' });
+    await motivo.fill('Corto');
+    await grupo.getByLabel(/Para confirmar, escribe el código/).fill(INC_PUBLICADA.codigo_publico);
+    await expect(confirmar).toBeDisabled();
+    await motivo.fill('Publicada por error en una prueba');
+    await expect(confirmar).toBeEnabled();
+    await axeSinInfracciones(page);
+
+    await confirmar.click();
+    await expect(page.locator('#contenido')).toContainText(
+      `Incidencia ${INC_PUBLICADA.codigo_publico} retirada de la publicación.`,
+    );
+    expect(rpc.find((r) => r.nombre === 'retirar_publicacion')?.cuerpo).toEqual({
+      p_incidencia: INC_PUBLICADA.id,
+      p_motivo: 'Publicada por error en una prueba',
+    });
+    expect(borrados).toEqual([['prueba/publica-1.jpg']]);
+  });
+
+  test('retirada sin la migración aplicada: mensaje claro y nada se borra', async ({ page }) => {
+    const { borrados } = await simularPanel(page, { retirada: 'sin-migracion' });
+    await page.goto('gestion/');
+    await page
+      .getByRole('navigation', { name: 'Listas del panel' })
+      .getByRole('button', { name: 'Publicadas' })
+      .click();
+    await page
+      .getByRole('button', { name: `Retirar de la publicación ${INC_PUBLICADA.codigo_publico}` })
+      .click();
+    await page.getByLabel(/Motivo de la retirada/).fill('Publicada por error en una prueba');
+    await page.getByLabel(/Para confirmar, escribe el código/).fill(INC_PUBLICADA.codigo_publico);
+    await page.getByRole('button', { name: 'Confirmar la retirada' }).click();
+    await expect(alerta(page)).toContainText('falta aplicar la migración 20261205100000');
+    expect(borrados).toEqual([]);
+  });
+
+  test('moderación sin rol de administración: no hay lista de publicadas', async ({ page }) => {
+    await simularPanel(page, { rol: 'moderador' });
+    await page.goto('gestion/');
+    await expect(
+      page.getByRole('heading', { name: 'Incidencias pendientes de revisión' }),
+    ).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Listas del panel' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Retirar de la publicación/ })).toHaveCount(0);
+  });
+});

@@ -94,10 +94,15 @@ Cuando se autorice crear el proyecto:
    de Supabase puede saltarse todas las protecciones. Hay que limitar esas cuentas y protegerlas con MFA.
 5. **Las pruebas se ejecutan con una simulación de Supabase**, no con Supabase real. Antes de
    publicar habrá que repetir una batería mínima contra el proyecto real (sin datos reales).
+6. **Retirada de publicaciones (GSB-073, ADR-0020).** Solo la administración con aal2, con motivo
+   y código escrito, por `api.retirar_publicacion`; queda en el historial y en la auditoría. El
+   equipo solo puede borrar de `fotos-publicas` archivos de fotos rechazadas
+   (`gsb.foto_publica_retirable`). El borrado real en Supabase Storage está NO VERIFICADO (P-36).
 
 ## 8. Respuesta ante incidentes
 
-1. Contener: revocar las cuentas afectadas y, si hace falta, rotar las claves de Supabase.
+1. Contener: revocar las cuentas afectadas y, si hace falta, rotar las claves de Supabase. Si
+   se ha publicado algo por error, retirarlo desde el panel (guía de moderación §5).
 2. Evaluar: auditoría, historial (`api.verificar_historial`) y registros de Supabase.
 3. Notificar: si hay datos personales afectados, VXG decide sobre la notificación a la autoridad
    (RGPD, 72 h). **Pendiente:** designar a la persona responsable (depende de VXG).

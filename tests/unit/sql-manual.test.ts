@@ -49,3 +49,36 @@ describe('SQL de intervención única (GSB-047, GSB-048)', () => {
     expect(sql05).not.toMatch(/aprobado_por_vxg\s*=\s*true/i);
   });
 });
+
+describe('SQL manual 07: P-34 y retirada (GSB-073)', () => {
+  const sql07 = readFileSync('supabase/manual/07-p34-y-retirada.sql', 'utf8');
+  const migracion = readFileSync(
+    'supabase/migrations/20261205100000_retirada_y_fotos_pendientes.sql',
+    'utf8',
+  );
+  const inicio = sql07.indexOf('-- >>> INICIO DE LA MIGRACIÓN\n');
+  const fin = sql07.indexOf('-- <<< FIN DE LA MIGRACIÓN');
+
+  it('incluye la migración copiada literalmente', () => {
+    expect(inicio).toBeGreaterThan(0);
+    expect(sql07.slice(inicio + '-- >>> INICIO DE LA MIGRACIÓN\n'.length, fin)).toBe(migracion);
+  });
+
+  it('comprueba la huella del proyecto antes de cualquier cambio y es todo o nada', () => {
+    const antes = sql07.slice(0, inicio);
+    expect(antes.match(/^begin;$/m)).not.toBeNull();
+    expect(antes).toContain("codigo_publico = 'GSB-2026-000001'");
+    expect(antes).toContain("current_database() <> 'postgres'");
+    expect(sql07.slice(fin)).toMatch(/raise exception 'ABORTADO \(ROLLBACK completo\)/);
+    expect(sql07.slice(fin).match(/^commit;$/m)).not.toBeNull();
+  });
+
+  it('fuera de la migración no hay GRANT, REVOKE ni cambios de roles o MFA', () => {
+    const resto = sql07.slice(0, inicio) + sql07.slice(fin);
+    expect(resto).not.toMatch(/^\s*(grant|revoke)\b/im);
+    expect(resto).not.toMatch(
+      /\b(insert into|update|delete from)\s+(gsb\.miembros_equipo|auth\.)/i,
+    );
+    expect(sql07).not.toMatch(/update\s+gsb\.incidencias\s+set\s+estado\s*=\s*'publicada'/i);
+  });
+});

@@ -57,8 +57,9 @@ nueva funciona igual: lleva a la misma página.
 
 ## 2. Rechazar las dos incidencias de prueba
 
-Son envíos técnicos del 3/12/2026, marcados como PRUEBA. **No se deben publicar** (una
-incidencia publicada no se puede retirar).
+Son envíos técnicos del 3/12/2026, marcados como PRUEBA. **No se deben publicar.** (Texto
+histórico: este paso ya está hecho. Desde GSB-073 el panel pide confirmación para publicar y la
+administración puede retirar una publicación; ver §4 y §5.)
 
 | Código            | Título                       | Fotografía                  |
 | ----------------- | ---------------------------- | --------------------------- |
@@ -84,3 +85,37 @@ apruebe ese plazo** (P-25). Mientras tanto, se conservan en la cuarentena privad
 
 - Mapa y listado públicos: no aparece ninguna de las dos.
 - Seguimiento con el código privado: estado «rechazada», no visible en el mapa.
+
+## 4. Moderación habitual (desde GSB-073, cuando se fusione la PR)
+
+1. **Fotografías primero.** Para cada foto: describir la barrera en «Texto alternativo» y
+   **Aprobar**, o escribir el motivo y **Rechazar** (la foto).
+2. **Comentario de la decisión** (obligatorio; queda en el historial).
+3. **Publicar** (o «Publicar sin fotografías») **no publica todavía**: abre el recuadro
+   «Confirmar la publicación de GSB-…». Escribir el **código de la incidencia** tal como aparece en
+   la ficha y pulsar **Confirmar la publicación**. «Cancelar» cierra el recuadro sin enviar nada.
+4. **Rechazar** la incidencia rechaza también sus fotografías pendientes (motivo «Incidencia
+   rechazada: …») y retira del almacenamiento público las que ya estuvieran aprobadas (P-34). Ya
+   no hace falta rechazar antes cada foto.
+
+## 5. Retirar una incidencia publicada por error (solo administración)
+
+Es una medida **excepcional**. Queda registrada a nombre de quien la hace, con el motivo, en el
+historial de la incidencia y en la auditoría. Requiere que esté aplicada la migración
+`20261205100000` (P-35); si no lo está, el panel lo avisa y no cambia nada.
+
+1. En el panel, pulsar **Publicadas** (en «Listas del panel»; solo aparece con rol
+   `administrador`).
+2. Localizar la incidencia por su **Código** (se puede abrir «Ver la ficha pública» para
+   comprobarla).
+3. Pulsar **Retirar de la publicación**.
+4. Escribir el **motivo** (mínimo 10 caracteres; por ejemplo «Publicada por error: es un envío de
+   prueba») y, en el segundo campo, el **código** de la incidencia.
+5. Pulsar **Confirmar la retirada** y comprobar el aviso «Incidencia GSB-… retirada de la
+   publicación.».
+6. Comprobar en el mapa y el listado públicos que ya no aparece. La incidencia queda como
+   «rechazada» y su seguimiento privado lo muestra así.
+
+Si el aviso añade «no se han podido retirar N archivo(s) del almacenamiento público», avisar a la
+administración técnica: los archivos se borran a mano en Supabase → Storage → `fotos-publicas`
+(la ruta figura en la auditoría, acción `retirar_publicacion`).

@@ -69,6 +69,10 @@ Reglas que aplica la base de datos (disparador `gsb.validar_cambio_incidencia`):
    con la ruta en `fotos-publicas`.
 3. Moderación (`api.moderar_foto`): aprobar exige estar procesada y tener texto alternativo; rechazar exige motivo.
 4. Máximo 6 fotos por tipo e incidencia, incluso con subidas simultáneas.
+5. Al pasar una incidencia a «rechazada» o «duplicada», sus fotos pendientes o aprobadas se
+   rechazan en la misma transacción (disparador `incidencias_cerrar_fotos`, P-34, ADR-0020).
+6. Retirada excepcional de una publicación: `api.retirar_publicacion` (solo administración) la
+   pasa a «rechazada» con motivo, historial y auditoría (ADR-0020).
 
 ## Conservación de datos
 

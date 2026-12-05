@@ -13,7 +13,10 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   (GSB-012-URG)** y proyecto real de Supabase autorizado y creado (GSB-016, ref `gfijpxokvfbekuqxyjgm`);
   lanzamiento fusionado y publicado (PR #5, GSB-062). **GSB-065**: activación de la cuenta del equipo
   y recuperación de la contraseña (`/gestion/activar/`), fusionada y publicada (PR #6). **GSB-068**:
-  acceso de administración con TOTP operativo en producción (05/12/2026). La plataforma **no** se
+  acceso de administración con TOTP operativo en producción (05/12/2026). **GSB-073**: confirmación
+  antes de publicar (P-30), corrección de P-34 y retirada auditada de publicaciones (ADR-0020), en
+  PR pendiente de revisión; la migración `20261205100000` se aplica en producción con
+  `supabase/manual/07-p34-y-retirada.sql` solo con autorización (P-35). La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
