@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { EN_REMOTO, expect, test } from './fixtures';
 
 /**
  * Textos públicos (F5, GSB-083, GSB-089 y GSB-106): no se afirma la conformidad con WCAG, no se
@@ -99,6 +99,12 @@ test('privacidad: plazos provisionales, sin borrado automático y supresión por
 });
 
 test('el formulario no promete un borrado a plazo fijo', async ({ page }) => {
+  // En la web publicada el formulario no se carga mientras falten las bases jurídicas (P-42); ese
+  // cierre lo comprueba «web publicada: recepción cerrada…» en navegacion.spec.ts.
+  test.skip(
+    EN_REMOTO,
+    'recepción cerrada en producción hasta confirmar las bases jurídicas (P-42)',
+  );
   await page.goto('comunicar/');
   const ayuda = page.locator('#ayuda-consentimiento');
   await expect(ayuda).toContainText('pendiente de aprobación');
