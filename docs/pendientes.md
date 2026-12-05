@@ -41,22 +41,49 @@ declara conformidad con WCAG 2.2 AA**.
 ## Lanzamiento F3 (GSB-012-URG)
 
 - **P-23** Añadir Cloudflare Turnstile al formulario de comunicación (ADR-0018).
-- **P-24** ~~Programar `gsb.purgar_datos_caducados()`~~ Resuelto en la migración
-  `20261203130000_revision_pr5.sql` (pg_cron, diaria). **Pendiente de aplicar en producción.**
+- **P-24** ~~Programar `gsb.purgar_datos_caducados()`~~ **Resuelto en producción.** La tarea
+  `gsb-purga-diaria` (03:17 UTC) está activa: comprobación 4 de
+  `supabase/manual/06-verificacion-solo-lectura.sql` correcta (GSB-060).
 - **P-25** Datos legales: responsable VXG y correo secretariageneralvxg@gmail.com (GSB-023).
   **Plazos de conservación PROVISIONALES** (GSB-046): contactos 365 días y fotos rechazadas 30 días,
   con `aprobado_por_vxg = false`. La aprobación por VXG no está acreditada: no se marcan como
   aprobados ni se cambian sin confirmación expresa de la dirección. Mientras no se aprueben, la
   purga diaria no borra contactos ni fotografías rechazadas (ADR-0014).
-- **P-26** Proyecto real creado (GSB-016). El token de la API de gestión no tiene `database_read` ni
-  `database_write`: la migración `20261203130000` y el rol de administración
-  (`supabase/manual/05-intervencion-unica.sql`) están **pendientes de aplicar en producción**.
+- **P-26** ~~Aplicar en producción el rol de administración y las funciones reforzadas~~
+  **Resuelto.** El estado que exige `05-intervencion-unica.sql` v4 está verificado con 06 = 8/8
+  (GSB-060), y el acceso efectivo con rol `administrador` se confirmó en producción el 05/12/2026
+  (GSB-068). No consta la fecha de ejecución de 05 ni si el historial de migraciones remoto lista
+  `20261203130000` (NO VERIFICADO; no afecta al funcionamiento).
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
 - **P-28** Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
-  `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065.
+  `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICADO en el
+  servidor**: los ajustes públicos de Auth no muestran este valor. Work debe confirmarlo en el panel.
 - **P-29** (GSB-065) Ajustes manuales de Supabase Auth: URL de redirección `/gestion/activar/` y
   plantillas «Invite user» y «Reset password» con `token_hash`
-  (`docs/configuracion-auth-supabase.md`). Requiere autorización. Después, la persona titular
-  activa su cuenta con «¿Has olvidado la contraseña…?» (guía de moderación, paso 0).
+  (`docs/configuracion-auth-supabase.md`). **Funcionalmente resuelto (GSB-068):** recuperación,
+  contraseña, alta de TOTP (renovada por recarga tras exponerse la clave sin verificar, GSB-067) y
+  acceso de administración verificados visualmente en producción el 05/12/2026. **Queda por
+  confirmar** que las plantillas usan `token_hash` y que la URL de redirección está en la lista
+  permitida. Sin ellas también funciona (lo cubre la redirección desde la portada), pero los
+  analizadores de correo podrían consumir los enlaces.
+- **P-30** (GSB-068) **Confirmación antes de publicar.** En la ficha, «Publicar» o «Publicar sin
+  fotografías» está junto a «Rechazar» y no pide confirmación. Una publicación no se puede
+  retirar. Mejora recomendada antes de moderar incidencias reales: diálogo de confirmación con el
+  código de la incidencia. Requiere PR y autorización.
+- **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
+  el TOTP o el acceso al correo bloquea la moderación.
+- **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
+  recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
+  Supabase, con autorización expresa. Hacen falta una copia de seguridad cifrada de la base de
+  KeePassXC y, preferiblemente, el TOTP separado de la contraseña.
+- **Rechazo de las incidencias técnicas** (GSB-073): hecho por Work el 05/12/2026.
+  `GSB-2026-000001` está verificada desde fuera como «rechazada»; `000002` consta por la evidencia
+  de Work.
+- **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
+  plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
+  Requiere autorización y datos de prueba claramente marcados, nunca publicados.
+- **P-34** (GSB-068) Una foto pendiente de una incidencia rechazada queda en cuarentena sin poder
+  moderarse desde el panel, porque la bandeja solo muestra incidencias pendientes. Por eso, rechazar
+  primero las fotos y después la incidencia (guía de moderación §2).
