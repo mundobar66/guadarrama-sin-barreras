@@ -123,6 +123,8 @@ export default function MapaIncidencias({
   const ultimas = useRef(incidencias);
   ultimas.current = incidencias;
   const pendiente = useRef<string | null>(null);
+  /** Marcador cuya ventana está abierta (para devolverle el foco al cerrarla con Escape). */
+  const origenPopup = useRef<L.Marker | null>(null);
 
   // Creación del mapa (una sola vez).
   useEffect(() => {
@@ -157,8 +159,20 @@ export default function MapaIncidencias({
       crossOrigin: true,
     }).addTo(m);
     m.on('popupopen', accesibilizarPopup);
+    m.on('popupclose', () => {
+      origenPopup.current = null;
+    });
 
     const el = m.getContainer();
+    // Escape cierra la ventana abierta aunque el foco esté en el marcador o dentro de la
+    // ventana (Leaflet solo lo atiende con el foco en el contenedor), y devuelve el foco al
+    // marcador de origen para que no se pierda al desaparecer la ventana (WCAG 2.1.1, 2.4.3).
+    el.addEventListener('keydown', (ev) => {
+      const origen = origenPopup.current;
+      if (ev.key !== 'Escape' || !origen) return;
+      m.closePopup();
+      (origen.getElement() as HTMLElement | undefined)?.focus({ preventScroll: true });
+    });
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', etiqueta);
     if (idDescripcion) el.setAttribute('aria-describedby', idDescripcion);
@@ -229,6 +243,9 @@ export default function MapaIncidencias({
         riseOnHover: true,
       });
       marcador.on('add', () => marcador.getElement()?.setAttribute('aria-label', nombre));
+      marcador.on('popupopen', () => {
+        origenPopup.current = marcador;
+      });
       marcador.bindPopup(
         () => contenidoPopup(inc, individual, () => marcador.getPopup()?.update()),
         {
