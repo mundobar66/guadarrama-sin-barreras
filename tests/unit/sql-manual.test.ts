@@ -50,35 +50,79 @@ describe('SQL de intervención única (GSB-047, GSB-048)', () => {
   });
 });
 
-describe('SQL manual 07: P-34 y retirada (GSB-073)', () => {
+describe('SQL manual 07/08/09: P-34 y retirada (GSB-073, GSB-078)', () => {
   const sql07 = readFileSync('supabase/manual/07-p34-y-retirada.sql', 'utf8');
+  const sql08 = readFileSync('supabase/manual/08-estado-migracion-07.sql', 'utf8');
+  const sql09 = readFileSync('supabase/manual/09-reversion-07.sql', 'utf8');
   const migracion = readFileSync(
     'supabase/migrations/20261205100000_retirada_y_fotos_pendientes.sql',
     'utf8',
   );
   const inicio = sql07.indexOf('-- >>> INICIO DE LA MIGRACIÓN\n');
   const fin = sql07.indexOf('-- <<< FIN DE LA MIGRACIÓN');
+  const commit = sql07.indexOf('\ncommit;\n');
+
+  it('los tres archivos están al día con el generador (sin ediciones a mano)', async () => {
+    // @ts-expect-error -- módulo JavaScript sin tipos
+    const { generar } = await import('../../scripts/sql-manual/generar-07.mjs');
+    const esperados = generar() as Record<string, string>;
+    expect(esperados['supabase/manual/07-p34-y-retirada.sql']).toBe(sql07);
+    expect(esperados['supabase/manual/08-estado-migracion-07.sql']).toBe(sql08);
+    expect(esperados['supabase/manual/09-reversion-07.sql']).toBe(sql09);
+  });
 
   it('incluye la migración copiada literalmente', () => {
     expect(inicio).toBeGreaterThan(0);
     expect(sql07.slice(inicio + '-- >>> INICIO DE LA MIGRACIÓN\n'.length, fin)).toBe(migracion);
   });
 
-  it('comprueba la huella del proyecto antes de cualquier cambio y es todo o nada', () => {
+  it('huella y estado previo antes de cualquier cambio; verificación completa ANTES del COMMIT', () => {
     const antes = sql07.slice(0, inicio);
     expect(antes.match(/^begin;$/m)).not.toBeNull();
     expect(antes).toContain("codigo_publico = 'GSB-2026-000001'");
-    expect(antes).toContain("current_database() <> 'postgres'");
-    expect(sql07.slice(fin)).toMatch(/raise exception 'ABORTADO \(ROLLBACK completo\)/);
-    expect(sql07.slice(fin).match(/^commit;$/m)).not.toBeNull();
+    expect(antes).toContain("current_database() = 'postgres'");
+    expect(antes).toContain('lock table gsb.incidencias');
+    expect(antes).toMatch(/el estado previo es %/);
+    const verificacion = sql07.slice(fin, commit);
+    expect(verificacion).toContain("'aplicar_sql_07'");
+    expect(verificacion).toContain("= 'APLICADA'");
+    expect(verificacion).toMatch(/raise exception 'ABORTADO \(ROLLBACK completo\)/);
+    // Tras el COMMIT solo se lee la tabla temporal ya calculada.
+    const tras = sql07
+      .slice(commit + '\ncommit;\n'.length)
+      .replace(/^--.*$/gm, '')
+      .trim();
+    expect(tras).toMatch(
+      /^select orden, comprobacion,[\s\S]*from gsb_verificacion order by orden;$/,
+    );
+  });
+
+  it('no afirma que cualquier error implique que no se aplicó nada', () => {
+    expect(sql07).not.toMatch(/Si aparece un ERROR, NO se ha aplicado nada/);
+    expect(sql07).toContain('RESULTADO INCIERTO');
+    expect(sql07).toContain('08-estado-migracion-07.sql');
   });
 
   it('fuera de la migración no hay GRANT, REVOKE ni cambios de roles o MFA', () => {
-    const resto = sql07.slice(0, inicio) + sql07.slice(fin);
-    expect(resto).not.toMatch(/^\s*(grant|revoke)\b/im);
-    expect(resto).not.toMatch(
-      /\b(insert into|update|delete from)\s+(gsb\.miembros_equipo|auth\.)/i,
-    );
-    expect(sql07).not.toMatch(/update\s+gsb\.incidencias\s+set\s+estado\s*=\s*'publicada'/i);
+    for (const resto of [sql07.slice(0, inicio) + sql07.slice(fin), sql08, sql09]) {
+      expect(resto).not.toMatch(/^\s*(grant|revoke|alter default)\b/im);
+      expect(resto).not.toMatch(
+        /\b(insert into|update|delete from)\s+(gsb\.miembros_equipo|auth\.)/i,
+      );
+      expect(resto).not.toMatch(/update\s+gsb\.(incidencias|fotos)\b/i);
+    }
+  });
+
+  it('09 no borra ni modifica filas (solo objetos de la migración) y restaura la función original', () => {
+    expect(sql09).not.toMatch(/\b(delete from|truncate|update)\b/i);
+    const drops = sql09.match(/^drop [a-z]+ .*;$/gim) ?? [];
+    expect(drops.filter((d) => !d.includes('pg_temp.'))).toHaveLength(6);
+    expect(drops.filter((d) => d.includes('pg_temp.'))).toEqual([
+      'drop table if exists pg_temp.gsb_estado_final, pg_temp.gsb_verificacion;',
+    ]);
+    const original = readFileSync('supabase/migrations/20261203100100_incidencias.sql', 'utf8');
+    const i = original.indexOf('create or replace function gsb.validar_cambio_incidencia()');
+    const f = original.indexOf('$$;', original.indexOf('$$', i) + 2) + 3;
+    expect(sql09).toContain(original.slice(i, f));
   });
 });

@@ -68,38 +68,59 @@ declara conformidad con WCAG 2.2 AA**.
   confirmar** que las plantillas usan `token_hash` y que la URL de redirección está en la lista
   permitida. Sin ellas también funciona (lo cubre la redirección desde la portada), pero los
   analizadores de correo podrían consumir los enlaces.
-- **P-30** ~~Confirmación antes de publicar~~ **Implementado (GSB-073, pendiente de fusión).**
+- **P-30** ~~Confirmación antes de publicar~~ **Implementado y publicado (PR #8, fusionada por GSB-075; despliegue `6e809c7` verificado).**
   «Publicar» y «Publicar sin fotografías» abren un paso de confirmación en el que hay que escribir
   el código de la incidencia; «Cancelar» no envía nada. Pruebas e2e en `tests/e2e/gestion.spec.ts`.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
-  Supabase, con autorización expresa. Hacen falta una copia de seguridad cifrada de la base de
-  KeePassXC y, preferiblemente, el TOTP separado de la contraseña.
+  Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
+  apertura comprobada** (declaración de la persona titular, GSB-075; no verificable desde aquí).
+  Queda como recomendación separar el TOTP de la contraseña.
 - **Rechazo de las incidencias técnicas** (GSB-073): hecho por Work el 05/12/2026.
   `GSB-2026-000001` está verificada desde fuera como «rechazada»; `000002` consta por la evidencia
   de Work.
 - **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
   plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
   Requiere autorización y datos de prueba claramente marcados, nunca publicados.
-- **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073),
-  pendiente de fusión y de aplicar en producción.** Doble protección:
+  **En curso (autorizada por GSB-075):**
+  1. Envío desde la web publicada el 05/12/2026: VERIFICADO, recibo `GSB-2026-000003`
+     («PRUEBA P-33 - NO PUBLICAR»), con 1 de 1 fotografía y sin errores.
+  2. Recepción: VERIFICADA. El seguimiento con el código privado muestra «pendiente_revision»;
+     hay 0 incidencias públicas y `fotos-publicas` está vacío.
+  3. Moderación y **rechazo** en el panel: hecho fuera de esta sesión. El cambio quedó registrado
+     el 05/12/2026 a las 13:55:42 UTC, después del despliegue de la PR #8. No consta quién lo hizo
+     ni el aviso que mostró el panel.
+  4. Seguimiento final: VERIFICADO desde fuera (14:03 UTC). Estado «rechazada», no visible en el
+     mapa, 0 incidencias públicas. NO VERIFICADO que su foto quede rechazada: lo mostrará la
+     fila 10 de la consulta 08.
+     Recorrido de rechazo completo de extremo a extremo. Falta que la dirección decida si cierra
+     P-33.
+- **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073).** Panel
+  publicado (PR #8); la capa de base de datos está pendiente de aplicar en producción (P-35). Doble protección:
   1. Panel: «Rechazar» la incidencia rechaza antes sus fotos pendientes (motivo «Incidencia
      rechazada: …») y retira del almacenamiento público las fotos ya aprobadas.
   2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
-- **P-35** (GSB-073) **Aplicar en producción** `supabase/manual/07-p34-y-retirada.sql` (SQL Editor,
-  una vez, todo o nada; resultado esperado 13 filas «OK»). Requiere autorización expresa. Ensayado
-  en local sobre una copia con la huella simulada: 13/13 «OK», idempotente y aborta con otra huella.
-  Mientras no se aplique, el panel funciona igual que antes salvo la retirada, que avisa de que
-  falta la migración.
-- **P-36** (GSB-073) **Retirada de una publicación** (`api.retirar_publicacion`, ADR-0020): solo
-  administración con MFA, motivo de al menos 10 caracteres y código de confirmación; queda en el
-  historial y en la auditoría. **NO VERIFICADO** en producción el borrado real de archivos de
-  `fotos-publicas` con las nuevas políticas (el almacenamiento local es una emulación). Si falla, el
-  panel lo avisa y los archivos se pueden borrar a mano desde Storage.
+- **P-35** (GSB-073, revisado en GSB-078) **Aplicar en producción** la migración `20261205100000`
+  con `supabase/manual/07-p34-y-retirada.sql` **versión 2**. Procedimiento completo, recuperación y
+  reversión en `docs/procedimiento-sql-07.md`: primero la consulta de solo lectura 08 (debe decir
+  `NO APLICADA`), después 07 y después 08 otra vez (`APLICADA`). GSB-078 ordena **no ejecutarlo
+  todavía**. Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
+  Verificado en local (16 escenarios de base de datos) y sobre PostgreSQL, Auth y Storage reales de
+  Supabase en contenedores (16/16).
+- **P-36** (GSB-073) **Borrado real de archivos de `fotos-publicas`.** **VERIFICADO en local con el
+  servidor real de Supabase Storage** (GSB-078, `scripts/storage-local/ejecutar.sh`):
+  - nadie borra una foto publicada;
+  - moderación sin segundo factor no borra;
+  - moderación con aal2 borra el archivo de una foto rechazada;
+  - administración borra el de una publicación retirada;
+  - después el archivo deja de ser accesible por URL.
+    **Pendiente en producción:** prueba controlada con un envío de prueba nuevo, que requiere
+    autorización (`docs/procedimiento-sql-07.md` §5), tras aplicar 07. `GSB-2026-000003` ya está
+    rechazada y no sirve.
 - **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
   (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
   desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.

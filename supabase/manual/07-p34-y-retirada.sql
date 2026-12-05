@@ -1,48 +1,220 @@
 -- =============================================================================
--- GSB-073/074 · P-34 Y RETIRADA DE PUBLICACIONES · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-073/078 · P-34 Y RETIRADA DE PUBLICACIONES · VERSIÓN 2 · proyecto gfijpxokvfbekuqxyjgm
+-- (Archivo GENERADO por scripts/sql-manual/generar-07.mjs: no editar a mano.)
 --
--- REQUIERE AUTORIZACIÓN EXPRESA antes de ejecutarlo (cambia funciones, un disparador y dos
--- políticas de almacenamiento en producción).
+-- REQUIERE AUTORIZACIÓN EXPRESA. Antes, ejecutar 08-estado-migracion-07.sql: debe decir
+-- «NO APLICADA». Si dice APLICADA, no hace falta ejecutar esto.
 --
--- CÓMO EJECUTARLO (UNA SOLA VEZ; si se repite, no cambia nada más):
---   Supabase → proyecto guadarrama-sin-barreras (gfijpxokvfbekuqxyjgm) → SQL Editor →
---   New query → pegar ESTE ARCHIVO COMPLETO → Run.
+-- CÓMO EJECUTARLO: Supabase → proyecto guadarrama-sin-barreras (gfijpxokvfbekuqxyjgm) →
+--   SQL Editor → New query → pegar ESTE ARCHIVO COMPLETO → Run.
 --
--- RESULTADO ESPERADO: una tabla de 13 filas, todas «OK»; la última, «INTERVENCIÓN COMPLETADA».
---   Si aparece un ERROR, NO se ha aplicado nada (ROLLBACK completo): copiar el mensaje.
+-- CÓMO LEER EL RESULTADO:
+--   a) Tabla con todas las filas «OK» y la última «INTERVENCIÓN COMPLETADA» → aplicada.
+--   b) ERROR que empieza por «ABORTADO» → la transacción se ha deshecho (ROLLBACK): no se ha
+--      aplicado nada. Copiar el mensaje completo. NO reintentar.
+--   c) Cualquier otro caso (otro error, tiempo agotado, conexión cortada, pantalla en blanco)
+--      → RESULTADO INCIERTO. Un error antes del COMMIT también lo deshace todo, pero si la
+--      respuesta se pierde no se puede saber desde aquí si el COMMIT llegó a ejecutarse.
+--      Ejecutar 08-estado-migracion-07.sql: dirá APLICADA o NO APLICADA (o INESPERADO).
+--      NO volver a ejecutar 07 sin consultar antes 08.
 --
--- QUÉ HACE (todo o nada, en una transacción):
---   0. Comprueba la identidad del proyecto con la huella de datos de GSB-048.
---   1. Aplica la migración 20261205100000_retirada_y_fotos_pendientes.sql, copiada LITERALMENTE
---      más abajo (comprobado por tests/unit/sql-manual.test.ts):
---        · disparador: al rechazar o marcar como duplicada una incidencia, sus fotos pendientes
---          o aprobadas se rechazan (P-34);
---        · regularización: lo mismo para las incidencias YA rechazadas (p. ej. GSB-2026-000001
---          y 000002), con una fila de auditoría por foto;
---        · api.retirar_publicacion (solo administración con MFA, con motivo, auditada);
---        · políticas para borrar de «fotos-publicas» SOLO archivos de fotos rechazadas.
---   2. Verifica ANTES del COMMIT que no cambia ninguna incidencia, ningún miembro del equipo,
---      ningún factor MFA ni ninguna foto ajena a la regularización.
+-- Todas las comprobaciones críticas se hacen DENTRO de la transacción, antes del COMMIT. Después
+-- del COMMIT solo se lee la tabla de resultados ya calculada (temporal y de esta sesión).
+--
+-- QUÉ HACE (todo o nada):
+--   0. Comprueba la huella del proyecto y bloquea la escritura en incidencias, fotos, equipo y
+--      auditoría mientras dura (unos segundos; si no puede bloquear en 15 s, aborta).
+--   1. Exige que el estado previo (consulta 08) sea NO APLICADA o APLICADA; si es INESPERADO
+--      o BASE INCORRECTA, aborta sin tocar nada.
+--   2. Aplica la migración 20261205100000 copiada LITERALMENTE (disparador P-34, regularización
+--      con auditoría por foto, api.retirar_publicacion y políticas de fotos-publicas).
+--   3. Deja una marca «aplicar_sql_07» en la auditoría (es la prueba de que llegó al COMMIT).
+--   4. Verifica, ANTES del COMMIT, con la misma consulta 08 (estado APLICADA: cuerpos MD5,
+--      permisos efectivos de TODOS los roles, predicados exactos de TODAS las políticas de
+--      Storage) y que no cambian incidencias, equipo, factores MFA, fotos ajenas ni la auditoría
+--      anterior. Si algo falla: ROLLBACK completo.
 -- No crea usuarios, no cambia roles ni MFA, no publica ni retira ninguna incidencia.
 -- =============================================================================
 begin;
 
--- 0. Identidad del proyecto (antes de cualquier cambio) -----------------------------
+-- Resultados de una ejecución anterior en esta misma sesión (el Editor reutiliza conexiones).
+drop table if exists pg_temp.gsb_estado_final, pg_temp.gsb_verificacion;
+
+-- 0. Identidad y bloqueo ---------------------------------------------------------------
 do $$
 begin
-  if current_database() <> 'postgres' or to_regnamespace('gsb') is null then
+  if to_regnamespace('gsb') is null then
     raise exception 'ABORTADO: esta base no es la de Guadarrama sin barreras (falta el esquema gsb)';
   end if;
-  if not exists (select 1 from gsb.incidencias
-                 where codigo_publico = 'GSB-2026-000001'
-                   and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-     or not exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002') then
+  if not (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias
+                      where codigo_publico = 'GSB-2026-000001'
+                        and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) then
     raise exception 'ABORTADO: la huella de datos no coincide con el proyecto gfijpxokvfbekuqxyjgm';
   end if;
 end
 $$;
 
--- Huella previa ----------------------------------------------------------------------
+-- Nadie puede escribir en estas tablas mientras dura la transacción (unos segundos): las
+-- comprobaciones de «sin cambios» no pueden fallar por un envío simultáneo. Si no se obtiene el
+-- bloqueo en 15 s, se aborta sin aplicar nada.
+set local lock_timeout = '15s';
+lock table gsb.incidencias, gsb.fotos, gsb.miembros_equipo, gsb.auditoria in share row exclusive mode;
+
+-- 1. Estado previo -----------------------------------------------------------------------
+create temp table gsb_estado_previo on commit drop as
+with
+dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
+huella as (
+  select (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
+                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+),
+funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
+  values (1, 'gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', null, '{}'::text[]),
+         (2, 'gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '9f8e272508116ee331f79fea5c1ae260', '{}'::text[]),
+         (3, 'gsb.foto_publica_retirable(text)', 'f6004fd0b8182d638386a1816c6d7699', null, '{authenticated}'::text[]),
+         (4, 'api.retirar_publicacion(uuid,text)', '9cde75532f6e95e07575dab6890b0ec8', null, '{authenticated}'::text[])
+),
+ef as (
+  select f.*, p.oid,
+         p.oid is not null as existe,
+         p.oid is not null and md5(p.prosrc) = f.md5_aplicada as cuerpo_aplicado,
+         p.oid is not null and md5(p.prosrc) is not distinct from f.md5_original as cuerpo_original,
+         p.oid is not null and p.prosecdef and p.proconfig = array['search_path=""']
+           and p.proowner = (select oid from dueno) as seguridad_ok
+  from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
+),
+-- Permisos EFECTIVOS: cualquier rol no superusuario (incluidos los heredados y PUBLIC) que pueda
+-- ejecutar la función sin ser su propietario ni miembro de un rol autorizado.
+indebidos as (
+  select ef.firma || ' → ' || r.rolname::text as detalle
+  from ef cross join pg_roles r
+  where ef.existe and not r.rolsuper and r.oid <> (select oid from dueno)
+    and has_function_privilege(r.oid, ef.oid, 'execute')
+    and not pg_has_role(r.oid, (select oid from dueno), 'usage')
+    and not exists (select 1 from unnest(ef.concedidas) e where pg_has_role(r.oid, e, 'usage'))
+  union
+  select ef.firma || ' → ACL ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+  from ef join pg_proc p on p.oid = ef.oid
+  cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  where a.grantee <> p.proowner
+    and (a.grantee = 0 or a.grantee::regrole::text <> all (ef.concedidas))
+),
+politicas as (
+  select string_agg(t.linea, E'\n' order by t.linea) as todas,
+         count(*) filter (where t.nombre like 'gsb_publicas_retirables_%') as nuevas
+  from (
+    select p.polname::text as nombre,
+           case p.polrelid when 'storage.objects'::regclass then 'objects' else 'buckets' end
+           || '|' || p.polname::text || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|'
+           || coalesce((select string_agg(coalesce(r.rolname::text, 'public'), ',' order by r.rolname)
+                        from unnest(p.polroles) x left join pg_roles r on r.oid = x), '')
+           || '|' || regexp_replace(regexp_replace(lower(coalesce(pg_get_expr(p.polqual, p.polrelid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g')
+           || '|' || regexp_replace(regexp_replace(lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g') as linea
+    from pg_policy p
+    where p.polrelid in ('storage.objects'::regclass, 'storage.buckets'::regclass)
+  ) t
+),
+disparador as (
+  select count(*) as n,
+         bool_and(t.tgenabled = 'O'
+                  and regexp_replace(regexp_replace(lower(coalesce(pg_get_triggerdef(t.oid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g') = 'createtriggerincidencias_cerrar_fotosafterupdateofestadoonincidenciasforeachrowwhennew.estadoisdistinctfromold.estadoexecutefunctioncerrar_fotos_incidencia') as ok
+  from pg_trigger t
+  where t.tgrelid = 'gsb.incidencias'::regclass and t.tgname = 'incidencias_cerrar_fotos'
+),
+marcas as (
+  select coalesce(max(id) filter (where accion = 'aplicar_sql_07'), 0) as aplicar,
+         coalesce(max(id) filter (where accion = 'revertir_sql_07'), 0) as revertir,
+         count(*) filter (where accion = 'aplicar_sql_07') as n_aplicar,
+         count(*) filter (where accion = 'revertir_sql_07') as n_revertir
+  from gsb.auditoria where accion in ('aplicar_sql_07', 'revertir_sql_07')
+),
+c as (
+  select
+    (select ok from huella) as huella_ok,
+    (select n from disparador) > 0 as hay_disparador,
+    coalesce((select ok from disparador), false) as disparador_ok,
+    (select count(*) from ef where existe and orden <> 2) as funciones_nuevas,
+    (select cuerpo_aplicado from ef where orden = 2) as validar_aplicada,
+    (select cuerpo_original from ef where orden = 2) as validar_original,
+    (select bool_and(cuerpo_aplicado) from ef) as cuerpos_ok,
+    (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
+    (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
+    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|
+objects|gsb_publicas_retirables_borrado|d|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|
+objects|gsb_publicas_retirables_lectura|r|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|' as politicas_aplicadas,
+    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|' as politicas_base,
+    (select nuevas from politicas) as politicas_nuevas,
+    coalesce((select public from storage.buckets where id = 'fotos-publicas'), false)
+      and not coalesce((select public from storage.buckets where id = 'fotos-cuarentena'), true) as buckets_ok,
+    not gsb.transicion_permitida('publicada', 'rechazada') as transicion_ok,
+    not exists (select 1 from gsb.fotos f join gsb.incidencias i on i.id = f.incidencia_id
+                where i.estado in ('rechazada', 'duplicada')
+                  and f.estado_moderacion in ('pendiente', 'aprobada')) as p34_ok,
+    m.*
+  from marcas m
+),
+e as (
+  select c.*,
+    (hay_disparador::int + funciones_nuevas + validar_aplicada::int + (politicas_nuevas > 0)::int) as presentes,
+    case
+      when not huella_ok then 'BASE INCORRECTA'
+      when hay_disparador and disparador_ok and funciones_nuevas = 3 and cuerpos_ok and seguridad_ok
+           and indebidos is null and politicas_aplicadas and buckets_ok and transicion_ok and p34_ok
+           and aplicar > revertir then 'APLICADA'
+      when not hay_disparador and funciones_nuevas = 0 and validar_original and seguridad_ok
+           and indebidos is null and politicas_base and buckets_ok and transicion_ok
+           then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
+      else 'INESPERADO'
+    end as estado
+  from c
+)
+select v.orden, v.comprobacion, v.resultado
+from e cross join lateral (values
+  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)',
+      case when huella_ok then 'OK' else 'FALLO' end),
+  (2, 'Componentes de la migración 20261205100000 presentes (de 6)', presentes::text),
+  (3, 'Disparador incidencias_cerrar_fotos con la definición exacta',
+      case when not hay_disparador then 'AUSENTE' when disparador_ok then 'OK' else 'FALLO' end),
+  (4, 'Cuerpo de las 4 funciones idéntico al de la migración (MD5)',
+      case when cuerpos_ok then 'OK' when presentes = 0 and validar_original then 'AUSENTE (función original)' else 'FALLO' end),
+  (5, 'SECURITY DEFINER, search_path vacío y propietario correcto',
+      case when seguridad_ok then 'OK' else 'FALLO' end),
+  (6, 'Permisos efectivos: ningún rol (incluidos heredados y PUBLIC) con EXECUTE indebido',
+      coalesce('FALLO: ' || indebidos, 'OK')),
+  (7, 'Políticas de Storage: conjunto y predicados exactos',
+      case when politicas_aplicadas then 'OK (aplicadas)' when politicas_base then 'OK (estado previo)' else 'FALLO' end),
+  (8, 'Buckets: fotos-publicas público y fotos-cuarentena privado',
+      case when buckets_ok then 'OK' else 'FALLO' end),
+  (9, 'Sigue prohibido el paso directo de publicada a rechazada',
+      case when transicion_ok then 'OK' else 'FALLO' end),
+  (10, 'P-34: ninguna foto pendiente ni aprobada en incidencias rechazadas o duplicadas',
+      case when p34_ok then 'OK' else 'PENDIENTE' end),
+  (11, 'Marcas en la auditoría (aplicar / revertir)', n_aplicar || ' / ' || n_revertir),
+  (12, 'Incidencias por estado', coalesce((select string_agg(estado || ': ' || n, ', ' order by estado)
+        from (select i.estado::text as estado, count(*) as n from gsb.incidencias i group by 1) z), 'ninguna')),
+  (13, 'Objetos en fotos-publicas (total / de fotos rechazadas, a retirar)',
+      (select count(*) from storage.objects o where o.bucket_id = 'fotos-publicas') || ' / ' ||
+      (select count(*) from storage.objects o where o.bucket_id = 'fotos-publicas'
+         and exists (select 1 from gsb.fotos f where f.ruta_publica = o.name and f.estado_moderacion = 'rechazada')
+         and not exists (select 1 from gsb.fotos f where f.ruta_publica = o.name and f.estado_moderacion <> 'rechazada'))),
+  (99, 'ESTADO', estado)
+) as v (orden, comprobacion, resultado)
+order by v.orden;
+
+do $$
+declare
+  v_estado text := (select resultado from gsb_estado_previo where orden = 99);
+begin
+  if v_estado not in ('NO APLICADA', 'NO APLICADA (revertida)', 'APLICADA') then
+    raise exception 'ABORTADO (ROLLBACK completo): el estado previo es % (ejecutar 08 y copiar la tabla)', v_estado;
+  end if;
+end
+$$;
+
 create temp table gsb_fotos_a_regularizar on commit drop as
 select f.id from gsb.fotos f join gsb.incidencias i on i.id = f.incidencia_id
 where i.estado in ('rechazada', 'duplicada') and f.estado_moderacion in ('pendiente', 'aprobada');
@@ -55,10 +227,12 @@ select
      from auth.mfa_factors f) as factores,
   (select md5(coalesce(string_agg(f::text, '|' order by f.id), ''))
      from gsb.fotos f where f.id not in (select id from gsb_fotos_a_regularizar)) as fotos_ajenas,
+  (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
   (select count(*) from gsb_fotos_a_regularizar) as a_regularizar,
-  (select count(*) from gsb.auditoria where accion = 'regularizar_foto_p34') as auditoria_p34;
+  (select coalesce(max(id), 0) from gsb.auditoria) as auditoria_max,
+  (select md5(coalesce(string_agg(a::text, '|' order by a.id), '')) from gsb.auditoria a) as auditoria;
 
--- 1. MIGRACIÓN 20261205100000 (copia literal) ------------------------------------------
+-- 2. MIGRACIÓN 20261205100000 (copia literal) ------------------------------------------
 -- >>> INICIO DE LA MIGRACIÓN
 -- =============================================================================
 -- GSB-073 · P-34 (fotos sin moderar en incidencias cerradas) y retirada auditable de publicaciones.
@@ -280,77 +454,210 @@ grant execute on function gsb.foto_publica_retirable(text) to authenticated;
 grant execute on function api.retirar_publicacion(uuid, text) to authenticated;
 -- <<< FIN DE LA MIGRACIÓN
 
--- 2. Verificaciones (antes del COMMIT) -------------------------------------------------
-create temp table gsb_verificacion (orden integer, comprobacion text, ok boolean) on commit preserve rows;
+-- 3. Marca de ejecución --------------------------------------------------------------
+insert into gsb.auditoria (usuario_id, rol_en_el_momento, accion, entidad, entidad_id, detalles)
+select null, null, 'aplicar_sql_07', 'migracion', '20261205100000',
+       jsonb_build_object('sql', '07-p34-y-retirada v2',
+                          'estado_previo', (select resultado from gsb_estado_previo where orden = 99),
+                          'fotos_regularizadas', h.a_regularizar)
+from gsb_huella_inicial h;
+
+-- 4. Verificaciones (antes del COMMIT) -------------------------------------------------
+create temp table gsb_estado_final on commit preserve rows as
+with
+dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
+huella as (
+  select (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
+                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+),
+funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
+  values (1, 'gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', null, '{}'::text[]),
+         (2, 'gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '9f8e272508116ee331f79fea5c1ae260', '{}'::text[]),
+         (3, 'gsb.foto_publica_retirable(text)', 'f6004fd0b8182d638386a1816c6d7699', null, '{authenticated}'::text[]),
+         (4, 'api.retirar_publicacion(uuid,text)', '9cde75532f6e95e07575dab6890b0ec8', null, '{authenticated}'::text[])
+),
+ef as (
+  select f.*, p.oid,
+         p.oid is not null as existe,
+         p.oid is not null and md5(p.prosrc) = f.md5_aplicada as cuerpo_aplicado,
+         p.oid is not null and md5(p.prosrc) is not distinct from f.md5_original as cuerpo_original,
+         p.oid is not null and p.prosecdef and p.proconfig = array['search_path=""']
+           and p.proowner = (select oid from dueno) as seguridad_ok
+  from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
+),
+-- Permisos EFECTIVOS: cualquier rol no superusuario (incluidos los heredados y PUBLIC) que pueda
+-- ejecutar la función sin ser su propietario ni miembro de un rol autorizado.
+indebidos as (
+  select ef.firma || ' → ' || r.rolname::text as detalle
+  from ef cross join pg_roles r
+  where ef.existe and not r.rolsuper and r.oid <> (select oid from dueno)
+    and has_function_privilege(r.oid, ef.oid, 'execute')
+    and not pg_has_role(r.oid, (select oid from dueno), 'usage')
+    and not exists (select 1 from unnest(ef.concedidas) e where pg_has_role(r.oid, e, 'usage'))
+  union
+  select ef.firma || ' → ACL ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+  from ef join pg_proc p on p.oid = ef.oid
+  cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  where a.grantee <> p.proowner
+    and (a.grantee = 0 or a.grantee::regrole::text <> all (ef.concedidas))
+),
+politicas as (
+  select string_agg(t.linea, E'\n' order by t.linea) as todas,
+         count(*) filter (where t.nombre like 'gsb_publicas_retirables_%') as nuevas
+  from (
+    select p.polname::text as nombre,
+           case p.polrelid when 'storage.objects'::regclass then 'objects' else 'buckets' end
+           || '|' || p.polname::text || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|'
+           || coalesce((select string_agg(coalesce(r.rolname::text, 'public'), ',' order by r.rolname)
+                        from unnest(p.polroles) x left join pg_roles r on r.oid = x), '')
+           || '|' || regexp_replace(regexp_replace(lower(coalesce(pg_get_expr(p.polqual, p.polrelid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g')
+           || '|' || regexp_replace(regexp_replace(lower(coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g') as linea
+    from pg_policy p
+    where p.polrelid in ('storage.objects'::regclass, 'storage.buckets'::regclass)
+  ) t
+),
+disparador as (
+  select count(*) as n,
+         bool_and(t.tgenabled = 'O'
+                  and regexp_replace(regexp_replace(lower(coalesce(pg_get_triggerdef(t.oid), '')), '[[:space:]()]', '', 'g'), 'gsb\.', '', 'g') = 'createtriggerincidencias_cerrar_fotosafterupdateofestadoonincidenciasforeachrowwhennew.estadoisdistinctfromold.estadoexecutefunctioncerrar_fotos_incidencia') as ok
+  from pg_trigger t
+  where t.tgrelid = 'gsb.incidencias'::regclass and t.tgname = 'incidencias_cerrar_fotos'
+),
+marcas as (
+  select coalesce(max(id) filter (where accion = 'aplicar_sql_07'), 0) as aplicar,
+         coalesce(max(id) filter (where accion = 'revertir_sql_07'), 0) as revertir,
+         count(*) filter (where accion = 'aplicar_sql_07') as n_aplicar,
+         count(*) filter (where accion = 'revertir_sql_07') as n_revertir
+  from gsb.auditoria where accion in ('aplicar_sql_07', 'revertir_sql_07')
+),
+c as (
+  select
+    (select ok from huella) as huella_ok,
+    (select n from disparador) > 0 as hay_disparador,
+    coalesce((select ok from disparador), false) as disparador_ok,
+    (select count(*) from ef where existe and orden <> 2) as funciones_nuevas,
+    (select cuerpo_aplicado from ef where orden = 2) as validar_aplicada,
+    (select cuerpo_original from ef where orden = 2) as validar_original,
+    (select bool_and(cuerpo_aplicado) from ef) as cuerpos_ok,
+    (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
+    (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
+    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|
+objects|gsb_publicas_retirables_borrado|d|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|
+objects|gsb_publicas_retirables_lectura|r|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|' as politicas_aplicadas,
+    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|' as politicas_base,
+    (select nuevas from politicas) as politicas_nuevas,
+    coalesce((select public from storage.buckets where id = 'fotos-publicas'), false)
+      and not coalesce((select public from storage.buckets where id = 'fotos-cuarentena'), true) as buckets_ok,
+    not gsb.transicion_permitida('publicada', 'rechazada') as transicion_ok,
+    not exists (select 1 from gsb.fotos f join gsb.incidencias i on i.id = f.incidencia_id
+                where i.estado in ('rechazada', 'duplicada')
+                  and f.estado_moderacion in ('pendiente', 'aprobada')) as p34_ok,
+    m.*
+  from marcas m
+),
+e as (
+  select c.*,
+    (hay_disparador::int + funciones_nuevas + validar_aplicada::int + (politicas_nuevas > 0)::int) as presentes,
+    case
+      when not huella_ok then 'BASE INCORRECTA'
+      when hay_disparador and disparador_ok and funciones_nuevas = 3 and cuerpos_ok and seguridad_ok
+           and indebidos is null and politicas_aplicadas and buckets_ok and transicion_ok and p34_ok
+           and aplicar > revertir then 'APLICADA'
+      when not hay_disparador and funciones_nuevas = 0 and validar_original and seguridad_ok
+           and indebidos is null and politicas_base and buckets_ok and transicion_ok
+           then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
+      else 'INESPERADO'
+    end as estado
+  from c
+)
+select v.orden, v.comprobacion, v.resultado
+from e cross join lateral (values
+  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)',
+      case when huella_ok then 'OK' else 'FALLO' end),
+  (2, 'Componentes de la migración 20261205100000 presentes (de 6)', presentes::text),
+  (3, 'Disparador incidencias_cerrar_fotos con la definición exacta',
+      case when not hay_disparador then 'AUSENTE' when disparador_ok then 'OK' else 'FALLO' end),
+  (4, 'Cuerpo de las 4 funciones idéntico al de la migración (MD5)',
+      case when cuerpos_ok then 'OK' when presentes = 0 and validar_original then 'AUSENTE (función original)' else 'FALLO' end),
+  (5, 'SECURITY DEFINER, search_path vacío y propietario correcto',
+      case when seguridad_ok then 'OK' else 'FALLO' end),
+  (6, 'Permisos efectivos: ningún rol (incluidos heredados y PUBLIC) con EXECUTE indebido',
+      coalesce('FALLO: ' || indebidos, 'OK')),
+  (7, 'Políticas de Storage: conjunto y predicados exactos',
+      case when politicas_aplicadas then 'OK (aplicadas)' when politicas_base then 'OK (estado previo)' else 'FALLO' end),
+  (8, 'Buckets: fotos-publicas público y fotos-cuarentena privado',
+      case when buckets_ok then 'OK' else 'FALLO' end),
+  (9, 'Sigue prohibido el paso directo de publicada a rechazada',
+      case when transicion_ok then 'OK' else 'FALLO' end),
+  (10, 'P-34: ninguna foto pendiente ni aprobada en incidencias rechazadas o duplicadas',
+      case when p34_ok then 'OK' else 'PENDIENTE' end),
+  (11, 'Marcas en la auditoría (aplicar / revertir)', n_aplicar || ' / ' || n_revertir),
+  (12, 'Incidencias por estado', coalesce((select string_agg(estado || ': ' || n, ', ' order by estado)
+        from (select i.estado::text as estado, count(*) as n from gsb.incidencias i group by 1) z), 'ninguna')),
+  (13, 'Objetos en fotos-publicas (total / de fotos rechazadas, a retirar)',
+      (select count(*) from storage.objects o where o.bucket_id = 'fotos-publicas') || ' / ' ||
+      (select count(*) from storage.objects o where o.bucket_id = 'fotos-publicas'
+         and exists (select 1 from gsb.fotos f where f.ruta_publica = o.name and f.estado_moderacion = 'rechazada')
+         and not exists (select 1 from gsb.fotos f where f.ruta_publica = o.name and f.estado_moderacion <> 'rechazada'))),
+  (99, 'ESTADO', estado)
+) as v (orden, comprobacion, resultado)
+order by v.orden;
+
+create temp table gsb_verificacion (orden integer, comprobacion text, ok boolean, detalle text) on commit preserve rows;
 
 insert into gsb_verificacion
-select 1, 'Disparador incidencias_cerrar_fotos creado y activo',
-       exists (select 1 from pg_trigger t where t.tgrelid = 'gsb.incidencias'::regclass
-               and t.tgname = 'incidencias_cerrar_fotos' and t.tgenabled = 'O')
+select 1, 'Estado previo: ' || (select resultado from gsb_estado_previo where orden = 99), true, null
 union all
-select 2, 'Funciones nuevas SECURITY DEFINER con search_path vacío',
-       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where (n.nspname, p.proname) in (('gsb', 'cerrar_fotos_incidencia'), ('gsb', 'validar_cambio_incidencia'),
-                                          ('gsb', 'foto_publica_retirable'), ('api', 'retirar_publicacion'))
-          and p.prosecdef and p.proconfig @> array['search_path=""']) = 4
+select 2, 'Estado posterior APLICADA (consulta 08)',
+       (select resultado from gsb_estado_final where orden = 99) = 'APLICADA',
+       (select resultado from gsb_estado_final where orden = 99)
 union all
-select 3, 'api.retirar_publicacion: solo authenticated (ni anon ni PUBLIC)',
-       has_function_privilege('authenticated', 'api.retirar_publicacion(uuid,text)', 'execute')
-       and not has_function_privilege('anon', 'api.retirar_publicacion(uuid,text)', 'execute')
-       and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
-                       where p.oid = 'api.retirar_publicacion(uuid,text)'::regprocedure and a.grantee = 0)
-union all
-select 4, 'Funciones de disparador sin permiso para anon ni authenticated',
-       not has_function_privilege('anon', 'gsb.cerrar_fotos_incidencia()', 'execute')
-       and not has_function_privilege('authenticated', 'gsb.cerrar_fotos_incidencia()', 'execute')
-       and not has_function_privilege('anon', 'gsb.validar_cambio_incidencia()', 'execute')
-       and not has_function_privilege('authenticated', 'gsb.validar_cambio_incidencia()', 'execute')
-union all
-select 5, 'Políticas de fotos-publicas retirables (lectura y borrado) creadas',
-       (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
-        and policyname in ('gsb_publicas_retirables_lectura', 'gsb_publicas_retirables_borrado')) = 2
-union all
-select 6, 'Sigue prohibido el paso directo de publicada a rechazada',
-       not gsb.transicion_permitida('publicada', 'rechazada')
-union all
-select 7, 'Incidencias sin ningún cambio (estados, fechas y datos)',
+select 3, 'Incidencias sin ningún cambio',
        (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i)
-       = (select incidencias from gsb_huella_inicial)
+       = (select incidencias from gsb_huella_inicial), null
 union all
-select 8, 'Miembros del equipo y factores MFA sin cambios',
+select 4, 'Miembros del equipo y factores MFA sin cambios',
        (select md5(coalesce(string_agg(m::text, '|' order by m.usuario_id), '')) from gsb.miembros_equipo m)
        = (select miembros from gsb_huella_inicial)
        and (select md5(coalesce(string_agg(f.id::text || f.status::text || f.factor_type::text, '|' order by f.id), ''))
-            from auth.mfa_factors f) = (select factores from gsb_huella_inicial)
+            from auth.mfa_factors f) = (select factores from gsb_huella_inicial), null
 union all
-select 9, 'Fotos ajenas sin cambios; las regularizadas, rechazadas con motivo P-34',
+select 5, 'Fotos ajenas sin cambios; las regularizadas, rechazadas con motivo P-34',
        (select md5(coalesce(string_agg(f::text, '|' order by f.id), ''))
           from gsb.fotos f where f.id not in (select id from gsb_fotos_a_regularizar))
        = (select fotos_ajenas from gsb_huella_inicial)
        and not exists (select 1 from gsb.fotos f join gsb_fotos_a_regularizar r on r.id = f.id
                        where f.estado_moderacion <> 'rechazada'
-                          or f.motivo_rechazo not like 'Regularización P-34:%')
+                          or f.motivo_rechazo not like 'Regularización P-34:%'), null
 union all
-select 10, 'Ninguna foto pendiente ni aprobada en incidencias rechazadas o duplicadas (P-34)',
-       not exists (select 1 from gsb.fotos f join gsb.incidencias i on i.id = f.incidencia_id
-                   where i.estado in ('rechazada', 'duplicada') and f.estado_moderacion in ('pendiente', 'aprobada'))
-union all
-select 11, 'Una fila de auditoría por cada foto regularizada',
-       (select count(*) from gsb.auditoria where accion = 'regularizar_foto_p34')
-       = (select auditoria_p34 + a_regularizar from gsb_huella_inicial)
-union all
-select 12, 'Fotos regularizadas en esta ejecución: ' || (select a_regularizar from gsb_huella_inicial),
-       true;
+select 6, 'Auditoría anterior intacta; añadidas solo ' || (select a_regularizar from gsb_huella_inicial)
+          || ' filas de regularización y 1 marca',
+       (select md5(coalesce(string_agg(a::text, '|' order by a.id), ''))
+          from gsb.auditoria a where a.id <= (select auditoria_max from gsb_huella_inicial))
+       = (select auditoria from gsb_huella_inicial)
+       and (select count(*) filter (where accion = 'regularizar_foto_p34') = (select a_regularizar from gsb_huella_inicial)
+                   and count(*) filter (where accion = 'aplicar_sql_07') = 1
+                   and count(*) = (select a_regularizar from gsb_huella_inicial) + 1
+            from gsb.auditoria where id > (select auditoria_max from gsb_huella_inicial)), null;
+
+insert into gsb_verificacion
+select 100 + orden, 'Estado posterior · ' || comprobacion,
+       resultado not like 'FALLO%' and resultado <> 'INESPERADO',
+       resultado
+from gsb_estado_final where orden <> 99;
 
 do $$
 declare
   v_fallos text;
   v_total integer;
 begin
-  select count(*), string_agg(orden || '. ' || comprobacion, '; ' order by orden) filter (where ok is not true)
+  select count(*), string_agg(orden || '. ' || comprobacion || coalesce(' [' || detalle || ']', ''), '; ' order by orden)
+         filter (where ok is not true)
   into v_total, v_fallos from gsb_verificacion;
-  if v_total <> 12 then
-    raise exception 'ABORTADO: se esperaban 12 verificaciones y hay %', v_total;
+  if v_total <> 19 then
+    raise exception 'ABORTADO (ROLLBACK completo): se esperaban 19 verificaciones y hay %', v_total;
   end if;
   if v_fallos is not null then
     raise exception 'ABORTADO (ROLLBACK completo). Verificaciones fallidas: %', v_fallos;
@@ -358,10 +665,10 @@ begin
 end
 $$;
 
-insert into gsb_verificacion values (13, 'INTERVENCIÓN COMPLETADA', true);
+insert into gsb_verificacion values (200, 'INTERVENCIÓN COMPLETADA', true, null);
 
 commit;
 
--- Resultado que debe verse: 13 filas, todas «OK».
-select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado
+-- Resultado (ya calculado antes del COMMIT). Todas las filas deben decir «OK».
+select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado, detalle
 from gsb_verificacion order by orden;

@@ -119,3 +119,20 @@ historial de la incidencia y en la auditoría. Requiere que esté aplicada la mi
 Si el aviso añade «no se han podido retirar N archivo(s) del almacenamiento público», avisar a la
 administración técnica: los archivos se borran a mano en Supabase → Storage → `fotos-publicas`
 (la ruta figura en la auditoría, acción `retirar_publicacion`).
+
+## 6. Prueba P-33: rechazar `GSB-2026-000003` (GSB-075)
+
+> **Hecho:** la incidencia figura como «rechazada» desde el 05/12/2026 a las 13:55 UTC
+> (verificado desde fuera). **No repetir.**
+
+Es la incidencia de prueba de extremo a extremo enviada desde la web el 05/12/2026:
+«PRUEBA P-33 - NO PUBLICAR», con 1 fotografía pendiente. **No se debe publicar.**
+
+1. Entrar en el panel con la contraseña y el código TOTP.
+2. En «Incidencias pendientes de revisión», comprobar que el **Código** es `GSB-2026-000003`, que
+   se ve la fotografía (un rectángulo verde liso) y que figura «1 pendientes».
+3. En «Comentario de la decisión», escribir «PRUEBA P-33. No es una barrera real.».
+4. Pulsar **Rechazar** (el botón blanco de la incidencia). No hace falta rechazar antes la foto:
+   el panel la rechaza automáticamente (P-34).
+5. Comprobar el aviso «Incidencia GSB-2026-000003 rechazada.» y que la bandeja queda vacía.
+6. Avisar a la dirección técnica para completar la verificación del seguimiento.

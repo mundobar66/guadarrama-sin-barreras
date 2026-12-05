@@ -54,6 +54,14 @@ $$;
 
 grant execute on function auth.jwt(), auth.uid(), auth.role() to anon, authenticated, service_role;
 
+-- Factores MFA (solo las columnas que leen los SQL manuales 07 y 09; GSB-078).
+create table if not exists auth.mfa_factors (
+  id uuid primary key,
+  user_id uuid,
+  status text not null,
+  factor_type text not null
+);
+
 -- storage ---------------------------------------------------------------------
 create schema if not exists storage;
 grant usage on schema storage to anon, authenticated, service_role;
