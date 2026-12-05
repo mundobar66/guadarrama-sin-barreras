@@ -64,7 +64,7 @@ export function NavegacionPrincipal() {
 
       <ul
         id={idLista}
-        className={`${abierto ? 'flex' : 'hidden'} absolute inset-x-0 top-full z-40 flex-col gap-1 border-b-2 border-borde-suave bg-blanco p-4 shadow-md xl:static xl:flex xl:flex-row xl:gap-2 xl:border-0 xl:p-0 xl:shadow-none`}
+        className={`${abierto ? 'flex' : 'hidden'} absolute inset-x-0 top-full z-40 flex-col gap-1 border-b-2 border-borde-suave bg-blanco p-4 shadow-md xl:static xl:flex xl:flex-row xl:flex-wrap xl:justify-end xl:gap-2 xl:border-0 xl:p-0 xl:shadow-none`}
       >
         {navegacionPrincipal.map(({ href, texto }) => {
           const actual = esRutaActual(href, rutaActual);

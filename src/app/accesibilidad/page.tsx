@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { PaginaProvisional } from '@/components/PaginaProvisional';
+import { PendienteVXG } from '@/components/PendienteVXG';
+import { datosLegales } from '@/config/legal';
 
 export const metadata: Metadata = { title: 'Accesibilidad' };
 
@@ -11,8 +13,8 @@ export default function Accesibilidad() {
     >
       <h2 className="text-2xl font-bold text-azul-900">Objetivo</h2>
       <p>
-        El objetivo es cumplir el nivel AA de las Pautas de Accesibilidad para el Contenido Web
-        (WCAG) 2.2.
+        El objetivo es alcanzar el nivel AA de las Pautas de Accesibilidad para el Contenido Web
+        (WCAG) 2.2. Todavía no se ha comprobado si se alcanza.
       </p>
       <h2 className="text-2xl font-bold text-azul-900">Situación actual</h2>
       <p>
@@ -28,14 +30,24 @@ export default function Accesibilidad() {
         un color.
       </p>
       <p>
+        Para comunicar una barrera, la ubicación se elige con tu ubicación actual o moviendo el mapa
+        con el teclado o con el dedo; no hace falta arrastrar ningún marcador.
+      </p>
+      <p>
         Las imágenes del mapa proceden de OpenStreetMap. Al mostrar el mapa, tu navegador se conecta
-        con sus servidores.
+        con sus servidores (más detalles en la información de privacidad).
       </p>
       <h2 className="text-2xl font-bold text-azul-900">Comunicar un problema de accesibilidad</h2>
       <p>
-        El canal de contacto se publicará antes del lanzamiento. La declaración de accesibilidad
-        completa se publicará tras la auditoría.
+        Si encuentras una dificultad para usar esta web, puedes escribir a{' '}
+        {datosLegales.correoPrivacidad ? (
+          <a href={`mailto:${datosLegales.correoPrivacidad}`}>{datosLegales.correoPrivacidad}</a>
+        ) : (
+          <PendienteVXG />
+        )}
+        . Canal específico para accesibilidad: <PendienteVXG />.
       </p>
+      <p>La declaración de accesibilidad completa se publicará tras la auditoría.</p>
     </PaginaProvisional>
   );
 }

@@ -1,16 +1,38 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { PendienteVXG } from '@/components/PendienteVXG';
 import { datosLegales, legalConfirmado } from '@/config/legal';
 
 export const metadata: Metadata = { title: 'Privacidad' };
 
-const pendiente = 'pendiente de confirmar por Vecinos por Guadarrama';
+function Seccion({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="space-y-2">
+      <h2 id={id} className="text-xl font-bold text-azul-900">
+        {titulo}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
+/**
+ * Información de privacidad (F5, GSB-083 y GSB-089). Describe lo que la plataforma hace
+ * realmente. Los datos legales que solo puede dar VXG se muestran como pendientes; los plazos de
+ * conservación son provisionales y el borrado automático no está activo (ADR-0014, P-13, P-25).
+ */
 export default function Privacidad() {
   const d = datosLegales;
+  const correo = d.correoPrivacidad ? (
+    <a href={`mailto:${d.correoPrivacidad}`}>{d.correoPrivacidad}</a>
+  ) : (
+    <PendienteVXG />
+  );
   return (
     <div className="contenedor py-10 md:py-14">
       <h1 className="text-3xl font-bold text-azul-900 md:text-4xl">Información de privacidad</h1>
-      <div className="texto-legible mt-6 space-y-6">
+      <div className="texto-legible mt-6 space-y-8">
         {!legalConfirmado() ? (
           <p
             className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto"
@@ -20,102 +42,228 @@ export default function Privacidad() {
             Mientras tanto, la web no recoge datos personales.
           </p>
         ) : null}
+        <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
+          Texto en revisión: describe el funcionamiento actual de la plataforma, que es una versión
+          en desarrollo. Los datos marcados como «pendiente de confirmar por VXG» los tiene que
+          facilitar Vecinos por Guadarrama.
+        </p>
 
-        <section aria-labelledby="p-responsable" className="space-y-2">
-          <h2 id="p-responsable" className="text-xl font-bold text-azul-900">
-            Responsable del tratamiento
-          </h2>
-          <p>
-            {d.responsable ?? pendiente}
-            {d.formaJuridica ? ` (${d.formaJuridica})` : ''}.
-          </p>
-          {d.nif ? <p>NIF: {d.nif}</p> : null}
-          {d.domicilio ? <p>Domicilio: {d.domicilio}</p> : null}
-          <p>
-            Contacto para privacidad:{' '}
-            {d.correoPrivacidad ? (
-              <a href={`mailto:${d.correoPrivacidad}`}>{d.correoPrivacidad}</a>
-            ) : (
-              pendiente
-            )}
-            .
-          </p>
-        </section>
-
-        <section aria-labelledby="p-datos" className="space-y-2">
-          <h2 id="p-datos" className="text-xl font-bold text-azul-900">
-            Qué datos se tratan y para qué
-          </h2>
-          <ul className="list-disc space-y-2 pl-6">
+        <Seccion id="p-responsable" titulo="Responsable del tratamiento">
+          <ul className="list-disc space-y-1 pl-6">
+            <li>Responsable: {d.responsable ?? <PendienteVXG />}.</li>
+            <li>Forma jurídica: {d.formaJuridica ?? <PendienteVXG />}.</li>
+            <li>NIF: {d.nif ?? <PendienteVXG />}.</li>
+            <li>Domicilio: {d.domicilio ?? <PendienteVXG />}.</li>
+            <li>Correo de contacto para privacidad: {correo}.</li>
             <li>
-              <strong>Datos de la incidencia</strong> (ubicación, tipo, título, descripción y
-              fotografías): para revisarla y, si se aprueba, publicarla en el mapa. Las fotografías
-              se reducen y se les eliminan los datos ocultos (como la ubicación GPS) antes de
-              guardarse. El equipo puede rechazar fotos en las que se reconozca a personas o
-              matrículas.
-            </li>
-            <li>
-              <strong>Correo y nombre (opcionales)</strong>: solo si los facilitas y das tu
-              consentimiento, para contactarte sobre la incidencia. No se publican nunca y solo los
-              consulta el equipo de moderación, que deja constancia de cada consulta.
-            </li>
-            <li>
-              <strong>Dirección IP</strong>: la plataforma no la guarda junto a la incidencia. Para
-              evitar abusos se conserva durante un día una huella cifrada e irreversible. Los
-              proveedores de alojamiento pueden registrarla temporalmente en sus registros técnicos
-              de seguridad.
+              Delegado o delegada de protección de datos:{' '}
+              <PendienteVXG>pendiente de confirmar por VXG si existe</PendienteVXG>.
             </li>
           </ul>
-        </section>
+        </Seccion>
 
-        <section aria-labelledby="p-plazos" className="space-y-2">
-          <h2 id="p-plazos" className="text-xl font-bold text-azul-900">
-            Cuánto tiempo se conservan
-          </h2>
+        <Seccion id="p-resumen" titulo="En pocas palabras">
+          <ul className="list-disc space-y-1 pl-6">
+            <li>Puedes comunicar una barrera sin registrarte.</li>
+            <li>Todo lo que envías lo revisa el equipo de moderación antes de publicarse.</li>
+            <li>Tu nombre y tu correo son opcionales y no se publican nunca.</li>
+            <li>La web no usa cookies ni herramientas de analítica.</li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-datos" titulo="Qué datos se recogen al comunicar una barrera">
           <ul className="list-disc space-y-2 pl-6">
             <li>
-              Datos de contacto:{' '}
+              <strong>Ubicación de la barrera</strong> (obligatoria): el punto que eliges en el
+              mapa. Si pulsas «Usar mi ubicación actual», tu navegador te pide permiso y la posición
+              solo se usa para colocar ese punto; se envía únicamente el punto elegido. Si la
+              incidencia se publica, ese punto aparece en el mapa público.
+            </li>
+            <li>
+              <strong>Datos de la barrera</strong>: tipo, título, descripción, referencia del lugar
+              (opcional) y personas a las que afecta (opcional). Se publican si la incidencia se
+              aprueba. El equipo puede corregir el texto para quitar datos personales. No escribas
+              nombres ni datos de otras personas.
+            </li>
+            <li>
+              <strong>Fotografías</strong> (opcionales, hasta 6): ver el apartado siguiente.
+            </li>
+            <li>
+              <strong>Nombre y correo electrónico</strong> (opcionales): solo se guardan si escribes
+              un correo y marcas la casilla de consentimiento; sin correo, el nombre no se guarda.
+              Sirven únicamente para pedirte aclaraciones sobre la incidencia. No se publican nunca.
+              Solo los puede consultar el equipo de moderación, con contraseña y verificación en dos
+              pasos; cada consulta queda registrada.
+            </li>
+            <li>
+              <strong>Código privado de seguimiento</strong>: al enviar la incidencia recibes un
+              código que solo se muestra esa vez. En la base de datos se guarda solo un resumen
+              cifrado irreversible, por lo que no se puede recuperar. Esta web todavía no ofrece una
+              página para consultar el estado con ese código.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-fotos" titulo="Fotografías y su moderación">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              Antes de enviarlas, tu dispositivo las reduce y elimina sus datos ocultos (como la
+              ubicación GPS o el modelo de la cámara). El servidor vuelve a eliminar esos datos al
+              recibirlas.
+            </li>
+            <li>
+              Se guardan en un almacenamiento privado («cuarentena») al que solo accede el equipo de
+              moderación.
+            </li>
+            <li>
+              Solo se publican las que el equipo aprueba, con un texto alternativo. No se publican
+              fotos en las que se reconozca a personas o matrículas (consulta las{' '}
+              <Link href="/normas/">normas de publicación</Link>).
+            </li>
+            <li>
+              Las fotos rechazadas no se publican y permanecen en el almacenamiento privado (ver
+              «Cuánto tiempo se conservan»).
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-tecnicos" titulo="Datos técnicos">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              <strong>Dirección IP</strong>: la plataforma no la guarda junto a la incidencia. Para
+              limitar los envíos abusivos guarda una huella seudonimizada (un resumen con una clave
+              secreta), que se elimina al cabo de un día.
+            </li>
+            <li>
+              Los intentos fallidos de consulta con un código de seguimiento se registran también
+              con una huella seudonimizada, para impedir consultas masivas.
+            </li>
+            <li>
+              Los proveedores técnicos indicados más abajo pueden registrar la dirección IP en sus
+              propios registros de seguridad y funcionamiento.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-finalidad" titulo="Para qué se usan y con qué base jurídica">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              Revisar las barreras comunicadas, publicarlas en el mapa si se aprueban y hacer su
+              seguimiento. Base jurídica: <PendienteVXG />.
+            </li>
+            <li>
+              Contactarte sobre tu incidencia, solo si nos das tu correo. Base jurídica: tu
+              consentimiento, que puedes retirar en cualquier momento.
+            </li>
+            <li>
+              Proteger la plataforma frente a abusos (huellas seudonimizadas). Base jurídica:{' '}
+              <PendienteVXG />.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-quien" titulo="Quién puede ver los datos">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              Cualquier persona: solo las incidencias y fotografías aprobadas (ubicación, tipo,
+              título, descripción, estado y fotos).
+            </li>
+            <li>
+              El equipo de moderación designado por {d.responsable ?? 'el responsable'}: todo lo
+              enviado, incluidos los datos de contacto. Accede con contraseña y verificación en dos
+              pasos, y sus acciones quedan registradas.
+            </li>
+            <li>La plataforma no envía los datos de contacto a nadie más.</li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-plazos" titulo="Cuánto tiempo se conservan">
+          <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
+            Los plazos de conservación son <strong>provisionales</strong> y están pendientes de
+            aprobación por Vecinos por Guadarrama.{' '}
+            <strong>El borrado automático aún no está activo</strong>: mientras tanto, tus datos de
+            contacto y las fotos rechazadas se conservan hasta que pidas su supresión o se apruebe
+            el plazo.
+          </p>
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              Nombre y correo:{' '}
               {d.conservacionContactosDias
-                ? `${d.conservacionContactosDias} días después de cerrar la incidencia${d.plazosProvisionales ? ' (plazo provisional, pendiente de aprobación por VXG)' : ''}`
-                : pendiente}
-              .
+                ? `propuesta provisional de ${d.conservacionContactosDias} días después de cerrar la incidencia`
+                : 'plazo'}{' '}
+              (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
             </li>
             <li>
               Fotografías rechazadas:{' '}
               {d.conservacionFotosRechazadasDias
-                ? `${d.conservacionFotosRechazadasDias} días${d.plazosProvisionales ? ' (plazo provisional, pendiente de aprobación por VXG)' : ''}`
-                : pendiente}
-              .
+                ? `propuesta provisional de ${d.conservacionFotosRechazadasDias} días después del rechazo`
+                : 'plazo'}{' '}
+              (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
             </li>
-            <li>Las incidencias publicadas forman parte del registro público de barreras.</li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="p-derechos" className="space-y-2">
-          <h2 id="p-derechos" className="text-xl font-bold text-azul-900">
-            Tus derechos
-          </h2>
-          <p>
-            Puedes retirar tu consentimiento y ejercer tus derechos de acceso, rectificación,
-            supresión, oposición, limitación y portabilidad escribiendo al contacto de privacidad.
-            También puedes reclamar ante la Agencia Española de Protección de Datos (
-            <a href="https://www.aepd.es">www.aepd.es</a>).
-          </p>
-        </section>
-
-        <section aria-labelledby="p-terceros" className="space-y-2">
-          <h2 id="p-terceros" className="text-xl font-bold text-azul-900">
-            Servicios utilizados
-          </h2>
-          <ul className="list-disc space-y-2 pl-6">
-            <li>Los datos se alojan en Supabase, en un centro de datos de la Unión Europea.</li>
-            <li>La web se sirve desde GitHub Pages.</li>
+            <li>Huella seudonimizada de los envíos: un día.</li>
             <li>
-              Los mapas se cargan de OpenStreetMap: tu navegador se conecta a sus servidores para
-              descargar las imágenes del mapa.
+              Registro de intentos fallidos de seguimiento: plazo previsto de 7 días; su borrado
+              automático tampoco está activo todavía.
+            </li>
+            <li>
+              Incidencias publicadas, su historial y el registro de acciones del equipo: plazo{' '}
+              <PendienteVXG />.
             </li>
           </ul>
-        </section>
+          <p>
+            Puedes pedir en cualquier momento que se borren tu nombre, tu correo o tus fotografías
+            escribiendo a {correo}. Indica el código público de la incidencia (por ejemplo,
+            GSB-2026-000123) y el correo que facilitaste. No envíes tu código privado.
+          </p>
+        </Seccion>
+
+        <Seccion id="p-terceros" titulo="Proveedores técnicos (encargados del tratamiento)">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>
+              <strong>Supabase</strong>: base de datos, almacenamiento de fotografías, funciones del
+              servidor y cuentas del equipo de moderación. Región del centro de datos:{' '}
+              <PendienteVXG />.
+            </li>
+            <li>
+              <strong>GitHub Pages</strong> (GitHub): sirve las páginas de esta web.
+            </li>
+            <li>
+              <strong>OpenStreetMap</strong> (OpenStreetMap Foundation, Reino Unido): al mostrarse
+              un mapa, tu navegador descarga sus imágenes («teselas») directamente de sus
+              servidores, que reciben tu dirección IP.
+            </li>
+            <li>
+              Contratos de encargo del tratamiento y transferencias internacionales de datos:{' '}
+              <PendienteVXG />.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-cookies" titulo="Cookies y almacenamiento en el navegador">
+          <ul className="list-disc space-y-2 pl-6">
+            <li>Esta web no instala cookies ni usa herramientas de analítica o publicidad.</li>
+            <li>
+              Al comunicar una barrera, lo que escribes y tus fotos se quedan en la memoria de la
+              página hasta que lo envías; no se guarda nada en tu dispositivo.
+            </li>
+            <li>
+              Solo el panel del equipo de moderación guarda la sesión en el almacenamiento de la
+              pestaña del navegador («sessionStorage»), que se borra al cerrarla.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion id="p-derechos" titulo="Tus derechos y cómo ejercerlos">
+          <p>
+            Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación
+            del tratamiento y portabilidad, y retirar tu consentimiento, escribiendo a {correo}.
+            Indica qué derecho quieres ejercer y el código público de la incidencia.
+          </p>
+          <p>
+            Si consideras que no se han atendido tus derechos, puedes reclamar ante la Agencia
+            Española de Protección de Datos (<a href="https://www.aepd.es">www.aepd.es</a>).
+          </p>
+        </Seccion>
       </div>
     </div>
   );
