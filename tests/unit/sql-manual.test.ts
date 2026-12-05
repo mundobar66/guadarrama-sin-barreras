@@ -125,4 +125,21 @@ describe('SQL manual 07/08/09: P-34 y retirada (GSB-073, GSB-078)', () => {
     const f = original.indexOf('$$;', original.indexOf('$$', i) + 2) + 3;
     expect(sql09).toContain(original.slice(i, f));
   });
+
+  it('huella de cuerpos: normaliza SOLO CRLF → LF y en todas las comparaciones (GSB-089)', () => {
+    const norm = 'md5(replace(p.prosrc, chr(13) || chr(10), chr(10)))';
+    for (const [nombre, texto] of Object.entries({ sql07, sql08, sql09 })) {
+      expect(texto, nombre).not.toMatch(/md5\(p\.prosrc\)/);
+      expect(texto.split(norm).length - 1, nombre).toBe(nombre === 'sql08' ? 2 : 4);
+      // Ninguna otra normalización del código de las funciones (espacios, mayúsculas, etc.).
+      expect(texto, nombre).not.toMatch(/(lower|trim|regexp_replace)\([^)]*prosrc/);
+    }
+  });
+
+  it('la lista de políticas esperadas no usa saltos de línea literales (robusta ante CRLF)', () => {
+    for (const texto of [sql07, sql08, sql09]) {
+      expect(texto).toMatch(/= array_to_string\(array\['objects\|gsb_cuarentena_lectura_equipo/);
+      expect(texto).not.toMatch(/= 'objects\|/);
+    }
+  });
 });

@@ -447,3 +447,120 @@ describe('SQL manual 07/08/09 (GSB-078)', () => {
     await consultar(bd, 'select 1');
   });
 });
+
+/**
+ * GSB-088/089 · Finales de línea. En producción, el cuerpo de gsb.validar_cambio_incidencia() está
+ * guardado con CRLF (2.920 bytes frente a 2.851; 69 saltos de línea), sin ninguna otra diferencia.
+ * La huella normaliza SOLO CRLF → LF; cualquier otro cambio debe seguir dando INESPERADO.
+ */
+describe('SQL manual 07/08/09 · finales de línea CRLF (GSB-089)', () => {
+  const ORIGINAL = leer('supabase/migrations/20261203100100_incidencias.sql');
+  const CAB = 'create or replace function gsb.validar_cambio_incidencia()';
+  const i = ORIGINAL.indexOf(CAB);
+  const VALIDAR_LF = ORIGINAL.slice(i, ORIGINAL.indexOf('$$;', ORIGINAL.indexOf('$$', i) + 2) + 3);
+  const crlf = (t: string) => t.replace(/\r?\n/g, '\r\n');
+  const cuerpoGuardado = async (bd: string) =>
+    (
+      await consultar(
+        bd,
+        `select prosrc, octet_length(prosrc) as bytes from pg_proc
+         where oid = 'gsb.validar_cambio_incidencia()'::regprocedure`,
+      )
+    )[0]!;
+
+  it('reproduce producción: la función original guardada con CRLF da NO APLICADA, no INESPERADO', async () => {
+    const bd = await copia();
+    const lf = await cuerpoGuardado(bd);
+    await consultar(bd, crlf(VALIDAR_LF));
+    const guardado = await cuerpoGuardado(bd);
+    const saltos = (String(lf.prosrc).match(/\n/g) ?? []).length;
+    // Mismo cuerpo, solo con un CR más por salto de línea (como en producción: +69 bytes).
+    expect(String(guardado.prosrc)).toContain('\r\n');
+    expect(Number(guardado.bytes) - Number(lf.bytes)).toBe(saltos);
+    expect(String(guardado.prosrc).replaceAll('\r\n', '\n')).toBe(lf.prosrc);
+
+    const e = await estado(bd);
+    expect(e[99]).toBe('NO APLICADA');
+    expect(Object.values(e)).not.toContain('FALLO');
+  });
+
+  it('con la función CRLF, 07 aplica (todo OK), 08 dice APLICADA y 09 revierte', async () => {
+    const bd = await copia();
+    await consultar(bd, crlf(VALIDAR_LF));
+    const r = await ejecutar(bd, SQL.aplicar);
+    expect(r.filter((f) => f.resultado !== 'OK')).toEqual([]);
+    expect(r.at(-1)?.comprobacion).toBe('INTERVENCIÓN COMPLETADA');
+    expect((await estado(bd))[99]).toBe('APLICADA');
+    const v = await ejecutar(bd, SQL.revertir);
+    expect(v.filter((f) => f.resultado !== 'OK')).toEqual([]);
+    expect((await estado(bd))[99]).toBe('NO APLICADA (revertida)');
+  });
+
+  it('archivos 07, 08 y 09 enviados con CRLF (como desde el SQL Editor): mismo resultado', async () => {
+    const bd = await copia();
+    await consultar(bd, crlf(VALIDAR_LF));
+    expect((await ejecutar(bd, crlf(SQL.estado))).at(-1)?.resultado).toBe('NO APLICADA');
+    const r = await ejecutar(bd, crlf(SQL.aplicar));
+    expect(r.filter((f) => f.resultado !== 'OK')).toEqual([]);
+    // Las funciones nuevas quedan guardadas con CRLF y 08 las reconoce.
+    const nueva = await consultar(
+      bd,
+      `select position(chr(13) in prosrc) > 0 as cr from pg_proc
+       where oid = 'api.retirar_publicacion(uuid,text)'::regprocedure`,
+    );
+    expect(nueva[0]!.cr).toBe(true);
+    expect((await ejecutar(bd, crlf(SQL.estado))).at(-1)?.resultado).toBe('APLICADA');
+    const v = await ejecutar(bd, crlf(SQL.revertir));
+    expect(v.filter((f) => f.resultado !== 'OK')).toEqual([]);
+    expect((await estado(bd))[99]).toBe('NO APLICADA (revertida)');
+  });
+
+  it('CRLF + cambio funcional real (quitar un «not»): INESPERADO y 07 aborta sin tocar nada', async () => {
+    const bd = await copia();
+    const alterada = VALIDAR_LF.replace(
+      'if not new.foto_no_aportada and not exists',
+      'if new.foto_no_aportada and not exists',
+    );
+    expect(alterada).not.toBe(VALIDAR_LF);
+    await consultar(bd, crlf(alterada));
+    const fotosAntes = await fotos(bd);
+    const auditoriaAntes = await auditoria(bd);
+    const e = await estado(bd);
+    expect(e[4]).toBe('FALLO');
+    expect(e[99]).toBe('INESPERADO');
+    await expect(ejecutar(bd, SQL.aplicar)).rejects.toThrow(/ABORTADO/);
+    expect(await fotos(bd)).toEqual(fotosAntes);
+    expect(await auditoria(bd)).toEqual(auditoriaAntes);
+    expect(await existe(bd, 'api.retirar_publicacion(uuid,text)')).toBe(false);
+  });
+
+  it('solo se normaliza CRLF: un CR suelto o un espacio añadido siguen dando INESPERADO', async () => {
+    for (const variante of [
+      VALIDAR_LF.replace('\nbegin\n', '\rbegin\n'), // CR sin LF
+      VALIDAR_LF.replace('\nbegin\n', '\nbegin \n'), // espacio al final de una línea
+      crlf(VALIDAR_LF).replace('\r\nbegin\r\n', '\r\n\r\nbegin\r\n'), // línea en blanco añadida
+    ]) {
+      expect(variante).not.toBe(VALIDAR_LF);
+      const bd = await copia();
+      await consultar(bd, variante);
+      const e = await estado(bd);
+      expect(e[4]).toBe('FALLO');
+      expect(e[99]).toBe('INESPERADO');
+    }
+  });
+
+  it('tras aplicar, una función nueva alterada y guardada con CRLF sigue detectándose', async () => {
+    const bd = await copia();
+    await ejecutar(bd, SQL.aplicar);
+    await consultar(
+      bd,
+      crlf(`create or replace function gsb.foto_publica_retirable(p_nombre text) returns boolean
+       language sql stable security definer set search_path = '' as $$
+ select true
+$$`),
+    );
+    const e = await estado(bd);
+    expect(e[4]).toBe('FALLO');
+    expect(e[99]).toBe('INESPERADO');
+  });
+});

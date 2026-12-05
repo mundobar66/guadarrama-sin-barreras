@@ -16,7 +16,7 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   acceso de administración con TOTP operativo en producción (05/12/2026). **GSB-073**: confirmación
   antes de publicar (P-30), corrección de P-34 y retirada auditada de publicaciones (ADR-0020), fusionada y
   publicada (PR #8, GSB-075); la migración `20261205100000` se aplicará con
-  `supabase/manual/07-p34-y-retirada.sql` v2 según `docs/procedimiento-sql-07.md` (P-35); GSB-078
+  `supabase/manual/07-p34-y-retirada.sql` v3 (GSB-089, normaliza CRLF) según `docs/procedimiento-sql-07.md` (P-35); GSB-078
   ordena no ejecutarla todavía. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están

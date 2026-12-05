@@ -30,12 +30,16 @@ export const SALIDAS = {
   revertir: 'supabase/manual/09-reversion-07.sql',
 };
 
-/** Texto entre los delimitadores $$ de la función (lo que PostgreSQL guarda en pg_proc.prosrc). */
+/**
+ * Texto entre los delimitadores $$ de la función (lo que PostgreSQL guarda en pg_proc.prosrc), con
+ * los finales de línea CRLF convertidos en LF (GSB-088/089). Es la ÚNICA normalización: un CR
+ * suelto, un espacio o cualquier otro cambio sigue alterando la huella.
+ */
 function cuerpo(sql, cabecera) {
   const i = sql.indexOf(cabecera);
   if (i < 0) throw new Error(`No se encuentra «${cabecera}»`);
   const a = sql.indexOf('$$', i) + 2;
-  return sql.slice(a, sql.indexOf('$$', a));
+  return sql.slice(a, sql.indexOf('$$', a)).replace(/\r\n/g, '\n');
 }
 
 /** Sentencia CREATE completa (hasta el «$$;» que la cierra). */
@@ -84,7 +88,10 @@ export function generar() {
     pol('objects', 'gsb_publicas_retirables_borrado', 'd', qualPublicas),
     pol('objects', 'gsb_publicas_retirables_lectura', 'r', qualPublicas),
   ];
-  const lista = (xs) => `'${xs.join('\n').replaceAll("'", "''")}'`;
+  // Lista esperada SIN saltos de línea literales en el SQL: si el archivo se pega con CRLF, un
+  // literal de varias líneas incluiría los CR y no coincidiría con el string_agg (GSB-089).
+  const lista = (xs) =>
+    `array_to_string(array[${xs.map((x) => `'${x.replaceAll("'", "''")}'`).join(', ')}], chr(10))`;
   const DISPARADOR =
     'createtriggerincidencias_cerrar_fotosafterupdateofestadoonincidenciasforeachrowwhennew.estadoisdistinctfromold.estadoexecutefunctioncerrar_fotos_incidencia';
 
@@ -96,6 +103,8 @@ huella as (
                       and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
           and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
 ),
+-- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (el SQL Editor puede guardar CRLF,
+-- GSB-088). No se normaliza nada más: cualquier otro cambio del cuerpo da FALLO.
 funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
   values (1, 'gsb.cerrar_fotos_incidencia()', '${h.cerrar}', null, '{}'::text[]),
          (2, 'gsb.validar_cambio_incidencia()', '${h.validarNueva}', '${h.validarOriginal}', '{}'::text[]),
@@ -105,8 +114,10 @@ funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
 ef as (
   select f.*, p.oid,
          p.oid is not null as existe,
-         p.oid is not null and md5(p.prosrc) = f.md5_aplicada as cuerpo_aplicado,
-         p.oid is not null and md5(p.prosrc) is not distinct from f.md5_original as cuerpo_original,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_aplicada
+           as cuerpo_aplicado,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10)))
+           is not distinct from f.md5_original as cuerpo_original,
          p.oid is not null and p.prosecdef and p.proconfig = array['search_path=""']
            and p.proowner = (select oid from dueno) as seguridad_ok
   from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
@@ -288,7 +299,7 @@ from gsb_estado_final where orden <> 99;`;
 
   // ------------------------------------------------------------------ 08 · solo lectura
   const sql08 = `-- =============================================================================
--- GSB-078 · ESTADO DE LA MIGRACIÓN 20261205100000 · SOLO LECTURA · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-078 (v3, GSB-089) · ESTADO DE LA MIGRACIÓN 20261205100000 · SOLO LECTURA · proyecto gfijpxokvfbekuqxyjgm
 ${fecha}
 --
 -- Una única sentencia SELECT: no escribe, no bloquea y se puede ejecutar cuantas veces se quiera,
@@ -309,7 +320,7 @@ ${consulta};
 
   // ------------------------------------------------------------------ 07 · aplicación
   const sql07 = `-- =============================================================================
--- GSB-073/078 · P-34 Y RETIRADA DE PUBLICACIONES · VERSIÓN 2 · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-073/078 · P-34 Y RETIRADA DE PUBLICACIONES · VERSIÓN 3 (GSB-089) · proyecto gfijpxokvfbekuqxyjgm
 ${fecha}
 --
 -- REQUIERE AUTORIZACIÓN EXPRESA. Antes, ejecutar 08-estado-migracion-07.sql: debe decir
@@ -382,7 +393,7 @@ ${mig}-- <<< FIN DE LA MIGRACIÓN
 -- 3. Marca de ejecución --------------------------------------------------------------
 insert into gsb.auditoria (usuario_id, rol_en_el_momento, accion, entidad, entidad_id, detalles)
 select null, null, 'aplicar_sql_07', 'migracion', '20261205100000',
-       jsonb_build_object('sql', '07-p34-y-retirada v2',
+       jsonb_build_object('sql', '07-p34-y-retirada v3',
                           'estado_previo', (select resultado from gsb_estado_previo where orden = 99),
                           'fotos_regularizadas', h.a_regularizar)
 from gsb_huella_inicial h;
@@ -443,7 +454,7 @@ from gsb_verificacion order by orden;
 
   // ------------------------------------------------------------------ 09 · reversión
   const sql09 = `-- =============================================================================
--- GSB-078 · REVERSIÓN DE EMERGENCIA DE 07 · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-078 (v3, GSB-089) · REVERSIÓN DE EMERGENCIA DE 07 · proyecto gfijpxokvfbekuqxyjgm
 ${fecha}
 --
 -- SOLO con autorización expresa y SOLO si 08 dice «APLICADA» y se ha decidido deshacer la

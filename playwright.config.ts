@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// Puerto configurable para poder ejecutar varias copias de trabajo en paralelo sin compartir servidor.
+const PORT = Number(process.env.GSB_E2E_PORT ?? 4173);
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '/guadarrama-sin-barreras';
 const LOCAL_URL = `http://127.0.0.1:${PORT}${BASE_PATH}/`;
 

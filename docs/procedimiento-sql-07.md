@@ -18,7 +18,13 @@ editan a mano: una prueba unitaria lo comprueba.
    y `000002`.
 2. **Disparador** `incidencias_cerrar_fotos` con la definición exacta.
 3. **Cuerpo** de las 4 funciones, idéntico al de la migración (MD5 de `pg_proc.prosrc`). En el
-   estado previo, `gsb.validar_cambio_incidencia` debe ser idéntica a la original.
+   estado previo, `gsb.validar_cambio_incidencia` debe ser idéntica a la original. **Versión 3
+   (GSB-089):** antes del MD5 se convierten los finales de línea CRLF en LF, y nada más. En
+   producción la función original está guardada con CRLF (GSB-088: 2.920 frente a 2.851 bytes,
+   69 saltos de línea, sin otra diferencia), y la v2 lo daba por error como `INESPERADO`. Un CR
+   suelto, un espacio, una línea añadida o cualquier cambio de lógica siguen dando `FALLO`.
+   La lista de políticas esperadas tampoco depende ya de los finales de línea del archivo, por si
+   07 se pega con CRLF.
 4. Funciones con `SECURITY DEFINER`, `search_path` vacío y el mismo propietario que las tablas.
 5. **Permisos efectivos de todos los roles no superusuarios**, no solo `anon`, `authenticated` y
    `PUBLIC`:
@@ -100,7 +106,9 @@ el historial de auditoría: solo añade filas.
 
 ## 4. Pruebas realizadas (GSB-078)
 
-- `tests/db/sql-manual-07.test.ts` (PostgreSQL 15/16/17 local y CI), 16 escenarios:
+- `tests/db/sql-manual-07.test.ts` (PostgreSQL 15/16/17 local y CI), 22 escenarios (6 de ellos
+  de finales de línea, GSB-089: función de producción con CRLF, 07/08/09 enviados con CRLF, CRLF con
+  un cambio funcional real, CR suelto, espacio y línea añadidos, y función nueva alterada con CRLF):
   - ejecución correcta;
   - reejecución;
   - misma sesión del Editor;
@@ -125,25 +133,27 @@ el historial de auditoría: solo añade filas.
     Aplica 07, 08 y 09 **sin modificar** y comprueba por HTTP, con el mismo cliente `storage-js`
     del panel, quién puede borrar en `fotos-publicas` (P-36). Resultado: 16/16.
 
-## 5. Prueba controlada de P-36 en producción (tras aplicar 07; requiere autorización)
+## 5. Prueba controlada de P-36 en producción (tras aplicar 07; autorizada por GSB-083)
 
 `GSB-2026-000003` (P-33) ya está **rechazada**: lo verifiqué desde fuera el 05/12/2026 a las
 14:03 UTC, con el cambio registrado a las 13:55:42 UTC. Ya no sirve para esta prueba, porque su
-foto no se puede aprobar. Hace falta **un envío de prueba nuevo**, que requiere autorización
-expresa:
+foto no se puede aprobar. Hace falta **un envío de prueba nuevo**, autorizado por GSB-083
+solo después de que 08 diga `APLICADA`:
 
 1. Claude: enviar desde la web publicada una incidencia «PRUEBA P-36 - NO PUBLICAR» con una
    fotografía de un rectángulo de color liso, sin datos personales. El código privado queda solo
    en el entorno temporal.
-2. Titular, en el panel: en esa foto, escribir el texto alternativo «PRUEBA P-36: rectángulo de
+2. Work, en el panel: en esa foto, escribir el texto alternativo «PRUEBA P-36: rectángulo de
    color, no es una barrera» y pulsar **Aprobar**. `aprobar-foto` la copia a `fotos-publicas`, en
    una ruta no enumerable. **No publicar.**
-3. Work: ejecutar 08. La fila 13 debe decir `1 / 0`.
-4. Titular: escribir el comentario «PRUEBA P-36. No es una barrera real.» y pulsar **Rechazar**.
+3. Work: ejecutar 08. La fila 13 debe decir `1 / 0`. Copiar la ruta del archivo que aparece en
+   esa fila (no contiene datos personales) para el paso 6.
+4. Work, en el panel: escribir el comentario «PRUEBA P-36. No es una barrera real.» y pulsar **Rechazar**.
    El aviso debe decir «Incidencia GSB-… rechazada.» **sin** «Atención: no se han podido
    retirar…».
 5. Work: ejecutar 08. Debe dar fila 13 `0 / 0`, fila 10 `OK` y fila 99 `APLICADA`.
-6. Claude: comprobar desde fuera el seguimiento («rechazada») y que no hay nada publicado.
+6. Claude: comprobar desde fuera el seguimiento («rechazada»), que no hay nada publicado y que la
+   URL pública de esa ruta ya no devuelve la imagen (HTTP 400 o 404).
 
 Si en el paso 4 aparece «Atención…», hay que borrar el archivo a mano en Storage →
 `fotos-publicas`; la ruta está en la auditoría y en la fila 13 de 08. Después se informa.
