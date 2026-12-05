@@ -89,8 +89,14 @@ declara conformidad con WCAG 2.2 AA**.
      («PRUEBA P-33 - NO PUBLICAR»), con 1 de 1 fotografía y sin errores.
   2. Recepción: VERIFICADA. El seguimiento con el código privado muestra «pendiente_revision»;
      hay 0 incidencias públicas y `fotos-publicas` está vacío.
-  3. Moderación y **rechazo** en el panel (titular, con TOTP): PENDIENTE.
-  4. Seguimiento final («rechazada») y comprobación de que la foto queda rechazada: PENDIENTE.
+  3. Moderación y **rechazo** en el panel: hecho fuera de esta sesión. El cambio quedó registrado
+     el 05/12/2026 a las 13:55:42 UTC, después del despliegue de la PR #8. No consta quién lo hizo
+     ni el aviso que mostró el panel.
+  4. Seguimiento final: VERIFICADO desde fuera (14:03 UTC). Estado «rechazada», no visible en el
+     mapa, 0 incidencias públicas. NO VERIFICADO que su foto quede rechazada: lo mostrará la
+     fila 10 de la consulta 08.
+     Recorrido de rechazo completo de extremo a extremo. Falta que la dirección decida si cierra
+     P-33.
 - **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073).** Panel
   publicado (PR #8); la capa de base de datos está pendiente de aplicar en producción (P-35). Doble protección:
   1. Panel: «Rechazar» la incidencia rechaza antes sus fotos pendientes (motivo «Incidencia
@@ -112,8 +118,9 @@ declara conformidad con WCAG 2.2 AA**.
   - moderación con aal2 borra el archivo de una foto rechazada;
   - administración borra el de una publicación retirada;
   - después el archivo deja de ser accesible por URL.
-    **Pendiente en producción:** la prueba controlada con `GSB-2026-000003`
-    (`docs/procedimiento-sql-07.md` §5), tras aplicar 07.
+    **Pendiente en producción:** prueba controlada con un envío de prueba nuevo, que requiere
+    autorización (`docs/procedimiento-sql-07.md` §5), tras aplicar 07. `GSB-2026-000003` ya está
+    rechazada y no sirve.
 - **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
   (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
   desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.

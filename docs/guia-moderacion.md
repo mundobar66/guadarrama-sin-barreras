@@ -122,6 +122,9 @@ administración técnica: los archivos se borran a mano en Supabase → Storage 
 
 ## 6. Prueba P-33: rechazar `GSB-2026-000003` (GSB-075)
 
+> **Hecho:** la incidencia figura como «rechazada» desde el 05/12/2026 a las 13:55 UTC
+> (verificado desde fuera). **No repetir.**
+
 Es la incidencia de prueba de extremo a extremo enviada desde la web el 05/12/2026:
 «PRUEBA P-33 - NO PUBLICAR», con 1 fotografía pendiente. **No se debe publicar.**
 

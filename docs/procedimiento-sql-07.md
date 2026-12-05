@@ -125,22 +125,25 @@ el historial de auditoría: solo añade filas.
     Aplica 07, 08 y 09 **sin modificar** y comprueba por HTTP, con el mismo cliente `storage-js`
     del panel, quién puede borrar en `fotos-publicas` (P-36). Resultado: 16/16.
 
-## 5. Prueba controlada de P-36 en producción (tras aplicar 07)
+## 5. Prueba controlada de P-36 en producción (tras aplicar 07; requiere autorización)
 
-Reutiliza la incidencia de prueba P-33 `GSB-2026-000003`, que tiene una fotografía de un
-rectángulo verde, sin datos personales. No se publica nada.
+`GSB-2026-000003` (P-33) ya está **rechazada**: lo verifiqué desde fuera el 05/12/2026 a las
+14:03 UTC, con el cambio registrado a las 13:55:42 UTC. Ya no sirve para esta prueba, porque su
+foto no se puede aprobar. Hace falta **un envío de prueba nuevo**, que requiere autorización
+expresa:
 
-1. Titular, en el panel: en la foto de `GSB-2026-000003`, escribir el texto alternativo
-   «PRUEBA P-36: rectángulo verde, no es una barrera» y pulsar **Aprobar**. `aprobar-foto` la
-   copia a `fotos-publicas`, en una ruta no enumerable, y la incidencia sigue sin publicar.
-2. Work: ejecutar 08. La fila 13 debe decir `1 / 0`: un objeto, que no es de una foto rechazada.
-3. Titular: escribir el comentario «PRUEBA P-33. No es una barrera real.» y pulsar **Rechazar**.
-   El aviso debe decir «Incidencia GSB-2026-000003 rechazada.» **sin** «Atención: no se han
-   podido retirar…».
-4. Work: ejecutar 08. La fila 13 debe decir `0 / 0`, la fila 10 `OK` y la 99 `APLICADA`.
-5. Claude: comprobar desde fuera el seguimiento de 000003 («rechazada») y que siguen sin
-   publicarse incidencias. Esto cierra P-33 y P-36.
+1. Claude: enviar desde la web publicada una incidencia «PRUEBA P-36 - NO PUBLICAR» con una
+   fotografía de un rectángulo de color liso, sin datos personales. El código privado queda solo
+   en el entorno temporal.
+2. Titular, en el panel: en esa foto, escribir el texto alternativo «PRUEBA P-36: rectángulo de
+   color, no es una barrera» y pulsar **Aprobar**. `aprobar-foto` la copia a `fotos-publicas`, en
+   una ruta no enumerable. **No publicar.**
+3. Work: ejecutar 08. La fila 13 debe decir `1 / 0`.
+4. Titular: escribir el comentario «PRUEBA P-36. No es una barrera real.» y pulsar **Rechazar**.
+   El aviso debe decir «Incidencia GSB-… rechazada.» **sin** «Atención: no se han podido
+   retirar…».
+5. Work: ejecutar 08. Debe dar fila 13 `0 / 0`, fila 10 `OK` y fila 99 `APLICADA`.
+6. Claude: comprobar desde fuera el seguimiento («rechazada») y que no hay nada publicado.
 
-Si en el paso 3 aparece «Atención…», el archivo queda en `fotos-publicas`. Hay que borrarlo a
-mano en Storage → `fotos-publicas`; la ruta está en la auditoría y en la fila 13 de 08. Después
-se informa: P-36 quedaría sin resolver en producción.
+Si en el paso 4 aparece «Atención…», hay que borrar el archivo a mano en Storage →
+`fotos-publicas`; la ruta está en la auditoría y en la fila 13 de 08. Después se informa.
