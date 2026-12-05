@@ -78,6 +78,9 @@ declara conformidad con WCAG 2.2 AA**.
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. Hacen falta una copia de seguridad cifrada de la base de
   KeePassXC y, preferiblemente, el TOTP separado de la contraseña.
+- **Rechazo de las incidencias técnicas** (GSB-073): hecho por Work el 05/12/2026.
+  `GSB-2026-000001` está verificada desde fuera como «rechazada»; `000002` consta por la evidencia
+  de Work.
 - **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
   plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
   Requiere autorización y datos de prueba claramente marcados, nunca publicados.

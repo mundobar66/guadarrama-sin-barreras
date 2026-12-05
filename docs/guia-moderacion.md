@@ -3,8 +3,15 @@
 Destinataria: la cuenta de administración de VXG (`secretariageneralvxg@gmail.com`).
 Dirección del panel: <https://mundobar66.github.io/guadarrama-sin-barreras/gestion/>
 
-> **Estado (GSB-068, 05/12/2026):** pasos 0 y 1 completados en producción por la persona titular
-> (contraseña, TOTP y acceso con rol `administrador`). El paso 2 requiere autorización expresa.
+> **Estado (GSB-073, 05/12/2026):**
+>
+> - Pasos 0 y 1 completados en producción por la persona titular: contraseña, TOTP y acceso con
+>   rol `administrador`.
+> - Paso 2 completado por Work: las dos incidencias técnicas están rechazadas. **No repetir.**
+>   - Verificado desde fuera para `GSB-2026-000001`: estado «rechazada» a las 12:54 UTC; 0
+>     incidencias y 0 fotos públicas.
+>   - `GSB-2026-000002` no se puede comprobar desde fuera, por falta de recibo. Consta la
+>     evidencia de Work.
 
 ## Antes de empezar (requisitos técnicos)
 
