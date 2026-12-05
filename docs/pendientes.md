@@ -112,25 +112,25 @@ declara conformidad con WCAG 2.2 AA**.
   2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
-- **P-35** (GSB-073, revisado en GSB-078) **Aplicar en producción** la migración `20261205100000`
-  con `supabase/manual/07-p34-y-retirada.sql` **versión 3** (GSB-089: la v2 daba `INESPERADO` en producción por los finales de línea CRLF de la función original, GSB-086/088). Procedimiento completo, recuperación y
-  reversión en `docs/procedimiento-sql-07.md`: primero la consulta de solo lectura 08 (debe decir
-  `NO APLICADA`), después 07 y después 08 otra vez (`APLICADA`). GSB-078 ordena **no ejecutarlo
-  todavía**; GSB-083 lo desbloquea tras fusionar la PR #9 (`415bdac`, SHA-256 comprobados en
-  `main`). Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
-  Verificado en local (16 escenarios de base de datos) y sobre PostgreSQL, Auth y Storage reales de
-  Supabase en contenedores (16/16).
-- **P-36** (GSB-073) **Borrado real de archivos de `fotos-publicas`.** **VERIFICADO en local con el
-  servidor real de Supabase Storage** (GSB-078, `scripts/storage-local/ejecutar.sh`):
-  - nadie borra una foto publicada;
-  - moderación sin segundo factor no borra;
-  - moderación con aal2 borra el archivo de una foto rechazada;
-  - administración borra el de una publicación retirada;
-  - después el archivo deja de ser accesible por URL.
-    **Pendiente en producción, autorizada por GSB-083:** prueba controlada con un envío nuevo
-    «PRUEBA P-36 - NO PUBLICAR» (`docs/procedimiento-sql-07.md` §5), **solo después** de que Work
-    confirme 07 v3 aplicada (08 = `APLICADA`). Work coordina la aprobación de la foto y el rechazo.
-    No se publica.
+- **P-35** ~~Aplicar en producción la migración `20261205100000`~~ **Cerrada (GSB-094, GSB-098).**
+  Work aplicó `supabase/manual/07-p34-y-retirada.sql` v3 según `docs/procedimiento-sql-07.md`:
+  08 antes `NO APLICADA`; 07 20/20 OK e «INTERVENCIÓN COMPLETADA»; 08 después `APLICADA`
+  (fila 10 OK, fila 13 0 / 0). **No volver a ejecutar 07.** Comprobado desde fuera (GSB-099):
+  `api.retirar_publicacion` existe y deniega a anónimos (42501).
+- **P-36** ~~Borrado real de archivos de `fotos-publicas`~~ **Cerrada (GSB-102, GSB-103).**
+  Verificada antes en local con el servidor real de Supabase Storage (GSB-078). Prueba controlada
+  en producción con **GSB-2026-000004** «PRUEBA P-36 - NO PUBLICAR» (05/12/2026). Nunca se publicó.
+  1. Claude: envío desde la web publicada, con 1 de 1 foto sintética (rectángulo de color, sin
+     personas ni datos). Seguimiento «Recibida, pendiente de revisión»; 0 públicas.
+  2. Work: aprobó solo la foto, y 08 dio en la fila 13 1 / 0. Después rechazó la incidencia, y 08
+     dio en la fila 13 0 / 0, fila 10 OK y fila 99 `APLICADA`. Bandeja vacía; «Publicadas» sin
+     errores (GSB-101).
+  3. Claude, desde fuera (GSB-103), verificó:
+     - la URL pública de la foto da `Object not found` / `NoSuchKey` (HTTP 400 con
+       `statusCode` 404, como responde Supabase Storage);
+     - el seguimiento con el código privado da «No publicada» y «¿Aparece en el mapa? No», con el
+       código solo en el cuerpo del POST;
+     - `incidencias_publicas` devuelve `[]` y la ficha de GSB-2026-000004, `null`.
 - **P-37** (GSB-073) ~~Fotos rechazadas al reabrir~~ **Implementado en código (GSB-089), NO aplicado
   en producción.** Migración `20261205120000_reapertura_fotos.sql`:
   - marca aparte (`gsb.fotos_rechazo_cierre`) para las fotos rechazadas por el disparador de cierre;
