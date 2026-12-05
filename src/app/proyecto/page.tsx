@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PaginaProvisional } from '@/components/PaginaProvisional';
 import { sitio } from '@/config/site';
 
@@ -11,17 +12,27 @@ export default function Proyecto() {
       entradilla={`${sitio.nombre} es una iniciativa de ${sitio.promotor} para detectar, documentar y ayudar a solucionar las barreras de accesibilidad del municipio.`}
     >
       <p>
-        La plataforma abarcará todo el término municipal de Guadarrama, incluidas urbanizaciones y
-        barrios periféricos.
+        La plataforma abarca todo el término municipal de Guadarrama, incluidas las urbanizaciones y
+        los barrios periféricos.
       </p>
       <p>
-        Cualquier vecino podrá comunicar una barrera sin necesidad de registrarse. Todas las
-        incidencias y fotografías se revisarán antes de publicarse.
+        Piensa en las personas con discapacidad física, visual, auditiva o cognitiva, con movilidad
+        reducida, en las personas mayores y en las familias con carritos infantiles.
       </p>
       <p>
-        La plataforma distinguirá claramente las actuaciones de {sitio.promotorSiglas} de las
-        actuaciones acreditadas del Ayuntamiento. Una incidencia solo se marcará como solucionada
-        cuando se haya comprobado.
+        Cualquier persona puede <Link href="/comunicar/">comunicar una barrera</Link> sin
+        registrarse. Todas las incidencias y fotografías se revisan antes de publicarse en el mapa,
+        según las <Link href="/normas/">normas de publicación</Link>.
+      </p>
+      <p>
+        La plataforma distingue las actuaciones de {sitio.promotorSiglas} de las actuaciones
+        acreditadas del Ayuntamiento. {sitio.promotor} no es el Ayuntamiento y esta web no sustituye
+        a sus canales oficiales. Una incidencia solo se marca como solucionada cuando se ha
+        comprobado.
+      </p>
+      <p>
+        Es una versión en desarrollo: algunas funciones, como la consulta del estado con el código
+        privado de seguimiento, todavía no están disponibles en la web.
       </p>
     </PaginaProvisional>
   );

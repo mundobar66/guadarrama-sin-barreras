@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { sitio } from '@/config/site';
+import { navegacionPie, sitio } from '@/config/site';
 import { LogoVXG } from './LogoVXG';
 
 export function Pie() {
@@ -19,30 +19,16 @@ export function Pie() {
         <nav aria-label="Pie de página">
           <h2 className="text-base font-bold">Información</h2>
           <ul className="mt-2 text-sm">
-            <li>
-              <Link
-                href="/proyecto/"
-                className="inline-flex min-h-8 items-center text-blanco hover:text-blanco"
-              >
-                El proyecto
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/accesibilidad/"
-                className="inline-flex min-h-8 items-center text-blanco hover:text-blanco"
-              >
-                Accesibilidad
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/privacidad/"
-                className="inline-flex min-h-8 items-center text-blanco hover:text-blanco"
-              >
-                Privacidad
-              </Link>
-            </li>
+            {navegacionPie.map(({ href, texto }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  className="inline-flex min-h-8 items-center text-blanco hover:text-blanco"
+                >
+                  {texto}
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
 
