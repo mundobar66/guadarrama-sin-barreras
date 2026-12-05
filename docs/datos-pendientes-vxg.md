@@ -25,6 +25,54 @@ indicados, con una PR revisada.
 Mientras tanto, la web usa como contacto el correo ya confirmado: `secretariageneralvxg@gmail.com`
 (P-25).
 
+## Propuestas de base jurídica (GSB-098; decide VXG)
+
+Son **propuestas técnicas razonadas, no asesoramiento jurídico**. Ninguna se ha incorporado a la
+web: los textos siguen mostrando «pendiente de confirmar por VXG» hasta que VXG decida. Artículos
+del RGPD (Reglamento (UE) 2016/679).
+
+| Tratamiento                                                                                             | Datos                                                                                | Propuesta                                                | Razonamiento                                                                                                                                                                                               | Alternativa                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Gestión** (recibir, moderar y hacer el seguimiento; trasladar al Ayuntamiento)                        | Descripción, ubicación, fotos; nombre y correo solo si se dan                        | Interés legítimo, art. 6.1.f                             | Es la finalidad propia de una entidad vecinal. Los datos personales son mínimos y opcionales, y la persona espera ese uso al enviar. Exige una ponderación documentada y el derecho de oposición (art. 21) | Consentimiento, art. 6.1.a. Es más frágil: retirarlo obligaría a dejar de tratar la incidencia |
+| **Publicación** en el mapa                                                                              | Solo el contenido moderado: sin nombre, sin correo, fotos sin personas ni matrículas | Interés legítimo, art. 6.1.f                             | Lo que se publica no debería contener datos personales. La moderación previa obligatoria es la garantía que hace favorable la ponderación                                                                  | Consentimiento específico para publicar                                                        |
+| **Contacto** sobre la incidencia                                                                        | Nombre y correo (opcionales)                                                         | Consentimiento, art. 6.1.a (**ya figura así en la web**) | Los campos son voluntarios y se pueden retirar. Es coherente con el texto actual de Privacidad                                                                                                             | —                                                                                              |
+| **Prevención de abusos** (huella seudonimizada de envíos y de intentos de seguimiento, un día / 7 días) | Huella derivada de la conexión, sin la IP en claro                                   | Interés legítimo, art. 6.1.f (considerando 49)           | El considerando 49 reconoce como interés legítimo garantizar la seguridad de la red y de la información. Plazos cortos y seudonimización                                                                   | —                                                                                              |
+
+Advertencia relevante para VXG: una incidencia puede revelar **datos de salud** de quien escribe
+(por ejemplo, «voy en silla de ruedas»). Son una categoría especial (art. 9), y el art. 6 no basta
+para tratarlos. Se propone:
+
+- que el formulario y las normas pidan **describir la barrera, no a la persona**;
+- que la moderación elimine esas menciones antes de publicar;
+- que VXG valore si hace falta consentimiento explícito (art. 9.2.a) para lo que se conserve sin
+  publicar.
+
+## Antes de abrir la recepción real, frente a mejoras posteriores
+
+**Imprescindible antes del lanzamiento** (art. 13 RGPD y art. 10 LSSI). Marcadores
+`PendienteVXG` que hay que sustituir:
+
+| Dato                                       | Archivo y línea                                                     | Se rellena en                           |
+| ------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------- |
+| Forma jurídica (1)                         | `src/app/aviso-legal/page.tsx:19`, `src/app/privacidad/page.tsx:54` | `src/config/legal.ts` → `formaJuridica` |
+| NIF (2)                                    | `aviso-legal/page.tsx:20`, `privacidad/page.tsx:55`                 | `legal.ts` → `nif`                      |
+| Domicilio (3)                              | `aviso-legal/page.tsx:21`, `privacidad/page.tsx:56`                 | `legal.ts` → `domicilio`                |
+| Base jurídica de gestión y publicación (6) | `privacidad/page.tsx:154`                                           | Texto de la página                      |
+| Base jurídica frente a abusos (7)          | `privacidad/page.tsx:162`                                           | Texto de la página                      |
+| Región de Supabase (11)                    | `privacidad/page.tsx:227`                                           | Texto (dato que Work lee en el panel)   |
+| ¿Hay DPD? (5)                              | `privacidad/page.tsx:60`                                            | Texto (basta «No hay» si no lo hay)     |
+
+**Mejoras posteriores, que no bloquean la apertura** (la web ya explica la situación provisional):
+
+- registros (4): `aviso-legal/page.tsx:23`;
+- aprobación de plazos (8–10): `privacidad/page.tsx:196, 203, 212`;
+- contratos de encargo y transferencias (12): `privacidad/page.tsx:239`;
+- licencias (13): `aviso-legal/page.tsx:61`;
+- canal de accesibilidad (14): `accesibilidad/page.tsx:46, 48`.
+
+La purga **no se activa** con ninguno de estos cambios: requiere la aprobación expresa de los plazos
+(`aprobado_por_vxg`).
+
 ## Notas
 
 - **Punto 11.** Lo puede leer Work en el panel de Supabase del proyecto `gfijpxokvfbekuqxyjgm`

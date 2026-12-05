@@ -158,5 +158,9 @@ declara conformidad con WCAG 2.2 AA**.
   - Mensajes genéricos; límite del servidor (GS429) y pausa local tras 3 fallos.
   - Enlazada desde el menú, el recibo del envío, El proyecto, Cómo participar y Privacidad.
   - 18 pruebas unitarias y 11 e2e, en escritorio y móvil, con axe, 390/320 px y privacidad.
+- **P-40** (GSB-098) Revocación cruzada simultánea entre dos cuentas de administración: podría no
+  quedar ninguna. Hoy no puede ocurrir (solo hay una). Mejora propuesta: serializar `asignar_rol` y
+  `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
+  autorización. Detalle en `docs/revision-seguridad-equipo.md`.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.
