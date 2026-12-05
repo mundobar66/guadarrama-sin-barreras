@@ -21,7 +21,7 @@ export function Cabecera() {
             </span>
           </span>
         </Link>
-        <div className="shrink-0 xl:ml-auto">
+        <div className="shrink-0 xl:ml-auto xl:min-w-0 xl:shrink">
           <NavegacionPrincipal />
         </div>
       </div>
