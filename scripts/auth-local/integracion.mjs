@@ -296,6 +296,47 @@ async function entrar(page, correo, clave) {
       `HTTP ${sinCuenta.status}`,
     );
 
+    // D4 (GSB-089) · Control positivo de «Require current password»: una sesión NORMAL (inicio con
+    // contraseña, sin enlace de recuperación) intenta cambiar la contraseña sin dar la actual.
+    // Si el ajuste está activo debe rechazarse; si no, se acepta. Demuestra que el ajuste ensayado
+    // estaba realmente en vigor cuando A–C (activación y recuperación) siguen pasando.
+    const exigeActual = (process.env.GSB_AUTH_EXTRA ?? '').includes(
+      'UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true',
+    );
+    const D4 = 'control-actual@ejemplo.invalid';
+    await admin('POST', '/admin/users', { email: D4, password: CLAVE1, email_confirm: true });
+    const ses = await fetch(`${AUTH}/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: D4, password: CLAVE1 }),
+    }).then((x) => x.json());
+    const cambio = await fetch(`${AUTH}/user`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${ses.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: CLAVE2 }),
+    });
+    const cuerpoCambio = await cambio.json().catch(() => ({}));
+    ok(
+      `D4 [servidor] sesión normal sin contraseña actual: ${exigeActual ? 'RECHAZADO (ajuste activo)' : 'aceptado (ajuste inactivo)'}`,
+      exigeActual ? cambio.status >= 400 : cambio.status === 200,
+      `HTTP ${cambio.status} ${cuerpoCambio.error_code ?? cuerpoCambio.code ?? ''}`,
+    );
+    if (exigeActual) {
+      const conActual = await fetch(`${AUTH}/user`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${ses.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password: CLAVE2, current_password: CLAVE1 }),
+      });
+      ok(
+        'D5 [servidor] con current_password correcta sí se cambia',
+        conActual.status === 200,
+        `HTTP ${conActual.status}`,
+      );
+    }
+
     // ── Escenario E: enlace con la plantilla POR DEFECTO (redirige a la portada con #access_token).
     const E = 'antigua-prueba@ejemplo.invalid';
     const genE = await admin('POST', '/admin/generate_link', { type: 'invite', email: E });

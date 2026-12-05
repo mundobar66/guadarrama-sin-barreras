@@ -13,7 +13,12 @@ RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 TRABAJO="$(mktemp -d)"
 RED=gsb-auth-red
 PG_IMG=supabase/postgres:17.12.0.006
-AUTH_IMG=supabase/gotrue:v2.186.0
+# Versión de producción comprobada el 05/12/2026 en /auth/v1/health: v2.199.0 (GSB-089).
+AUTH_IMG="${GSB_AUTH_IMG:-supabase/gotrue:v2.199.0}"
+# Ajustes extra para ensayar cambios de configuración, p. ej.:
+#   GSB_AUTH_EXTRA='GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true'
+EXTRA=()
+for v in ${GSB_AUTH_EXTRA:-}; do EXTRA+=(-e "$v"); done
 CLAVE_BD=solo-prueba-local
 mkdir -p "$TRABAJO/correos"
 head -c 32 /dev/urandom | base64 | tr -dc A-Za-z0-9 > "$TRABAJO/jwt.txt"
@@ -55,7 +60,7 @@ docker run -d --name gsb-auth --network "$RED" -p 9999:9999 \
   -e GOTRUE_SMTP_HOST="$PUERTA" -e GOTRUE_SMTP_PORT=2525 -e GOTRUE_SMTP_ADMIN_EMAIL=noreply@ejemplo.invalid \
   -e GOTRUE_MAILER_TEMPLATES_INVITE="http://$PUERTA:8099/invitacion.html" \
   -e GOTRUE_MAILER_TEMPLATES_RECOVERY="http://$PUERTA:8099/recuperacion.html" \
-  -e GOTRUE_RATE_LIMIT_EMAIL_SENT=1000 \
+  -e GOTRUE_RATE_LIMIT_EMAIL_SENT=1000 "${EXTRA[@]}" \
   "$AUTH_IMG" >/dev/null
 for _ in $(seq 1 40); do curl -sf -m 2 http://127.0.0.1:9999/health >/dev/null && break; sleep 1; done
 

@@ -48,7 +48,12 @@ declara conformidad con WCAG 2.2 AA**.
   **Plazos de conservación PROVISIONALES** (GSB-046): contactos 365 días y fotos rechazadas 30 días,
   con `aprobado_por_vxg = false`. La aprobación por VXG no está acreditada: no se marcan como
   aprobados ni se cambian sin confirmación expresa de la dirección. Mientras no se aprueben, la
-  purga diaria no borra contactos ni fotografías rechazadas (ADR-0014).
+  purga diaria no borra contactos ni fotografías rechazadas (ADR-0014). **GSB-089:** el formulario
+  decía que el correo «se borrará a los 365 días», lo que no es cierto mientras no haya aprobación.
+  Los textos públicos (formulario, privacidad) dicen ahora que los plazos son provisionales y que
+  el borrado automático **aún no está activo**, y cómo pedir la supresión por correo. No se activa
+  la purga ni se aprueban plazos. Datos que solo VXG puede dar: lista en la página de privacidad y
+  el aviso legal, marcados como «pendiente de confirmar por VXG».
 - **P-26** ~~Aplicar en producción el rol de administración y las funciones reforzadas~~
   **Resuelto.** El estado que exige `05-intervencion-unica.sql` v4 está verificado con 06 = 8/8
   (GSB-060), y el acceso efectivo con rol `administrador` se confirmó en producción el 05/12/2026
@@ -78,6 +83,8 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación. Bloqueo añadido (GSB-083): sin SMTP
   personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
+  Además, el panel no tiene pantalla de equipo para `api.asignar_rol`. Opciones y decisiones en
+  `docs/autenticacion-pendientes.md` §5–§6.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
@@ -123,8 +130,23 @@ declara conformidad con WCAG 2.2 AA**.
     «PRUEBA P-36 - NO PUBLICAR» (`docs/procedimiento-sql-07.md` §5), **solo después** de que Work
     confirme 07 v3 aplicada (08 = `APLICADA`). Work coordina la aprobación de la foto y el rechazo.
     No se publica.
-- **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
-  (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
-  desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.
+- **P-37** (GSB-073) ~~Fotos rechazadas al reabrir~~ **Implementado en código (GSB-089), NO aplicado
+  en producción.** Migración `20261205120000_reapertura_fotos.sql`:
+  - marca aparte (`gsb.fotos_rechazo_cierre`) para las fotos rechazadas por el disparador de cierre;
+  - al reabrir (`rechazada → pendiente_revision`), vuelven a «pendiente» solo si nadie las ha
+    moderado después, su archivo sigue en cuarentena y no queda copia pública;
+  - nunca restaura las rechazadas a mano; deja auditoría por foto;
+  - no modifica ningún objeto de 20261205100000 (07 sigue verificando lo mismo).
+    10 pruebas en `tests/db/reapertura-fotos.test.ts`. **Limitación:** las fotos pendientes que el
+    panel rechaza antes de rechazar la incidencia (paso de P-34 en el cliente) cuentan como
+    rechazos manuales y no se restauran; se resolvería quitando ese paso del panel cuando 07 esté
+    aplicada. Mejora posterior al lanzamiento: requiere su propio SQL manual y autorización.
+- **P-38** (GSB-089, F4) Seguimiento de publicadas en el panel (cambiar estado, actuaciones,
+  comprobaciones, contacto auditado). Limitaciones, mejoras posteriores:
+  - no hay RPC para **leer** comprobaciones y actuaciones: «solucionada» solo se ofrece tras
+    registrar una comprobación «resuelta» en la misma sesión (la base de datos es la barrera real);
+  - no se ofrece «duplicada» (falta elegir la incidencia original);
+  - no hay forma de subir fotos «después»: el método «fotografía después» queda desactivado;
+  - la base de datos no limita la fecha de las actuaciones (decisión de VXG).
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.
