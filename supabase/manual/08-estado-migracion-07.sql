@@ -1,5 +1,5 @@
 -- =============================================================================
--- GSB-078 · ESTADO DE LA MIGRACIÓN 20261205100000 · SOLO LECTURA · proyecto gfijpxokvfbekuqxyjgm
+-- GSB-078 (v3, GSB-089) · ESTADO DE LA MIGRACIÓN 20261205100000 · SOLO LECTURA · proyecto gfijpxokvfbekuqxyjgm
 -- (Archivo GENERADO por scripts/sql-manual/generar-07.mjs: no editar a mano.)
 --
 -- Una única sentencia SELECT: no escribe, no bloquea y se puede ejecutar cuantas veces se quiera,
@@ -23,6 +23,8 @@ huella as (
                       and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
           and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
 ),
+-- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (el SQL Editor puede guardar CRLF,
+-- GSB-088). No se normaliza nada más: cualquier otro cambio del cuerpo da FALLO.
 funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
   values (1, 'gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', null, '{}'::text[]),
          (2, 'gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '9f8e272508116ee331f79fea5c1ae260', '{}'::text[]),
@@ -32,8 +34,10 @@ funciones (orden, firma, md5_aplicada, md5_original, concedidas) as (
 ef as (
   select f.*, p.oid,
          p.oid is not null as existe,
-         p.oid is not null and md5(p.prosrc) = f.md5_aplicada as cuerpo_aplicado,
-         p.oid is not null and md5(p.prosrc) is not distinct from f.md5_original as cuerpo_original,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_aplicada
+           as cuerpo_aplicado,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10)))
+           is not distinct from f.md5_original as cuerpo_original,
          p.oid is not null and p.prosecdef and p.proconfig = array['search_path=""']
            and p.proowner = (select oid from dueno) as seguridad_ok
   from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
@@ -94,10 +98,8 @@ c as (
     (select bool_and(cuerpo_aplicado) from ef) as cuerpos_ok,
     (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
     (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
-    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|
-objects|gsb_publicas_retirables_borrado|d|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|
-objects|gsb_publicas_retirables_lectura|r|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|' as politicas_aplicadas,
-    (select todas from politicas) = 'objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|' as politicas_base,
+    (select todas from politicas) = array_to_string(array['objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|', 'objects|gsb_publicas_retirables_borrado|d|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|', 'objects|gsb_publicas_retirables_lectura|r|true|authenticated|bucket_id=''fotos-publicas''::textandes_moderadorandfoto_publica_retirablename|'], chr(10)) as politicas_aplicadas,
+    (select todas from politicas) = array_to_string(array['objects|gsb_cuarentena_lectura_equipo|r|true|authenticated|bucket_id=''fotos-cuarentena''::textandes_moderador|'], chr(10)) as politicas_base,
     (select nuevas from politicas) as politicas_nuevas,
     coalesce((select public from storage.buckets where id = 'fotos-publicas'), false)
       and not coalesce((select public from storage.buckets where id = 'fotos-cuarentena'), true) as buckets_ok,

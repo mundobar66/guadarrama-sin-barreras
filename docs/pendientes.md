@@ -58,21 +58,26 @@ declara conformidad con WCAG 2.2 AA**.
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
 - **P-28** Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
-  `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICADO en el
-  servidor**: los ajustes públicos de Auth no muestran este valor. Work debe confirmarlo en el panel.
-- **P-29** (GSB-065) Ajustes manuales de Supabase Auth: URL de redirección `/gestion/activar/` y
-  plantillas «Invite user» y «Reset password» con `token_hash`
-  (`docs/configuracion-auth-supabase.md`). **Funcionalmente resuelto (GSB-068):** recuperación,
-  contraseña, alta de TOTP (renovada por recarga tras exponerse la clave sin verificar, GSB-067) y
-  acceso de administración verificados visualmente en producción el 05/12/2026. **Queda por
-  confirmar** que las plantillas usan `token_hash` y que la URL de redirección está en la lista
-  permitida. Sin ellas también funciona (lo cubre la redirección desde la portada), pero los
-  analizadores de correo podrían consumir los enlaces.
+  `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICABLE**
+  (Work, GSB-083): el panel no muestra el valor efectivo del servidor. Mitigación vigente: la web
+  exige 12 caracteres en la activación y la recuperación. Solución preparada en
+  `docs/autenticacion-pendientes.md`; requiere decisión expresa.
+- **P-29** (GSB-065) Ajustes manuales de Supabase Auth. **Revisado por Work (GSB-083):**
+  - URL de redirección exacta `/gestion/activar/`: **confirmada**;
+  - TOTP activado, límite AAL1 de 15 min y registro público desactivado: **confirmados**;
+  - plantillas «Invite user» y «Reset password»: **siguen las predeterminadas** (`ConfirmationURL`,
+    sin `token_hash`). Funcionan (redirección desde la portada), pero los analizadores de correo
+    pueden consumir el enlace de un solo uso;
+  - SMTP personalizado **desactivado**: el correo predeterminado de Supabase solo llega a miembros
+    de la organización y tiene un límite bajo (afecta a P-31);
+  - «Secure password change» y «Require current password» **desactivados**.
+    Soluciones preparadas, sin aplicar, en `docs/autenticacion-pendientes.md`.
 - **P-30** ~~Confirmación antes de publicar~~ **Implementado y publicado (PR #8, fusionada por GSB-075; despliegue `6e809c7` verificado).**
   «Publicar» y «Publicar sin fotografías» abren un paso de confirmación en el que hay que escribir
   el código de la incidencia; «Cancelar» no envía nada. Pruebas e2e en `tests/e2e/gestion.spec.ts`.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
-  el TOTP o el acceso al correo bloquea la moderación.
+  el TOTP o el acceso al correo bloquea la moderación. Bloqueo añadido (GSB-083): sin SMTP
+  personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
@@ -81,22 +86,17 @@ declara conformidad con WCAG 2.2 AA**.
 - **Rechazo de las incidencias técnicas** (GSB-073): hecho por Work el 05/12/2026.
   `GSB-2026-000001` está verificada desde fuera como «rechazada»; `000002` consta por la evidencia
   de Work.
-- **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
-  plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
-  Requiere autorización y datos de prueba claramente marcados, nunca publicados.
-  **En curso (autorizada por GSB-075):**
+- **P-33** (GSB-068) ~~Prueba real de extremo a extremo~~ **Cerrada por GSB-083 solo para el
+  recorrido envío → recepción → moderación → rechazo → seguimiento.**
   1. Envío desde la web publicada el 05/12/2026: VERIFICADO, recibo `GSB-2026-000003`
      («PRUEBA P-33 - NO PUBLICAR»), con 1 de 1 fotografía y sin errores.
-  2. Recepción: VERIFICADA. El seguimiento con el código privado muestra «pendiente_revision»;
-     hay 0 incidencias públicas y `fotos-publicas` está vacío.
-  3. Moderación y **rechazo** en el panel: hecho fuera de esta sesión. El cambio quedó registrado
-     el 05/12/2026 a las 13:55:42 UTC, después del despliegue de la PR #8. No consta quién lo hizo
-     ni el aviso que mostró el panel.
-  4. Seguimiento final: VERIFICADO desde fuera (14:03 UTC). Estado «rechazada», no visible en el
-     mapa, 0 incidencias públicas. NO VERIFICADO que su foto quede rechazada: lo mostrará la
-     fila 10 de la consulta 08.
-     Recorrido de rechazo completo de extremo a extremo. Falta que la dirección decida si cierra
-     P-33.
+  2. Recepción: VERIFICADA (seguimiento «pendiente_revision»; 0 públicas; `fotos-publicas` vacío).
+  3. Moderación: **Work** la realizó en el panel. Rechazo registrado el 05/12/2026 a las
+     13:55:42 UTC, con la foto rechazada y el comentario registrado (confirmado por Work).
+  4. Seguimiento final: VERIFICADO desde fuera (14:03 UTC): «rechazada». Work confirma bandeja
+     vacía, 0 incidencias publicadas y 0 archivos en `fotos-publicas`.
+     **No cubre** la publicación ni la retirada: la publicación no se prueba con datos ficticios y
+     el borrado real de archivos queda para P-36.
 - **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073).** Panel
   publicado (PR #8); la capa de base de datos está pendiente de aplicar en producción (P-35). Doble protección:
   1. Panel: «Rechazar» la incidencia rechaza antes sus fotos pendientes (motivo «Incidencia
@@ -105,10 +105,11 @@ declara conformidad con WCAG 2.2 AA**.
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
 - **P-35** (GSB-073, revisado en GSB-078) **Aplicar en producción** la migración `20261205100000`
-  con `supabase/manual/07-p34-y-retirada.sql` **versión 2**. Procedimiento completo, recuperación y
+  con `supabase/manual/07-p34-y-retirada.sql` **versión 3** (GSB-089: la v2 daba `INESPERADO` en producción por los finales de línea CRLF de la función original, GSB-086/088). Procedimiento completo, recuperación y
   reversión en `docs/procedimiento-sql-07.md`: primero la consulta de solo lectura 08 (debe decir
   `NO APLICADA`), después 07 y después 08 otra vez (`APLICADA`). GSB-078 ordena **no ejecutarlo
-  todavía**. Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
+  todavía**; GSB-083 lo desbloquea tras fusionar la PR #9 (`415bdac`, SHA-256 comprobados en
+  `main`). Lo ejecuta Work, porque este entorno no tiene acceso a la base de producción.
   Verificado en local (16 escenarios de base de datos) y sobre PostgreSQL, Auth y Storage reales de
   Supabase en contenedores (16/16).
 - **P-36** (GSB-073) **Borrado real de archivos de `fotos-publicas`.** **VERIFICADO en local con el
@@ -118,9 +119,10 @@ declara conformidad con WCAG 2.2 AA**.
   - moderación con aal2 borra el archivo de una foto rechazada;
   - administración borra el de una publicación retirada;
   - después el archivo deja de ser accesible por URL.
-    **Pendiente en producción:** prueba controlada con un envío de prueba nuevo, que requiere
-    autorización (`docs/procedimiento-sql-07.md` §5), tras aplicar 07. `GSB-2026-000003` ya está
-    rechazada y no sirve.
+    **Pendiente en producción, autorizada por GSB-083:** prueba controlada con un envío nuevo
+    «PRUEBA P-36 - NO PUBLICAR» (`docs/procedimiento-sql-07.md` §5), **solo después** de que Work
+    confirme 07 v3 aplicada (08 = `APLICADA`). Work coordina la aprobación de la foto y el rechazo.
+    No se publica.
 - **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
   (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
   desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.

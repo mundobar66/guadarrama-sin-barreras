@@ -24,3 +24,6 @@ blob-report/
 
 # Copias de entrega para descarga (duplicados de archivos versionados)
 entregables/
+
+# Copias de trabajo locales de agentes de Claude Code
+.claude/
