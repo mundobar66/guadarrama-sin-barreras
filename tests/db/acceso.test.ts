@@ -27,6 +27,7 @@ const TABLAS_GSB = [
   'historial_estados',
   'intentos_seguimiento',
   'envios_recientes',
+  'fotos_rechazo_cierre',
 ];
 
 const FUNCIONES_EQUIPO = [
