@@ -3,6 +3,9 @@
 Destinataria: la cuenta de administración de VXG (`secretariageneralvxg@gmail.com`).
 Dirección del panel: <https://mundobar66.github.io/guadarrama-sin-barreras/gestion/>
 
+> **Estado (GSB-068, 05/12/2026):** pasos 0 y 1 completados en producción por la persona titular
+> (contraseña, TOTP y acceso con rol `administrador`). El paso 2 requiere autorización expresa.
+
 ## Antes de empezar (requisitos técnicos)
 
 1. La cuenta existe en Supabase Auth. Está creada por invitación y **todavía no tiene
@@ -62,10 +65,13 @@ Para cada una, en «Incidencias pendientes de revisión»:
    «Prueba técnica, no es una barrera real» y pulsar **Rechazar** (el de la fotografía).
 3. En «Comentario de la decisión», escribir
    «PRUEBA técnica del lanzamiento. No es una barrera real.»
-4. Pulsar **Rechazar** (el botón de la incidencia, **no** «Publicar»).
+4. Pulsar **Rechazar**: el botón blanco de la incidencia, en el recuadro azul, a la **derecha**
+   de «Publicar sin fotografías». **Nunca** el botón azul de la izquierda: tras rechazar la foto,
+   «Publicar sin fotografías» queda habilitado y **no pide confirmación** (P-30).
 5. Comprobar el aviso «Incidencia GSB-2026-00000N rechazada.» y que desaparece de la bandeja.
 
-Las fotografías rechazadas se eliminan a los 30 días con la purga diaria.
+Las fotografías rechazadas se eliminarán con la purga diaria a los 30 días **solo cuando VXG
+apruebe ese plazo** (P-25). Mientras tanto, se conservan en la cuarentena privada.
 
 ## 3. Comprobación posterior
 
