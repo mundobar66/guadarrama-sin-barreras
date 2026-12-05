@@ -68,30 +68,38 @@ declara conformidad con WCAG 2.2 AA**.
   confirmar** que las plantillas usan `token_hash` y que la URL de redirección está en la lista
   permitida. Sin ellas también funciona (lo cubre la redirección desde la portada), pero los
   analizadores de correo podrían consumir los enlaces.
-- **P-30** ~~Confirmación antes de publicar~~ **Implementado (GSB-073, pendiente de fusión).**
+- **P-30** ~~Confirmación antes de publicar~~ **Implementado y publicado (PR #8, fusionada por GSB-075; despliegue `6e809c7` verificado).**
   «Publicar» y «Publicar sin fotografías» abren un paso de confirmación en el que hay que escribir
   el código de la incidencia; «Cancelar» no envía nada. Pruebas e2e en `tests/e2e/gestion.spec.ts`.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
-  Supabase, con autorización expresa. Hacen falta una copia de seguridad cifrada de la base de
-  KeePassXC y, preferiblemente, el TOTP separado de la contraseña.
+  Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
+  apertura comprobada** (declaración de la persona titular, GSB-075; no verificable desde aquí).
+  Queda como recomendación separar el TOTP de la contraseña.
 - **Rechazo de las incidencias técnicas** (GSB-073): hecho por Work el 05/12/2026.
   `GSB-2026-000001` está verificada desde fuera como «rechazada»; `000002` consta por la evidencia
   de Work.
 - **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
   plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
   Requiere autorización y datos de prueba claramente marcados, nunca publicados.
-- **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073),
-  pendiente de fusión y de aplicar en producción.** Doble protección:
+  **En curso (autorizada por GSB-075):**
+  1. Envío desde la web publicada el 05/12/2026: VERIFICADO, recibo `GSB-2026-000003`
+     («PRUEBA P-33 - NO PUBLICAR»), con 1 de 1 fotografía y sin errores.
+  2. Recepción: VERIFICADA. El seguimiento con el código privado muestra «pendiente_revision»;
+     hay 0 incidencias públicas y `fotos-publicas` está vacío.
+  3. Moderación y **rechazo** en el panel (titular, con TOTP): PENDIENTE.
+  4. Seguimiento final («rechazada») y comprobación de que la foto queda rechazada: PENDIENTE.
+- **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073).** Panel
+  publicado (PR #8); la capa de base de datos está pendiente de aplicar en producción (P-35). Doble protección:
   1. Panel: «Rechazar» la incidencia rechaza antes sus fotos pendientes (motivo «Incidencia
      rechazada: …») y retira del almacenamiento público las fotos ya aprobadas.
   2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
      aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
      casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
 - **P-35** (GSB-073) **Aplicar en producción** `supabase/manual/07-p34-y-retirada.sql` (SQL Editor,
-  una vez, todo o nada; resultado esperado 13 filas «OK»). Requiere autorización expresa. Ensayado
+  una vez, todo o nada; resultado esperado 13 filas «OK»). Autorizado por GSB-075. **Bloqueado:** este entorno no tiene acceso a la base de producción; lo ejecuta Work. Ensayado
   en local sobre una copia con la huella simulada: 13/13 «OK», idempotente y aborta con otra huella.
   Mientras no se aplique, el panel funciona igual que antes salvo la retirada, que avisa de que
   falta la migración.
