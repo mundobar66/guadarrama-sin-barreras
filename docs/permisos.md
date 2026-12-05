@@ -27,6 +27,7 @@ Los roles se comprueban **en cada llamada contra la tabla**, no contra el JWT, a
 | `api.verificar_historial`                                                                                   |  ❌  |         ❌          |    ✅     |      ✅       |    —     |
 | `api.asignar_rol` / `api.revocar_rol` (nunca sobre uno mismo)                                               |  ❌  |         ❌          |    ❌     |      ✅       |    —     |
 | `api.actualizar_configuracion` (salvo la sal)                                                               |  ❌  |         ❌          |    ❌     |      ✅       |    —     |
+| `api.retirar_publicacion` (aal2, motivo; historial y auditoría; ADR-0020)                                   |  ❌  |         ❌          |    ❌     |      ✅       |    —     |
 | `gsb.registrar_incidencia`, `gsb.registrar_foto`, `gsb.marcar_foto_procesada`, `gsb.purgar_datos_caducados` |  ❌  |         ❌          |    ❌     |      ❌       |    ✅    |
 
 ## Tablas (acceso directo)
@@ -53,3 +54,9 @@ sobre ninguna tabla de `gsb`. Toda escritura pasa por las funciones anteriores.
 | `fotos-publicas` (público por URL) | lectura por URL, sin listado |        ídem         |          ídem           |   todo   |
 
 Subir, modificar o borrar objetos: **solo el servidor**, en los dos buckets.
+
+## Almacenamiento: retirada de archivos públicos (GSB-073)
+
+El equipo (moderación o administración, con aal2) puede leer y borrar de `fotos-publicas` **solo**
+los objetos cuya foto está rechazada y no la usa ninguna otra foto (`gsb.foto_publica_retirable`).
+Las fotos publicadas no se pueden borrar desde la web.

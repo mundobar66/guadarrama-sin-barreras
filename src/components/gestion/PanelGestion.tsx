@@ -1,8 +1,18 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MENSAJE_RECUPERACION_ENVIADA, mensajeErrorAcceso } from '@/lib/gestion/acceso';
 import { crearClienteGestion, urlActivacion } from '@/lib/gestion/cliente';
+import {
+  COMENTARIO_MIN,
+  ESTADOS_PUBLICOS,
+  MOTIVO_RETIRADA_MIN,
+  codigoConfirmado,
+  esFuncionInexistente,
+  nombreEstado,
+  rutasPublicas,
+} from '@/lib/gestion/moderacion';
 import { nombreCategoria } from '@/lib/incidencias/catalogos';
 import { fechaLegible } from '@/lib/incidencias/formato';
 
@@ -18,6 +28,8 @@ import { fechaLegible } from '@/lib/incidencias/formato';
 type Pendiente = {
   id: string;
   codigo_publico: string;
+  estado?: string;
+  actualizada_en?: string;
   titulo: string;
   descripcion: string;
   lat: number;
@@ -58,6 +70,26 @@ function cliente() {
   clienteUnico ??= crearClienteGestion();
   return clienteUnico;
 }
+
+/**
+ * Borra de «fotos-publicas» los archivos que ya no deben ser públicos (P-34 y retirada). La base
+ * de datos solo lo permite si la foto está rechazada (migración 20261205100000). Devuelve las
+ * rutas que NO se han podido borrar.
+ */
+async function retirarArchivosPublicos(rutas: string[]): Promise<string[]> {
+  if (rutas.length === 0) return [];
+  const { data } = await cliente().storage.from('fotos-publicas').remove(rutas);
+  const borradas = new Set((data ?? []).map((o) => o.name));
+  return rutas.filter((r) => !borradas.has(r));
+}
+
+const avisoArchivos = (pendientes: string[]) =>
+  pendientes.length === 0
+    ? ''
+    : ` Atención: no se han podido retirar ${pendientes.length} archivo(s) del almacenamiento público; avisa a la administración técnica.`;
+
+const MENSAJE_SIN_MIGRACION =
+  'La retirada todavía no está disponible en el servidor: falta aplicar la migración 20261205100000 (P-34 y retirada).';
 
 export default function PanelGestion() {
   const [fase, setFase] = useState<Fase>({ tipo: 'cargando' });
@@ -398,30 +430,39 @@ function Bandeja({
   setAviso: (t: string) => void;
   salir: () => void;
 }) {
+  const [vista, setVista] = useState<'pendientes' | 'publicadas'>('pendientes');
   const [lista, setLista] = useState<Pendiente[] | null>(null);
   const [version, setVersion] = useState(0);
+  const esAdmin = rol === 'administrador';
 
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const { data, error } = await cliente().rpc('bandeja_moderacion', {
-        p_estado: 'pendiente_revision',
-        p_limite: 100,
-      });
-      if (vivo) setLista(error ? [] : ((data as Pendiente[]) ?? []));
+      const estados = vista === 'pendientes' ? ['pendiente_revision'] : [...ESTADOS_PUBLICOS];
+      const respuestas = await Promise.all(
+        estados.map((e) => cliente().rpc('bandeja_moderacion', { p_estado: e, p_limite: 100 })),
+      );
+      const filas = respuestas.flatMap((r) => (r.error ? [] : ((r.data as Pendiente[]) ?? [])));
+      if (vivo) setLista(filas);
     })();
     return () => {
       vivo = false;
     };
-  }, [version]);
+  }, [version, vista]);
 
   const recargar = () => setVersion((v) => v + 1);
+  const cambiarVista = (v: 'pendientes' | 'publicadas') => {
+    if (v === vista) return;
+    setLista(null);
+    setAviso('');
+    setVista(v);
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-azul-900">
-          Incidencias pendientes de revisión
+          {vista === 'pendientes' ? 'Incidencias pendientes de revisión' : 'Incidencias publicadas'}
         </h2>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="boton boton-secundario" onClick={recargar}>
@@ -432,28 +473,197 @@ function Bandeja({
           </button>
         </div>
       </div>
-      <p className="text-tinta-suave">Rol: {rol}. Nada se publica sin tu decisión.</p>
+      {esAdmin ? (
+        <nav aria-label="Listas del panel" className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="boton boton-secundario"
+            aria-pressed={vista === 'pendientes'}
+            onClick={() => cambiarVista('pendientes')}
+          >
+            Pendientes de revisión
+          </button>
+          <button
+            type="button"
+            className="boton boton-secundario"
+            aria-pressed={vista === 'publicadas'}
+            onClick={() => cambiarVista('publicadas')}
+          >
+            Publicadas
+          </button>
+        </nav>
+      ) : null}
+      <p className="text-tinta-suave">
+        Rol: {rol}.{' '}
+        {vista === 'pendientes'
+          ? 'Nada se publica sin tu decisión.'
+          : 'Retirar una publicación es excepcional y queda registrado a tu nombre.'}
+      </p>
       {alertas}
       {lista === null ? (
         <p role="status">Cargando…</p>
       ) : lista.length === 0 ? (
-        <p>No hay incidencias pendientes.</p>
+        <p>
+          {vista === 'pendientes'
+            ? 'No hay incidencias pendientes.'
+            : 'No hay incidencias publicadas.'}
+        </p>
       ) : (
         <ol className="space-y-8">
           {lista.map((inc) => (
             <li key={inc.id}>
-              <FichaModeracion
-                inc={inc}
-                ocupado={ocupado}
-                ejecutar={ejecutar}
-                setAviso={setAviso}
-                alTerminar={recargar}
-              />
+              {vista === 'pendientes' ? (
+                <FichaModeracion
+                  inc={inc}
+                  ocupado={ocupado}
+                  ejecutar={ejecutar}
+                  setAviso={setAviso}
+                  alTerminar={recargar}
+                />
+              ) : (
+                <FichaPublicada
+                  inc={inc}
+                  ocupado={ocupado}
+                  ejecutar={ejecutar}
+                  setAviso={setAviso}
+                  alTerminar={recargar}
+                />
+              )}
             </li>
           ))}
         </ol>
       )}
     </div>
+  );
+}
+
+function FichaPublicada({
+  inc,
+  ocupado,
+  ejecutar,
+  setAviso,
+  alTerminar,
+}: {
+  inc: Pendiente;
+  ocupado: boolean;
+  ejecutar: (fn: () => Promise<void>) => Promise<void>;
+  setAviso: (t: string) => void;
+  alTerminar: () => void;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const campoMotivo = useRef<HTMLInputElement>(null);
+  const idBase = `pub-${inc.id}`;
+  const lista =
+    motivo.trim().length >= MOTIVO_RETIRADA_MIN && codigoConfirmado(codigo, inc.codigo_publico);
+
+  useEffect(() => {
+    if (abierta) campoMotivo.current?.focus();
+  }, [abierta]);
+
+  return (
+    <article aria-labelledby={`${idBase}-t`} className="rounded-lg border-2 border-borde-suave p-4">
+      <h3 id={`${idBase}-t`} className="text-xl font-bold text-azul-900">
+        {inc.titulo}
+      </h3>
+      <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+        <dt className="font-semibold">Código</dt>
+        <dd>{inc.codigo_publico}</dd>
+        <dt className="font-semibold">Estado</dt>
+        <dd>{nombreEstado(inc.estado ?? 'publicada')}</dd>
+        <dt className="font-semibold">Recibida</dt>
+        <dd>{fechaLegible(inc.creada_en)}</dd>
+      </dl>
+      <p className="mt-2">
+        <Link href={`/incidencia/?id=${encodeURIComponent(inc.codigo_publico)}`}>
+          Ver la ficha pública<span className="sr-only"> de {inc.codigo_publico}</span>
+        </Link>
+      </p>
+      {!abierta ? (
+        <button
+          type="button"
+          className="boton boton-secundario mt-3"
+          onClick={() => setAbierta(true)}
+        >
+          Retirar de la publicación<span className="sr-only"> {inc.codigo_publico}</span>
+        </button>
+      ) : (
+        <fieldset className="mt-4 space-y-3 rounded-md border-2 border-error-texto p-3">
+          <legend className="px-1 font-bold">Retirar {inc.codigo_publico} de la publicación</legend>
+          <p>
+            La incidencia dejará de verse en el mapa y en el listado, sus fotografías se retirarán
+            del almacenamiento público y quedará como «rechazada». La retirada queda registrada a tu
+            nombre, con el motivo, en el historial y en la auditoría.
+          </p>
+          <div>
+            <label htmlFor={`${idBase}-motivo`} className="font-semibold">
+              Motivo de la retirada (mínimo {MOTIVO_RETIRADA_MIN} caracteres)
+            </label>
+            <input
+              ref={campoMotivo}
+              id={`${idBase}-motivo`}
+              className={claseCampo}
+              value={motivo}
+              maxLength={900}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${idBase}-codigo`} className="font-semibold">
+              Para confirmar, escribe el código {inc.codigo_publico}
+            </label>
+            <input
+              id={`${idBase}-codigo`}
+              className={claseCampo}
+              value={codigo}
+              autoComplete="off"
+              onChange={(e) => setCodigo(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="boton boton-primario"
+              disabled={ocupado || !lista}
+              onClick={() =>
+                void ejecutar(async () => {
+                  const { data, error } = await cliente().rpc('retirar_publicacion', {
+                    p_incidencia: inc.id,
+                    p_motivo: motivo.trim(),
+                  });
+                  if (error) {
+                    if (esFuncionInexistente(error)) throw new Error(MENSAJE_SIN_MIGRACION);
+                    throw error;
+                  }
+                  const rutas = ((data as { ruta_publica: string }[] | null) ?? []).map(
+                    (f) => f.ruta_publica,
+                  );
+                  const fallidas = await retirarArchivosPublicos(rutas);
+                  setAviso(
+                    `Incidencia ${inc.codigo_publico} retirada de la publicación.${avisoArchivos(fallidas)}`,
+                  );
+                  alTerminar();
+                })
+              }
+            >
+              Confirmar la retirada
+            </button>
+            <button
+              type="button"
+              className="boton boton-secundario"
+              onClick={() => {
+                setAbierta(false);
+                setMotivo('');
+                setCodigo('');
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </fieldset>
+      )}
+    </article>
   );
 }
 
@@ -476,7 +686,19 @@ function FichaModeracion({
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [version, setVersion] = useState(0);
   const [comentario, setComentario] = useState('');
+  const [confirmando, setConfirmando] = useState(false);
+  const [codigoEscrito, setCodigoEscrito] = useState('');
+  const campoConfirmacion = useRef<HTMLInputElement>(null);
   const idBase = `inc-${inc.id}`;
+
+  useEffect(() => {
+    if (confirmando) campoConfirmacion.current?.focus();
+  }, [confirmando]);
+
+  const cancelarConfirmacion = () => {
+    setConfirmando(false);
+    setCodigoEscrito('');
+  };
 
   useEffect(() => {
     let vivo = true;
@@ -611,57 +833,116 @@ function FichaModeracion({
         ) : pendientes > 0 ? (
           <p>Modera primero las fotografías pendientes.</p>
         ) : null}
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="boton boton-primario"
-            disabled={
-              ocupado || fotosCargadas !== true || pendientes > 0 || comentario.trim().length < 3
-            }
-            onClick={() =>
-              void ejecutar(async () => {
-                const sb = cliente();
-                if (necesitaSinFoto) {
-                  const { error } = await sb.rpc('marcar_sin_foto', {
+        {confirmando ? (
+          <fieldset className="space-y-3 rounded-md border-2 border-azul-700 bg-blanco p-3">
+            <legend className="px-1 font-bold">
+              Confirmar la publicación de {inc.codigo_publico}
+            </legend>
+            <p>
+              La incidencia aparecerá en el mapa público
+              {necesitaSinFoto ? ' sin fotografías' : ' con sus fotografías aprobadas'}. Después
+              solo la administración podrá retirarla, y quedará registrado.
+            </p>
+            <div>
+              <label htmlFor={`${idBase}-conf`} className="font-semibold">
+                Para confirmar, escribe el código {inc.codigo_publico}
+              </label>
+              <input
+                ref={campoConfirmacion}
+                id={`${idBase}-conf`}
+                className={claseCampo}
+                value={codigoEscrito}
+                autoComplete="off"
+                onChange={(e) => setCodigoEscrito(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="boton boton-primario"
+                disabled={ocupado || !codigoConfirmado(codigoEscrito, inc.codigo_publico)}
+                onClick={() =>
+                  void ejecutar(async () => {
+                    const sb = cliente();
+                    if (necesitaSinFoto) {
+                      const { error } = await sb.rpc('marcar_sin_foto', {
+                        p_incidencia: inc.id,
+                        p_motivo: 'Publicada sin fotografías aprobadas',
+                      });
+                      if (error) throw error;
+                    }
+                    const { error } = await sb.rpc('cambiar_estado', {
+                      p_incidencia: inc.id,
+                      p_estado: 'publicada',
+                      p_comentario: comentario.trim(),
+                    });
+                    if (error) throw error;
+                    setAviso(`Incidencia ${inc.codigo_publico} publicada en el mapa.`);
+                    alTerminar();
+                  })
+                }
+              >
+                Confirmar la publicación
+              </button>
+              <button
+                type="button"
+                className="boton boton-secundario"
+                onClick={cancelarConfirmacion}
+              >
+                Cancelar
+              </button>
+            </div>
+          </fieldset>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="boton boton-primario"
+              disabled={
+                ocupado ||
+                fotosCargadas !== true ||
+                pendientes > 0 ||
+                comentario.trim().length < COMENTARIO_MIN
+              }
+              onClick={() => setConfirmando(true)}
+            >
+              {necesitaSinFoto ? 'Publicar sin fotografías' : 'Publicar'}{' '}
+              <span className="sr-only">la incidencia {inc.codigo_publico}</span>
+            </button>
+            <button
+              type="button"
+              className="boton boton-secundario"
+              disabled={ocupado || comentario.trim().length < COMENTARIO_MIN}
+              onClick={() =>
+                void ejecutar(async () => {
+                  const sb = cliente();
+                  const motivo = `Incidencia rechazada: ${comentario.trim()}`.slice(0, 1000);
+                  // P-34: ninguna foto queda pendiente sin poder moderarse.
+                  for (const f of fotos.filter((x) => x.estado_moderacion === 'pendiente')) {
+                    const { error } = await sb.rpc('moderar_foto', {
+                      p_foto: f.id,
+                      p_decision: 'rechazada',
+                      p_motivo: motivo,
+                    });
+                    if (error) throw error;
+                  }
+                  const { error } = await sb.rpc('cambiar_estado', {
                     p_incidencia: inc.id,
-                    p_motivo: 'Publicada sin fotografías aprobadas',
+                    p_estado: 'rechazada',
+                    p_comentario: comentario.trim(),
                   });
                   if (error) throw error;
-                }
-                const { error } = await sb.rpc('cambiar_estado', {
-                  p_incidencia: inc.id,
-                  p_estado: 'publicada',
-                  p_comentario: comentario.trim(),
-                });
-                if (error) throw error;
-                setAviso(`Incidencia ${inc.codigo_publico} publicada en el mapa.`);
-                alTerminar();
-              })
-            }
-          >
-            {necesitaSinFoto ? 'Publicar sin fotografías' : 'Publicar'}{' '}
-            <span className="sr-only">la incidencia {inc.codigo_publico}</span>
-          </button>
-          <button
-            type="button"
-            className="boton boton-secundario"
-            disabled={ocupado || comentario.trim().length < 3}
-            onClick={() =>
-              void ejecutar(async () => {
-                const { error } = await cliente().rpc('cambiar_estado', {
-                  p_incidencia: inc.id,
-                  p_estado: 'rechazada',
-                  p_comentario: comentario.trim(),
-                });
-                if (error) throw error;
-                setAviso(`Incidencia ${inc.codigo_publico} rechazada.`);
-                alTerminar();
-              })
-            }
-          >
-            Rechazar <span className="sr-only">la incidencia {inc.codigo_publico}</span>
-          </button>
-        </div>
+                  // Las fotos ya aprobadas se copiaron al almacenamiento público: se retiran.
+                  const fallidas = await retirarArchivosPublicos(rutasPublicas(fotos));
+                  setAviso(`Incidencia ${inc.codigo_publico} rechazada.${avisoArchivos(fallidas)}`);
+                  alTerminar();
+                })
+              }
+            >
+              Rechazar <span className="sr-only">la incidencia {inc.codigo_publico}</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

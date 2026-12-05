@@ -21,5 +21,6 @@
 | [0017](ADR-0017-datos-de-prueba-en-e2e.md)             | Datos de prueba solo en e2e, mediante interceptación                        | Propuesta (F2)                    |
 | [0018](ADR-0018-lanzamiento-f3.md)                     | Lanzamiento mínimo de la F3                                                 | Propuesta (F3)                    |
 | [0019](ADR-0019-activacion-cuenta-equipo.md)           | Activación de la cuenta del equipo y recuperación de la contraseña          | Propuesta (GSB-065)               |
+| [0020](ADR-0020-confirmacion-retirada-y-fotos.md)      | Confirmación de publicación, fotos de incidencias cerradas y retirada       | Propuesta (GSB-073)               |
 
 Formato: contexto → decisión → consecuencias. Las decisiones nuevas se añaden con el siguiente número.

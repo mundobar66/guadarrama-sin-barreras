@@ -68,10 +68,9 @@ declara conformidad con WCAG 2.2 AA**.
   confirmar** que las plantillas usan `token_hash` y que la URL de redirección está en la lista
   permitida. Sin ellas también funciona (lo cubre la redirección desde la portada), pero los
   analizadores de correo podrían consumir los enlaces.
-- **P-30** (GSB-068) **Confirmación antes de publicar.** En la ficha, «Publicar» o «Publicar sin
-  fotografías» está junto a «Rechazar» y no pide confirmación. Una publicación no se puede
-  retirar. Mejora recomendada antes de moderar incidencias reales: diálogo de confirmación con el
-  código de la incidencia. Requiere PR y autorización.
+- **P-30** ~~Confirmación antes de publicar~~ **Implementado (GSB-073, pendiente de fusión).**
+  «Publicar» y «Publicar sin fotografías» abren un paso de confirmación en el que hay que escribir
+  el código de la incidencia; «Cancelar» no envía nada. Pruebas e2e en `tests/e2e/gestion.spec.ts`.
 - **P-31** (GSB-068) **Segundo administrador** (docs/seguridad.md §3). Con una sola cuenta, perder
   el TOTP o el acceso al correo bloquea la moderación.
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
@@ -84,6 +83,25 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-33** (GSB-068) **Prueba real de extremo a extremo** antes de declarar operativa la
   plataforma: envío desde la web → recepción → moderación → publicación o rechazo → seguimiento.
   Requiere autorización y datos de prueba claramente marcados, nunca publicados.
-- **P-34** (GSB-068) Una foto pendiente de una incidencia rechazada queda en cuarentena sin poder
-  moderarse desde el panel, porque la bandeja solo muestra incidencias pendientes. Por eso, rechazar
-  primero las fotos y después la incidencia (guía de moderación §2).
+- **P-34** ~~Fotos pendientes sin moderar en incidencias rechazadas~~ **Corregido (GSB-073),
+  pendiente de fusión y de aplicar en producción.** Doble protección:
+  1. Panel: «Rechazar» la incidencia rechaza antes sus fotos pendientes (motivo «Incidencia
+     rechazada: …») y retira del almacenamiento público las fotos ya aprobadas.
+  2. Base de datos (migración `20261205100000`): un disparador rechaza las fotos pendientes o
+     aprobadas al pasar la incidencia a «rechazada» o «duplicada», y la migración **regulariza** los
+     casos anteriores (p. ej. las fotos de GSB-2026-000001 y 000002), con auditoría por foto.
+- **P-35** (GSB-073) **Aplicar en producción** `supabase/manual/07-p34-y-retirada.sql` (SQL Editor,
+  una vez, todo o nada; resultado esperado 13 filas «OK»). Requiere autorización expresa. Ensayado
+  en local sobre una copia con la huella simulada: 13/13 «OK», idempotente y aborta con otra huella.
+  Mientras no se aplique, el panel funciona igual que antes salvo la retirada, que avisa de que
+  falta la migración.
+- **P-36** (GSB-073) **Retirada de una publicación** (`api.retirar_publicacion`, ADR-0020): solo
+  administración con MFA, motivo de al menos 10 caracteres y código de confirmación; queda en el
+  historial y en la auditoría. **NO VERIFICADO** en producción el borrado real de archivos de
+  `fotos-publicas` con las nuevas políticas (el almacenamiento local es una emulación). Si falla, el
+  panel lo avisa y los archivos se pueden borrar a mano desde Storage.
+- **P-37** (GSB-073) Limitación conocida: si una incidencia rechazada se reabre
+  (`rechazada → pendiente_revision`), sus fotos siguen rechazadas y no se pueden volver a aprobar
+  desde el panel. Habría que pedir fotos nuevas. Mejora futura si se necesita.
+- **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
+  Pendiente de que la dirección facilite su contenido.
