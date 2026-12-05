@@ -75,6 +75,10 @@ test('envía una incidencia de PRUEBA con el centro del mapa y una foto, y muest
   await expect(page.getByRole('heading', { name: /Incidencia recibida/ })).toBeFocused();
   await expect(page.getByTestId('codigo-seguimiento')).toHaveText('PRUEBA-AAAA-BBBB');
   await expect(recibo).toContainText('Fotografías recibidas: 1 de 1');
+  await expect(recibo.getByRole('link', { name: 'Consultar mi incidencia' })).toHaveAttribute(
+    'href',
+    /\/seguimiento\/$/,
+  );
 
   expect(cuerpo).toContain('"categorias":["vados-rebajes"]');
   expect(cuerpo).toContain('"perfiles":["personas_mayores"]');

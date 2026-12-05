@@ -262,7 +262,8 @@ export function FormularioIncidencia() {
           </p>
           <p className="mt-2">
             Guárdalo ahora: <strong>solo se muestra esta vez</strong> y no lo podemos recuperar. Es
-            personal; no lo compartas.
+            personal; no lo compartas. Con él puedes ver el estado en{' '}
+            <Link href="/seguimiento/">Consultar mi incidencia</Link>.
           </p>
           <button
             type="button"

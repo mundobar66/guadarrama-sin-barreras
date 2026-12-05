@@ -31,8 +31,8 @@ export default function Proyecto() {
         comprobado.
       </p>
       <p>
-        Es una versión en desarrollo: algunas funciones, como la consulta del estado con el código
-        privado de seguimiento, todavía no están disponibles en la web.
+        Es una versión en desarrollo. Con el código privado de seguimiento puedes{' '}
+        <Link href="/seguimiento/">consultar el estado de tu incidencia</Link>.
       </p>
     </PaginaProvisional>
   );
