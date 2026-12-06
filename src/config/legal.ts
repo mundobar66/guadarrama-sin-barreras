@@ -39,13 +39,10 @@ export type DatosLegales = {
  * ni se marcan como aprobados sin confirmación expresa de la dirección.
  */
 /**
- * Textos PROPUESTOS de las bases jurídicas (GSB-116; ponderación en
- * docs/ponderacion-interes-legitimo.md). NO están en vigor: la recepción sigue cerrada mientras
- * `baseJuridicaGestion` y `baseJuridicaAbusos` sean `null`.
- *
- * Para abrir la recepción, SOLO tras la decisión expresa de VXG, se sustituyen esos dos `null` por
- * `BASES_JURIDICAS_PROPUESTAS.gestion` y `BASES_JURIDICAS_PROPUESTAS.abusos` (o por el texto que
- * VXG apruebe) en una PR revisada.
+ * Textos de las bases jurídicas (GSB-116; ponderación en docs/ponderacion-interes-legitimo.md).
+ * APERTURA (GSB-118): en vigor tras la aprobación expresa de VXG. Si VXG aprueba otra redacción,
+ * se sustituye aquí. La recepción vuelve a cerrarse poniendo `baseJuridicaGestion` o
+ * `baseJuridicaAbusos` a `null` y, en el servidor, borrando el secreto `GSB_RECEPCION`.
  */
 export const BASES_JURIDICAS_PROPUESTAS = {
   gestion:
@@ -60,8 +57,8 @@ const PENDIENTES: DatosLegales = {
   correoPrivacidad: 'secretariageneralvxg@gmail.com',
   domicilio: 'Calle Nuevo Guadarrama, 16, 4.º D, 28440 Guadarrama (Madrid)',
   nif: 'G88307038',
-  baseJuridicaGestion: null,
-  baseJuridicaAbusos: null,
+  baseJuridicaGestion: BASES_JURIDICAS_PROPUESTAS.gestion,
+  baseJuridicaAbusos: BASES_JURIDICAS_PROPUESTAS.abusos,
   conservacionContactosDias: 365,
   conservacionFotosRechazadasDias: 30,
   plazosProvisionales: true,

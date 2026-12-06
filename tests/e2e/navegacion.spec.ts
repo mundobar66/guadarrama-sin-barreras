@@ -13,15 +13,19 @@ test('puesta en servicio: sin franja de desarrollo y la portada se puede indexar
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
 });
 
-test('web publicada: recepción cerrada hasta confirmar las bases jurídicas (P-42)', async ({
+test('web publicada: recepción abierta con las bases jurídicas en vigor (GSB-118)', async ({
   page,
 }) => {
+  // Solo comprueba que el formulario se muestra: NUNCA envía nada (sin incidencias ficticias).
   test.skip(!EN_REMOTO, 'la compilación de pruebas inyecta bases jurídicas ficticias');
   await page.goto('comunicar/');
-  await expect(page.getByTestId('comunicar-no-disponible')).toContainText(
-    'Recepción temporalmente cerrada',
-  );
-  await expect(page.locator('form')).toHaveCount(0);
+  await expect(page.getByTestId('comunicar-no-disponible')).toHaveCount(0);
+  await expect(page.locator('form')).toHaveCount(1);
+  await page.goto('privacidad/');
+  const finalidad = page.getByRole('region', { name: 'Para qué se usan y con qué base jurídica' });
+  await expect(finalidad).toContainText('artículo 6.1.f del RGPD');
+  await expect(finalidad).toContainText('considerando 49');
+  await expect(finalidad.getByTestId('pendiente-vxg')).toHaveCount(0);
 });
 
 test('aviso legal con la identificación del titular (GSB-106)', async ({ page }) => {

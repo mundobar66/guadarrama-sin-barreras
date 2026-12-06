@@ -6,7 +6,10 @@ nuevas.
 
 ## Disponible
 
-- **Mapa y listado público**: hoy, sin ninguna incidencia publicada.
+- **Recepción de incidencias** (apertura GSB-118, con autorización expresa):
+  - formulario en `/comunicar/`, con las bases jurídicas aprobadas por VXG;
+  - en el servidor, el secreto `GSB_RECEPCION` = `abierta`.
+- **Mapa y listado público.**
 - **Fichas públicas.**
 - **Consulta del estado** con el código privado (`/seguimiento/`).
 - **Información pública:**
@@ -21,12 +24,11 @@ nuevas.
 
 ## Restricciones activas
 
-| Restricción                             | Motivo                                                                                     | Cómo se levanta                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| Recepción de incidencias nuevas cerrada | Bases jurídicas sin confirmar (art. 13 RGPD); el responsable es un partido político (P-42) | Pasos de «Apertura de la recepción», más abajo |
-| Sección «Equipo» retirada del panel     | P-40 (revocación cruzada simultánea)                                                       | Migración con bloqueo + autorización           |
-| Purga automática desactivada            | Plazos sin aprobar por VXG                                                                 | Aprobación expresa de los plazos               |
-| Copias de seguridad sin activar         | Faltan los secretos del entorno `copias-seguridad` (P-41)                                  | Pasos de `docs/copias-de-seguridad.md`         |
+| Restricción                         | Motivo                                                    | Cómo se levanta                        |
+| ----------------------------------- | --------------------------------------------------------- | -------------------------------------- |
+| Sección «Equipo» retirada del panel | P-40 (revocación cruzada simultánea)                      | Migración con bloqueo + autorización   |
+| Purga automática desactivada        | Plazos sin aprobar por VXG                                | Aprobación expresa de los plazos       |
+| Copias de seguridad sin activar     | Faltan los secretos del entorno `copias-seguridad` (P-41) | Pasos de `docs/copias-de-seguridad.md` |
 
 ### Cierre también en el servidor (GSB-118)
 
