@@ -19,7 +19,10 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   no volver a ejecutar 07). **P-36 cerrada (GSB-103)**: borrado real de fotos verificado en producción con
   GSB-2026-000004, rechazada y nunca publicada. **Puesta en servicio (GSB-106)**: web pública v1.0.0 (`sitio.enDesarrollo = false`); recepción de
   incidencias **cerrada** hasta que VXG confirme las bases jurídicas (P-42); sección «Equipo» retirada hasta P-40;
-  copias cifradas preparadas (P-41). Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
+  copias cifradas preparadas (P-41). **Dominio institucional definitivo y activo (GSB-115):**
+  `https://barreras.vecinosporguadarrama.es` (`GSB_BASE_PATH=/`; las direcciones de github.io redirigen; ver
+  `docs/dominio-propio.md`). Apertura de la recepción preparada (GSB-116): ponderación en
+  `docs/ponderacion-interes-legitimo.md` y bases propuestas en `src/config/legal.ts`, **sin abrir**. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
@@ -73,7 +76,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
 - **Next.js (App Router) con `output: 'export'`** → GitHub Pages. No hay servidor: no uses rutas
   API, Server Actions, middleware, ISR, `next/image` optimizado ni `cookies()`/`headers()`.
 - Para rutas dinámicas usa parámetros de consulta (`/incidencia/?id=`), no `[id]`.
-- `basePath` sale de `NEXT_PUBLIC_BASE_PATH` (por defecto `/guadarrama-sin-barreras`), con `trailingSlash: true`.
+- `basePath` sale de `NEXT_PUBLIC_BASE_PATH` (por defecto `/guadarrama-sin-barreras`; en producción `/`, dominio
+  propio, mediante la variable `GSB_BASE_PATH`), con `trailingSlash: true`. Las pruebas deben valer para las dos
+  rutas (usa `basePath` o `RUTA_BASE` de `tests/e2e/fixtures.ts`).
   Usa siempre `next/link` o rutas relativas; nunca escribas a mano `/guadarrama-sin-barreras` en el código.
 - Fases futuras: Supabase (plan gratuito, sin mecanismos que eviten la pausa del proyecto), con RLS como
   única barrera de seguridad, Edge Functions y Cloudflare Turnstile. Leaflet + OpenStreetMap como

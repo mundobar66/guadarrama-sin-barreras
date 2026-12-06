@@ -1,9 +1,24 @@
-# Dominio propio: barreras.vecinosporguadarrama.es (GSB-106)
+# Dominio propio: barreras.vecinosporguadarrama.es (GSB-106, GSB-110, GSB-114)
 
-**Estado: preparado, NO activado.** No se ha cambiado el DNS, ni la configuración de GitHub
-Pages, ni Supabase. Cada paso de activación necesita autorización.
+**Estado: ACTIVO y definitivo desde el 06/12/2026.** Verificado en GSB-115:
 
-## 1. Situación actual
+- **Web**: `https://barreras.vecinosporguadarrama.es/`.
+- **Certificado**: Let's Encrypt, con renovación automática por GitHub. «Enforce HTTPS» está
+  activado y HTTP redirige a HTTPS con un 301.
+- **Configuración**:
+  - variable del repositorio `GSB_BASE_PATH` = `/`;
+  - dominio configurado en _Settings → Pages_;
+  - el despliegue #18 y su verificación posterior, en verde contra el dominio.
+- **Dependencias externas**:
+  - DNS en SiteGround: CNAME `barreras` → `mundobar66.github.io`, y TXT de verificación;
+  - `GSB_ORIGENES` y las URL de redirección de Supabase Auth, actualizados por Work (GSB-109).
+- **Direcciones antiguas**: `https://mundobar66.github.io/guadarrama-sin-barreras/<ruta>`
+  redirige con un 301 a la misma ruta del dominio institucional.
+
+**No volver a ejecutar la activación.** Lo que sigue documenta cómo se hizo y cómo se deshace
+(§7).
+
+## 1. Situación de partida (antes de la activación)
 
 | Elemento                         | Estado                                                                                                                                                     |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

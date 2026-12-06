@@ -449,8 +449,8 @@ export function FormularioIncidencia() {
             Descripción *
           </label>
           <Ayuda id="ayuda-descripcion">
-            Explica la barrera y a quién impide el paso. No incluyas nombres ni datos de otras
-            personas.
+            Explica la barrera y a quién impide el paso. Describe la barrera, no a las personas: no
+            incluyas nombres, datos de otras personas ni información sobre tu salud o la de nadie.
           </Ayuda>
           <textarea
             id="campo-descripcion"

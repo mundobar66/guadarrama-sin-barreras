@@ -39,6 +39,10 @@ export default function Normas() {
           Datos personales: nombres, teléfonos, correos o cualquier dato que permita identificar a
           una persona. Tus datos de contacto no se publican nunca.
         </li>
+        <li>
+          Información sobre la salud o la discapacidad de personas concretas: se retira antes de
+          publicar.
+        </li>
         <li>Fotografías en las que se reconozcan caras de personas o matrículas de vehículos.</li>
         <li>Insultos, acusaciones contra personas concretas, contenido ofensivo o publicidad.</li>
         <li>Comunicaciones que no traten de una barrera de accesibilidad.</li>
