@@ -1,9 +1,14 @@
-# Ponderación del interés legítimo y requisitos de protección de datos (GSB-116)
+# Ponderación del interés legítimo y requisitos de protección de datos (GSB-116, aprobada en VXG-GSB-001)
 
-**Borrador técnico para la decisión de Vecinos por Guadarrama (VXG), responsable del tratamiento
-(partido político, NIF G88307038).** No es asesoramiento jurídico ni una validación. La revisión de
-SoftwareLOPD está aplazada (GSB-110). VXG decide si lo aprueba, lo modifica o lo somete antes a su
-servicio de protección de datos.
+**Responsable del tratamiento:** Vecinos por Guadarrama (VXG), partido político, NIF G88307038.
+
+> **Aprobada por VXG el 06/12/2026** (VXG-GSB-001, `docs/acuerdos-vxg/VXG-GSB-001.md`).
+>
+> - VXG aprueba las conclusiones del §1 (gestión y publicación), del §2 (prevención de abusos) y
+>   del §3 (consentimiento para el contacto), la separación del §4 y los plazos del §5.1.
+> - Es una **aprobación interna de VXG** como responsable. **No es una validación jurídica
+>   externa**: la revisión de SoftwareLOPD sigue aplazada (GSB-110) y no consta realizada.
+> - Este documento no es asesoramiento jurídico.
 
 Describe la plataforma tal como funciona en `main` (verificado en el código y en P-33 y P-36).
 
@@ -43,14 +48,16 @@ No hay registro ni cuentas ciudadanas, y no se recoge la IP junto a la incidenci
   - borrado real de las fotos rechazadas (P-36);
   - derecho de oposición y supresión por correo;
   - base de datos y fotografías alojadas en la UE (eu-central-1). No todo se trata solo en la
-    UE: hay acceso de soporte de Supabase desde EE. UU., registros técnicos de GitHub (EE. UU.) y
-    de OpenStreetMap (Reino Unido), y copias cifradas en GitHub (ver la ficha del RAT, §1 y §2).
+    UE: hay acceso de soporte de Supabase desde EE. UU. y registros técnicos de GitHub (EE. UU.) y
+    de OpenStreetMap (Reino Unido). Las copias de seguridad están suspendidas (GSB-131). Ver la
+    ficha del RAT, §1 y §2.
 - **Riesgo específico de partido político.** El hecho de enviar podría interpretarse como afinidad
   política (art. 9). Se mitiga con la separación del §4 y con el aviso «comunicar una incidencia
   no supone afiliación ni apoyo a ninguna opción política».
 
-**Conclusión propuesta:** el interés legítimo prevalece, con las garantías indicadas. Texto
-preparado: `BASES_JURIDICAS_PROPUESTAS.gestion` en `src/config/legal.ts`.
+**Conclusión, aprobada por VXG el 06/12/2026 (VXG-GSB-001, decisión 1):** el interés legítimo
+prevalece, con las garantías indicadas. Texto: `BASES_JURIDICAS_PROPUESTAS.gestion` en
+`src/config/legal.ts`.
 
 ## 2. Prevención de abusos y seguridad (art. 6.1.f y considerando 49)
 
@@ -68,8 +75,8 @@ preparado: `BASES_JURIDICAS_PROPUESTAS.gestion` en `src/config/legal.ts`.
 - **Ponderación:** el impacto es mínimo (dato seudonimizado, de muy corta duración y sin uso para
   otra cosa) y protege también a quienes usan la plataforma.
 
-**Conclusión propuesta:** el interés legítimo prevalece. Texto preparado:
-`BASES_JURIDICAS_PROPUESTAS.abusos`.
+**Conclusión, aprobada por VXG el 06/12/2026 (VXG-GSB-001, decisión 2):** el interés legítimo
+prevalece. Texto: `BASES_JURIDICAS_PROPUESTAS.abusos`.
 
 ## 3. Datos de contacto voluntarios: consentimiento (art. 6.1.a), revisado
 
@@ -82,7 +89,7 @@ preparado: `BASES_JURIDICAS_PROPUESTAS.gestion` en `src/config/legal.ts`.
 | Revocable                    | Por correo a `secretariageneralvxg@gmail.com`. Se registra `consentimiento_en`                                                                      |
 | Acceso restringido           | Solo moderación con TOTP, mediante `api.ver_contacto`, con auditoría de cada consulta y límite por hora                                             |
 
-Correcto. Solo falta la decisión sobre el plazo (§5.1).
+Correcto. **Aprobado por VXG el 06/12/2026 (VXG-GSB-001, decisión 3)**, con el plazo del §5.1.
 
 ## 4. Separación respecto de afiliados, simpatizantes y actividad política
 
@@ -101,38 +108,41 @@ Correcto. Solo falta la decisión sobre el plazo (§5.1).
 - ningún uso electoral, de afiliación, de propaganda ni de comunicación política;
 - ninguna incorporación a ficheros de afiliados, simpatizantes o contactos.
 
-**Medidas organizativas que VXG debe asumir al abrir:**
+**Medidas organizativas, asumidas por VXG el 06/12/2026 (VXG-GSB-001, decisiones 4, 5 y 6):**
 
 1. Las cuentas de moderación son personales y solo para esta plataforma.
 2. Está prohibido copiar contactos a otras herramientas de VXG, como listas de correo, CRM o
    grupos de mensajería.
-3. Para contestar, se usa un buzón dedicado o el de Secretaría General, sin incorporar las
-   direcciones a ninguna lista.
-4. Las personas del equipo deben conocer este compromiso por escrito.
+3. Para contestar, se usa el buzón de Secretaría General (`secretariageneralvxg@gmail.com`), sin
+   incorporar las direcciones a ninguna lista.
+4. Cada persona del equipo firma el compromiso individual
+   (`docs/acuerdos-vxg/compromiso-individual-moderacion.md`) antes de recibir su cuenta.
+5. Queda prohibido usar los datos para captación o campañas políticas.
 
 ## 5. Otros requisitos esenciales
 
 ### 5.1 Conservación
 
-Los plazos son provisionales y la purga está desactivada:
+**Plazos aprobados por VXG el 06/12/2026 (VXG-GSB-001, decisión 8), sujetos a revisión.** La
+tabla completa está en `docs/acuerdos-vxg/VXG-GSB-001.md` §2. Entre ellos:
 
 - contactos: 365 días tras el cierre;
 - fotos rechazadas: 30 días;
+- incidencias rechazadas o duplicadas: 365 días;
+- auditoría: 3 años;
 - envíos: un día.
 
-La web informa del **criterio** («hasta que pidas su supresión o se apruebe el plazo»), lo que es
-admisible para empezar (art. 13.2.a). **Se recomienda que VXG apruebe los plazos en la misma
-decisión de apertura.** La propuesta completa (fotos, contactos, incidencias, historial y
-auditoría) está en `docs/registro-actividades-tratamiento.md` §3 (GSB-118). Después, la activación de la purga (`aprobado_por_vxg`) es una operación
-aparte y autorizada.
+**La purga sigue desactivada.** Activarla (`aprobado_por_vxg`) es una operación aparte y
+autorizada. La web informa de los plazos aprobados y de que el borrado automático aún no está
+activo.
 
 ### 5.2 Encargados del tratamiento
 
-| Proveedor                                                    | Tratamiento                                                                        | Situación                                                                                                                                                            |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; alojamiento en la región UE (eu-central-1), soporte desde EE. UU. | **DPA disponible; falta confirmar que se ha aceptado** (imprescindible, art. 28). Puede haber acceso de soporte desde EE. UU.: las garantías las cubre el propio DPA |
-| GitHub (Pages y copias)                                      | Registros técnicos del servidor web; copias **cifradas** con clave de VXG          | Condiciones de GitHub. Las copias no son legibles para GitHub                                                                                                        |
-| OpenStreetMap                                                | IP del navegador al cargar las teselas                                             | Informado en Privacidad                                                                                                                                              |
+| Proveedor                                                    | Tratamiento                                                                        | Situación                                                                                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; alojamiento en la región UE (eu-central-1), soporte desde EE. UU. | **DPA incorporado a sus condiciones de servicio (GSB-129).** Falta anotar la entidad contractual y la versión (imprescindible, art. 28) |
+| GitHub (Pages)                                               | Registros técnicos del servidor web. Copias de seguridad **suspendidas** (GSB-131) | DPA no acreditado para la cuenta personal (GSB-129). Sin copias, GitHub no recibe datos de la plataforma                                |
+| OpenStreetMap                                                | IP del navegador al cargar las teselas                                             | Informado en Privacidad                                                                                                                 |
 
 ### 5.3 Categorías especiales (art. 9)
 
@@ -150,5 +160,7 @@ pedirse se minimizan al moderar.
 
 ### 5.4 Registro de actividades (art. 30)
 
-Ficha preparada en `docs/registro-actividades-tratamiento.md` (GSB-118). El compromiso del equipo
-de moderación (medidas del §4) está en `docs/compromiso-equipo-moderacion.md`.
+Ficha en `docs/registro-actividades-tratamiento.md` (GSB-118). **VXG aprobó su incorporación a su
+Registro de Actividades el 06/12/2026 (VXG-GSB-001, decisión 7)**; queda pendiente la constancia de
+que se ha incorporado. El compromiso individual del equipo está en
+`docs/acuerdos-vxg/compromiso-individual-moderacion.md`.
