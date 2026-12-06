@@ -457,3 +457,115 @@ describe('purgar-archivos (P-44, GSB-124)', () => {
     expect(texto).not.toMatch(/inc1|jpg/);
   });
 });
+
+describe('exportar-fotos (P-41, propuesta D, GSB-139)', () => {
+  const CLAVE = 'clave-de-copia-de-prueba-0123456789abcdef';
+  const ID = 'c'.repeat(64);
+  const FOTO = new Uint8Array([0xff, 0xd8, 0x50, 0x52, 0x55, 0x45, 0x42, 0x41, 0xff, 0xd9]);
+  const CIFRADO = new Uint8Array([0xc1, 0x0c, 3, 1, 2, 3]);
+  let llamadas: { url: string; init?: RequestInit }[];
+  let encontrada: { bucket: string; ruta: string }[];
+  let estadoStorage: number;
+  let modulo: typeof import('../../supabase/functions/exportar-fotos/index');
+
+  function simularEntorno(clave: string | undefined) {
+    vi.stubGlobal('Deno', {
+      env: {
+        get: (n: string) =>
+          ({
+            SUPABASE_URL: 'https://prueba.invalid',
+            SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+            GSB_COPIA_FOTOS_CLAVE: clave,
+          })[n],
+      },
+    });
+  }
+  const peticion = (cuerpo: unknown = { id: ID }, clave = CLAVE) =>
+    new Request('https://prueba.invalid/functions/v1/exportar-fotos', {
+      method: 'POST',
+      headers: { 'x-gsb-copia': clave, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+
+  beforeEach(async () => {
+    vi.resetModules();
+    simularEntorno(CLAVE);
+    llamadas = [];
+    encontrada = [{ bucket: 'fotos-cuarentena', ruta: 'inc1/original.jpg' }];
+    estadoStorage = 200;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        llamadas.push({ url, init });
+        if (url.endsWith('/rpc/servidor_foto_para_copia')) return Response.json(encontrada);
+        if (url.endsWith('/rpc/servidor_cifrar_para_copia'))
+          return Response.json(`\\x${Buffer.from(CIFRADO).toString('hex')}`);
+        if (url.includes('/storage/v1/object/'))
+          return estadoStorage === 200
+            ? new Response(FOTO, { status: 200 })
+            : new Response('error', { status: estadoStorage });
+        return new Response('no', { status: 404 });
+      }),
+    );
+    modulo = await import('../../supabase/functions/exportar-fotos/index');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  for (const clave of [undefined, '', 'corta']) {
+    it(`sin GSB_COPIA_FOTOS_CLAVE válida (${JSON.stringify(clave)}) está desactivada y no llama a nada`, async () => {
+      simularEntorno(clave);
+      expect((await modulo.atender(peticion())).status).toBe(503);
+      expect(llamadas).toEqual([]);
+    });
+  }
+
+  it('rechaza una clave incorrecta, otros métodos y huellas no válidas sin llamar a nada', async () => {
+    expect(
+      (await modulo.atender(peticion({ id: ID }, 'otra-clave-de-copia-0123456789abcdefgh'))).status,
+    ).toBe(401);
+    expect((await modulo.atender(new Request('https://x.invalid'))).status).toBe(405);
+    for (const id of ['', '../x', 'C'.repeat(64), 'c'.repeat(63)])
+      expect((await modulo.atender(peticion({ id }))).status, id).toBe(400);
+    expect(llamadas).toEqual([]);
+  });
+
+  it('lee la foto de Storage DENTRO de Supabase, la cifra en la base de datos y devuelve solo el cifrado', async () => {
+    const r = await modulo.atender(peticion());
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Content-Type')).toBe('application/pgp-encrypted');
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(CIFRADO);
+    expect(llamadas.map((l) => l.url.replace('https://prueba.invalid', ''))).toEqual([
+      '/rest/v1/rpc/servidor_foto_para_copia',
+      '/storage/v1/object/fotos-cuarentena/inc1/original.jpg',
+      '/rest/v1/rpc/servidor_cifrar_para_copia',
+    ]);
+    expect(JSON.parse(String(llamadas[0]!.init!.body))).toEqual({ p_id: ID });
+    expect(JSON.parse(String(llamadas[2]!.init!.body))).toEqual({
+      p_datos: `\\x${Buffer.from(FOTO).toString('hex')}`,
+    });
+    // Sin claves S3: solo la clave de servicio, que nunca sale de Supabase.
+    expect(llamadas.every((l) => !/s3|aws/i.test(l.url))).toBe(true);
+  });
+
+  it('una foto inexistente da 404 y un fallo de Storage, 502; nunca devuelve rutas', async () => {
+    encontrada = [];
+    const r1 = await modulo.atender(peticion());
+    expect(r1.status).toBe(404);
+    encontrada = [{ bucket: 'fotos-publicas', ruta: 'inc2/publica.jpg' }];
+    estadoStorage = 404;
+    expect((await modulo.atender(peticion())).status).toBe(404);
+    estadoStorage = 500;
+    const r3 = await modulo.atender(peticion());
+    expect(r3.status).toBe(502);
+    expect(await r3.text()).not.toMatch(/inc2|jpg/);
+    expect(llamadas.some((l) => l.url.endsWith('servidor_cifrar_para_copia'))).toBe(false);
+  });
+
+  it('no sigue rutas ni buckets inesperados que viniesen de la base de datos', async () => {
+    encontrada = [{ bucket: 'otro-bucket', ruta: 'x.jpg' }];
+    expect((await modulo.atender(peticion())).status).toBe(500);
+    encontrada = [{ bucket: 'fotos-publicas', ruta: '../secreto' }];
+    expect((await modulo.atender(peticion())).status).toBe(500);
+    expect(llamadas.some((l) => l.url.includes('/storage/'))).toBe(false);
+  });
+});

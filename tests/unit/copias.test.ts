@@ -1,64 +1,115 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FORMATO,
   comprobarManifiesto,
-  contarFilas,
   diferencias,
-  fotosEsperadas,
-  fotosQueFaltan,
-  rutasFotosPublicas,
+  inspeccionarPgp,
+  nombreFoto,
+  nombreParte,
+  rutaSegura,
   sanear,
+  validarCopia,
   // @ts-expect-error -- módulo JavaScript sin tipos
 } from '../../scripts/copias/analizar.mjs';
 import { readFileSync } from 'node:fs';
 
-// SQL sintético con la forma que genera `pg_restore --data-only -f` (sin datos reales).
-const SQL = [
-  "SELECT pg_catalog.set_config('search_path', '', false);",
-  'COPY gsb.incidencias (id, titulo) FROM stdin;',
-  'a\tPRUEBA uno',
-  'b\tPRUEBA dos',
-  '\\.',
-  'COPY gsb.fotos (id, estado_moderacion, ruta_cuarentena, ruta_publica, texto_alternativo) FROM stdin;',
-  'f1\taprobada\tinc1/c1.jpg\tinc1/foto1.jpg\tPRUEBA',
-  'f2\trechazada\tinc1/c2.jpg\t\\N\t\\N',
-  'f3\tpendiente\tinc2/c3.jpg\t\\N\t\\N',
-  '\\.',
-  'COPY gsb.auditoria (id) FROM stdin;',
-  '\\.',
-  '',
-].join('\n');
+/** Mensaje OpenPGP sintético: PKESK v3 (formato nuevo) seguido de un paquete SEIPD (etiqueta 18). */
+function mensaje({ claveId = '00B21420FADD1F6C', algoritmo = 1, segunda = 18, version = 3 } = {}) {
+  const pkesk = [
+    version,
+    ...Buffer.from(claveId, 'hex'),
+    algoritmo,
+    0x10,
+    0x00,
+    ...Array(32).fill(7),
+  ];
+  const datos = [1, ...Array(40).fill(9)];
+  return new Uint8Array([0xc1, pkesk.length, ...pkesk, 0xc0 | segunda, datos.length, ...datos]);
+}
+const ID_A = 'a'.repeat(64);
+const ID_B = 'b'.repeat(64);
+const MANIFIESTO = {
+  formato: FORMATO,
+  claveId: '00B21420FADD1F6C',
+  tablas: {
+    'gsb.incidencias': { filas: 3, partes: 2 },
+    'gsb.fotos': { filas: 1, partes: 1 },
+    'gsb.auditoria': { filas: 0, partes: 1 },
+  },
+  fotos: { 'fotos-cuarentena': [ID_A], 'fotos-publicas': [ID_B] },
+  completa: true,
+};
+const ARCHIVOS = [
+  'manifiesto.json',
+  nombreParte('gsb.incidencias', 0),
+  nombreParte('gsb.incidencias', 1),
+  nombreParte('gsb.fotos', 0),
+  nombreParte('gsb.auditoria', 0),
+  nombreFoto('fotos-cuarentena', ID_A),
+  nombreFoto('fotos-publicas', ID_B),
+];
 
-describe('copias de seguridad: análisis del volcado (GSB-106, GSB-124)', () => {
-  it('cuenta las filas de cada tabla, también las vacías', () => {
-    expect(contarFilas(SQL)).toEqual({
-      'gsb.incidencias': 2,
-      'gsb.fotos': 3,
-      'gsb.auditoria': 0,
-    });
+describe('copias cifradas en origen: análisis sin clave privada (GSB-139)', () => {
+  it('lee el destinatario de un mensaje OpenPGP: PKESK RSA seguido de datos con integridad', () => {
+    expect(inspeccionarPgp(mensaje())).toEqual({ claveId: '00B21420FADD1F6C', algoritmo: 1 });
+    // Formato antiguo de cabecera (longitud de 1 byte).
+    const nuevo = mensaje();
+    const antiguo = new Uint8Array([0x84, ...nuevo.slice(1)]);
+    expect(inspeccionarPgp(antiguo).claveId).toBe('00B21420FADD1F6C');
   });
 
-  it('detecta un bloque COPY sin terminar', () => {
-    expect(() => contarFilas('COPY gsb.x (a) FROM stdin;\n1\n')).toThrow(/sin terminar/);
-  });
-
-  it('espera el original de TODAS las fotos en cuarentena y la copia pública de las aprobadas', () => {
-    expect(fotosEsperadas(SQL)).toEqual({
-      cuarentena: ['inc1/c1.jpg', 'inc1/c2.jpg', 'inc2/c3.jpg'],
-      publicas: ['inc1/foto1.jpg'],
-    });
-    expect(rutasFotosPublicas(SQL)).toEqual(['inc1/foto1.jpg']);
-  });
-
-  it('rechaza rutas peligrosas, también en la cuarentena', () => {
-    expect(() => fotosEsperadas(SQL.replace('inc1/foto1.jpg', 'inc1/../../etc/passwd'))).toThrow(
-      /no válida/,
+  it('rechaza lo que no es un mensaje cifrado para RSA con integridad', () => {
+    expect(() => inspeccionarPgp(new TextEncoder().encode('{"titulo": "PRUEBA"}'))).toThrow(
+      /no es un mensaje/,
     );
-    expect(() => fotosEsperadas(SQL.replace('inc2/c3.jpg', '/etc/passwd'))).toThrow(/no válida/);
+    expect(() => inspeccionarPgp(new Uint8Array([0xc3, 2, 4, 9]))).toThrow(/clave pública/); // simétrico
+    expect(() => inspeccionarPgp(mensaje({ algoritmo: 18 }))).toThrow(/no RSA/); // curva elíptica
+    expect(() => inspeccionarPgp(mensaje({ segunda: 9 }))).toThrow(/integridad/); // sin MDC
+    expect(() => inspeccionarPgp(mensaje({ version: 6 }))).toThrow(/no admitido/);
+    expect(() => inspeccionarPgp(mensaje().slice(0, 50))).toThrow(/truncado/);
+    expect(() => inspeccionarPgp(new Uint8Array([...mensaje(), 0]))).toThrow(/de más/);
   });
 
-  it('detecta las fotos que faltan (copia incompleta)', () => {
-    expect(fotosQueFaltan(['a.jpg', 'b.jpg'], ['b.jpg', 'sobrante.jpg'])).toEqual(['a.jpg']);
-    expect(fotosQueFaltan(['a.jpg'], ['a.jpg'])).toEqual([]);
+  it('valida que la copia está completa: todas las partes y fotos, nada de más', () => {
+    expect(validarCopia(MANIFIESTO, ARCHIVOS)).toEqual([]);
+    expect(
+      validarCopia(
+        MANIFIESTO,
+        ARCHIVOS.filter((a) => !a.includes('incidencias.0001')),
+      ),
+    ).toEqual(['falta datos/gsb.incidencias.0001.pgp']);
+    expect(
+      validarCopia(
+        MANIFIESTO,
+        ARCHIVOS.filter((a) => !a.includes(ID_B)),
+      ),
+    ).toEqual([`falta fotos/fotos-publicas/${ID_B}.pgp`]);
+    expect(validarCopia(MANIFIESTO, [...ARCHIVOS, 'fotos/fotos-publicas/x.jpg'])).toEqual([
+      'sobra fotos/fotos-publicas/x.jpg',
+    ]);
+    expect(validarCopia({ ...MANIFIESTO, completa: false }, ARCHIVOS)).toEqual([
+      'la copia no está marcada como completa',
+    ]);
+    const sinFotos = { ...MANIFIESTO.tablas } as Record<string, unknown>;
+    delete sinFotos['gsb.fotos'];
+    expect(validarCopia({ ...MANIFIESTO, tablas: sinFotos }, ARCHIVOS)).toContain(
+      'falta la tabla gsb.fotos',
+    );
+    expect(validarCopia({ ...MANIFIESTO, formato: 'gsb-copia-2' }, ARCHIVOS)).toEqual([
+      'formato desconocido: gsb-copia-2',
+    ]);
+    expect(
+      validarCopia(
+        { ...MANIFIESTO, fotos: { ...MANIFIESTO.fotos, 'fotos-publicas': ['../x'] } },
+        ARCHIVOS,
+      ),
+    ).toContain('huella de foto no válida en fotos-publicas');
+  });
+
+  it('rechaza rutas peligrosas al restaurar las fotos', () => {
+    expect(rutaSegura('inc1/a.jpg')).toBe('inc1/a.jpg');
+    for (const r of ['../x.jpg', '/etc/passwd', 'a/../../b', 'a b.jpg', 'a\\b'])
+      expect(() => rutaSegura(r), r).toThrow(/no válida/);
   });
 
   it('compara el paquete con su manifiesto: falta, sobra o resumen distinto', () => {
@@ -93,7 +144,7 @@ describe('copias de seguridad: análisis del volcado (GSB-106, GSB-124)', () => 
   });
 });
 
-describe('copias de seguridad: flujo de GitHub Actions (GSB-124)', () => {
+describe('copias de seguridad: flujo de GitHub Actions (GSB-139)', () => {
   const yml = readFileSync('.github/workflows/copia-seguridad.yml', 'utf8');
   /** Texto de un paso, desde su `- name:` hasta el siguiente paso. */
   const paso = (nombre: string) => {
@@ -109,21 +160,23 @@ describe('copias de seguridad: flujo de GitHub Actions (GSB-124)', () => {
     expect(yml).not.toMatch(/set -x/);
   });
 
-  it('los secretos solo llegan a los pasos que los necesitan', () => {
+  it('sin claves S3, sin frase de paso y sin restaurar datos en claro en GitHub', () => {
+    expect(yml).not.toMatch(/S3_|FRASE|aws |services:|postgres|docker|gpg/i);
+  });
+
+  it('cada secreto solo llega al paso de creación; la verificación no recibe ninguno', () => {
     const conSecreto = yml
       .split('\n      - ')
-      .filter((p) => /secrets\.GSB_COPIA_(DB_URL|FRASE|S3_ID|S3_CLAVE)\s*}}/.test(p))
+      .filter((p) => /secrets\.\w+\s*}}/.test(p))
       .map((p) => /name: (.*)/.exec(p)?.[1]);
-    expect(conSecreto).toEqual([
-      'Crear la copia cifrada',
-      'Verificar la copia (descifrar y restaurar)',
-    ]);
-    // La comprobación inicial solo recibe si existen, no su valor.
+    expect(conSecreto).toEqual(['Crear la copia cifrada en origen']);
     expect(paso('Comprobar que la copia está configurada')).not.toMatch(/secrets\.\w+\s*}}/);
-    // Nada a nivel de trabajo.
     expect(yml.slice(0, yml.indexOf('steps:'))).not.toContain('secrets.');
-    // El paso de verificación solo recibe la frase.
-    expect(paso('Verificar la copia (descifrar y restaurar)')).not.toMatch(/DB_URL|S3_/);
+    expect(paso('Verificar la copia (integridad y estructura, sin secretos)')).not.toContain(
+      'secrets.',
+    );
+    // El identificador de la clave es una variable (pública), no un secreto.
+    expect(yml).toContain('GSB_COPIA_CLAVE_ID: ${{ vars.GSB_COPIA_CLAVE_ID }}');
   });
 
   it('npm ci no ve secretos ni ejecuta scripts de instalación; checkout sin credenciales', () => {
@@ -133,9 +186,13 @@ describe('copias de seguridad: flujo de GitHub Actions (GSB-124)', () => {
     expect(yml).toContain('persist-credentials: false');
   });
 
-  it('una copia incompleta conserva el archivo cifrado, pero el flujo termina en ROJO', () => {
-    expect(yml).toMatch(/codigo.*2/);
+  it('una copia incompleta se RECHAZA: no se guarda ningún archivo y el flujo termina en ROJO', () => {
+    expect(paso('Crear la copia cifrada en origen')).toContain('exit $codigo');
+    expect(paso('Guardar la copia cifrada (90 días)')).toContain(
+      "steps.verificar.outcome == 'success'",
+    );
+    expect(paso('Guardar la copia cifrada (90 días)')).not.toContain('always()');
     expect(paso('Copia incompleta')).toContain('exit 1');
-    expect(yml).toContain('*.tar.gpg.sha256');
+    expect(yml).toContain('retention-days: 90');
   });
 });

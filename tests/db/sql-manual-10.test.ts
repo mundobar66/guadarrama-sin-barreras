@@ -118,7 +118,8 @@ beforeAll(async () => {
     const archivos = [
       'supabase/pruebas/entorno-supabase.sql',
       ...(await listarMigraciones()).filter(
-        (f: string) => !f.includes('20261205120000') && !f.includes('20261207100000'),
+        // Estado de producción: sin P-37 ni las migraciones desde 20261207100000 (GSB-139 incluida).
+        (f: string) => !f.includes('20261205120000') && f.split('/').pop()! < '20261207100000',
       ),
     ];
     for (const a of archivos) await c.query(leer(a));
