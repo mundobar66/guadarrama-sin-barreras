@@ -136,7 +136,7 @@ export function FichaIncidencia() {
       </p>
 
       <dl className="mt-6 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-        <dt className="font-semibold">Tipo de barrera</dt>
+        <dt className="font-semibold">Tipo de dificultad</dt>
         <dd>
           {inc.categorias.length
             ? inc.categorias.map(nombreCategoria).join(', ')

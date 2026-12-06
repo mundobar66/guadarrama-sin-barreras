@@ -13,7 +13,7 @@ const paginas = [
   { ruta: 'privacidad/', titulo: 'Información de privacidad' },
   { ruta: 'normas/', titulo: 'Normas de publicación y moderación' },
   { ruta: 'aviso-legal/', titulo: 'Aviso legal' },
-  { ruta: 'comunicar/', titulo: 'Comunicar una barrera' },
+  { ruta: 'comunicar/', titulo: 'Comunicar un problema de accesibilidad' },
   { ruta: 'gestion/', titulo: 'Panel de moderación' },
   { ruta: 'gestion/activar/', titulo: 'Activar la cuenta del equipo' },
 ];

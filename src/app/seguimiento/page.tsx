@@ -16,7 +16,8 @@ export default function Seguimiento() {
       <div className="texto-legible mt-4 space-y-4 text-lg">
         <p>
           Escribe el código privado de seguimiento que recibiste al{' '}
-          <Link href="/comunicar/">comunicar una barrera</Link> para ver en qué estado está.
+          <Link href="/comunicar/">comunicar un problema de accesibilidad</Link> para ver en qué
+          estado está.
         </p>
         <p>
           Solo verás el estado y las fechas: nunca se muestran tu nombre, tu correo ni la

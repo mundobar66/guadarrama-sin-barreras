@@ -87,17 +87,17 @@ export const INFO_SEGUIMIENTO: Record<EstadoSeguimiento, { nombre: string; expli
     },
     solucionada: {
       nombre: 'Solucionada',
-      explicacion: 'Se ha comprobado que la barrera ya está resuelta.',
+      explicacion: 'Se ha comprobado que el problema ya está resuelto.',
     },
     rechazada: {
       nombre: 'No publicada',
       explicacion:
-        'Tras revisarla, no se ha publicado. Puede deberse a que no cumplía las normas de publicación o a que no era una barrera de accesibilidad.',
+        'Tras revisarla, no se ha publicado. Puede deberse a que no cumplía las normas de publicación o a que no era un problema de accesibilidad.',
     },
     duplicada: {
       nombre: 'Duplicada',
       explicacion:
-        'Otra persona ya había comunicado esta misma barrera. El seguimiento continúa en esa otra incidencia.',
+        'Otra persona ya había comunicado este mismo problema. El seguimiento continúa en esa otra incidencia.',
     },
   };
 

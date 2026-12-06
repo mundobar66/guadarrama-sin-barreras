@@ -6,3 +6,6 @@ test-results
 package-lock.json
 next-env.d.ts
 .claude
+
+# Datos generados (GSB-182): se publican minificados
+public/datos/callejero.json
