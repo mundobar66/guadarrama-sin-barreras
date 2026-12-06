@@ -195,3 +195,75 @@ describe('SQL manual 10/11/12 de la migración 20261207100000 (GSB-131)', () => 
     expect(sentencias).not.toMatch(/\b(insert|update|delete|alter|create|drop|grant|revoke)\b/i);
   });
 });
+
+describe('SQL manual 13/14/15 de la migración 20261208100000 (GSB-148)', () => {
+  const leerSql = (r: string) => readFileSync(r, 'utf8');
+  const sql13 = leerSql('supabase/manual/13-cifrado-en-origen.sql');
+  const sql14 = leerSql('supabase/manual/14-estado-migracion-13.sql');
+  const sql15 = leerSql('supabase/manual/15-reversion-13.sql');
+  const migracion = leerSql('supabase/migrations/20261208100000_copias_cifrado_en_origen.sql');
+  const inicio = sql13.indexOf('-- >>> INICIO DE LA MIGRACIÓN\n');
+  const fin = sql13.indexOf('-- <<< FIN DE LA MIGRACIÓN');
+  const commit = sql13.indexOf('\ncommit;\n');
+
+  it('los tres archivos están al día con el generador (sin ediciones a mano)', async () => {
+    // @ts-expect-error -- módulo JavaScript sin tipos
+    const { generar } = await import('../../scripts/sql-manual/generar-13.mjs');
+    const esperados = generar() as Record<string, string>;
+    expect(esperados['supabase/manual/13-cifrado-en-origen.sql']).toBe(sql13);
+    expect(esperados['supabase/manual/14-estado-migracion-13.sql']).toBe(sql14);
+    expect(esperados['supabase/manual/15-reversion-13.sql']).toBe(sql15);
+  });
+
+  it('incluye la migración copiada literalmente, dentro de una sola transacción', () => {
+    expect(sql13.slice(inicio + '-- >>> INICIO DE LA MIGRACIÓN\n'.length, fin)).toBe(migracion);
+    for (const texto of [sql13, sql15]) {
+      expect(texto.match(/^begin;$/gm)).toHaveLength(1);
+      expect(texto.match(/^commit;$/gm)).toHaveLength(1);
+    }
+  });
+
+  it('requisitos previos y verificación completa ANTES del COMMIT', () => {
+    const antes = sql13.slice(0, inicio);
+    expect(antes).toContain("current_database() = 'postgres'");
+    expect(antes).toContain('ya está APLICADA; no se repite (aplicación única)');
+    expect(antes).toContain('ejecutar antes 10-conservacion-y-copias.sql');
+    expect(antes).toContain('gsb_copias tiene inicio de sesión (sistema anterior');
+    expect(antes).toContain('extensions.pgp_pub_encrypt_bytea(bytea,bytea,text)');
+    const verificacion = sql13.slice(fin, commit);
+    expect(verificacion).toContain("'aplicar_sql_13'");
+    expect(verificacion).toContain("'huella_migracion'");
+    expect(verificacion).toContain('APLICADA + CIFRADO EN ORIGEN (20261208100000)');
+    expect(verificacion).toContain('clave pública sin establecer');
+    expect(verificacion).toContain('pg_cron: tareas programadas sin ningún cambio');
+    expect(verificacion).toMatch(/raise exception 'ABORTADO \(ROLLBACK completo\)/);
+    expect(sql13.slice(commit)).not.toMatch(/\b(insert|update|delete|alter|create|drop)\b/i);
+  });
+
+  it('15 quita el inicio de sesión de gsb_copias ANTES de devolverle la lectura de SQL 10', () => {
+    const nologin = sql15.indexOf('alter role gsb_copias with nologin password null;');
+    const lectura = sql15.indexOf('grant select on all tables in schema gsb to gsb_copias;');
+    expect(nologin).toBeGreaterThan(0);
+    expect(lectura).toBeGreaterThan(nologin);
+  });
+
+  it('14 y 16 son una única consulta de solo lectura (14 con la 11 completa dentro)', () => {
+    const sql16 = leerSql('supabase/manual/16-consistencia-fotos-copias.sql');
+    expect(
+      sql16
+        .replace(/^--.*$/gm, '')
+        .trim()
+        .startsWith('with'),
+    ).toBe(true);
+    expect(sql16.replace(/'(?:[^']|'')*'/g, "''")).not.toMatch(
+      /\b(insert|update|delete|alter|create|drop|grant|revoke)\b/i,
+    );
+    const sentencias = sql14
+      .replace(/^--.*$/gm, '')
+      .replace(/'(?:[^']|'')*'/g, "''")
+      .trim();
+    expect(sentencias.startsWith('with')).toBe(true);
+    expect(sentencias.match(/;\s*$/gm)).toHaveLength(1);
+    expect(sentencias).not.toMatch(/\b(insert|update|delete|alter|create|drop|grant|revoke)\b/i);
+  });
+});

@@ -596,7 +596,7 @@ export function FormularioIncidencia() {
         </div>
         <Ayuda id="ayuda-consentimiento">
           {datosLegales.plazosProvisionales
-            ? `El plazo de conservación está pendiente de aprobación por ${datosLegales.responsable ?? 'el responsable'}${datosLegales.conservacionContactosDias ? ` (propuesta provisional: ${datosLegales.conservacionContactosDias} días después de cerrar la incidencia)` : ''} y el borrado automático aún no está activo. `
+            ? `El plazo de conservación está pendiente de aprobación por ${datosLegales.responsable ?? 'el responsable'}${datosLegales.conservacionContactosDias ? ` (propuesta provisional: ${datosLegales.conservacionContactosDias} días después de cerrar la incidencia)` : ''} y el borrado automático de tu correo aún no está activo. `
             : ''}
           Puedes retirar tu consentimiento y pedir que se borre tu correo en cualquier momento
           escribiendo a {datosLegales.correoPrivacidad}.

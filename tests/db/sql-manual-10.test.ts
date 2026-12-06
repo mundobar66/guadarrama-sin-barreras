@@ -17,7 +17,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- módulo JavaScript sin tipos
 import { URL_ADMIN, listarMigraciones, urlParaBd } from '../../scripts/db/preparar-bd.mjs';
 // @ts-expect-error -- módulo JavaScript sin tipos
-import { SALIDAS, generar } from '../../scripts/sql-manual/generar-10.mjs';
+import * as generador10 from '../../scripts/sql-manual/generar-10.mjs';
+
+const { ESTADO_CIFRADO, MIGRACION_CIFRADO, SALIDAS, generar } = generador10;
 
 const PLANTILLA = 'gsb_m10_plantilla';
 const ADMIN = '00000000-0000-4000-8000-00000000a101';
@@ -30,9 +32,11 @@ const ORIGINALES = {
 const rol = (bd: string) => `copias_${bd}`;
 const md5 = (x: string) => createHash('md5').update(x, 'utf8').digest('hex');
 // Cuerpos de la migración que contienen el nombre del rol: al sustituirlo, cambia su huella MD5.
-const CUERPOS_CON_ROL = leer('supabase/migrations/20261207100000_conservacion_y_copias.sql')
-  .split('$$')
-  .filter((_, i) => i % 2 === 1)
+const CUERPOS_CON_ROL = [
+  leer('supabase/migrations/20261207100000_conservacion_y_copias.sql'),
+  leer('supabase/migrations/20261208100000_copias_cifrado_en_origen.sql'),
+]
+  .flatMap((m) => m.split('$$').filter((_, i) => i % 2 === 1))
   .filter((c) => c.includes('gsb_copias'));
 const conRol = (s: string, bd: string) =>
   CUERPOS_CON_ROL.reduce(
@@ -118,7 +122,8 @@ beforeAll(async () => {
     const archivos = [
       'supabase/pruebas/entorno-supabase.sql',
       ...(await listarMigraciones()).filter(
-        (f: string) => !f.includes('20261205120000') && !f.includes('20261207100000'),
+        // Estado de producción: sin P-37 ni las migraciones desde 20261207100000 (GSB-139 incluida).
+        (f: string) => !f.includes('20261205120000') && f.split('/').pop()! < '20261207100000',
       ),
     ];
     for (const a of archivos) await c.query(leer(a));
@@ -183,7 +188,7 @@ describe('SQL manual 10/11/12 (GSB-131)', () => {
     const r = await ejecutar(bd, SQL(bd).aplicar);
     expect(r.filter((f) => f.resultado !== 'OK')).toEqual([]);
     expect(r.at(-1)!.comprobacion).toBe('INTERVENCIÓN COMPLETADA');
-    expect(r).toHaveLength(27);
+    expect(r).toHaveLength(28);
 
     const despues = await estado(bd);
     expect(despues[99]).toBe('APLICADA');
@@ -193,6 +198,7 @@ describe('SQL manual 10/11/12 (GSB-131)', () => {
     expect(despues[16]).toBe('1 / 0');
     expect(despues[17]).toMatch(/^OK [0-9a-f]{32}$/);
     expect(despues[11]).toMatch(/auditoria_dias=1095 sin aprobar/);
+    expect(despues[18]).toBe('no');
   });
 
   it('11 es una sola consulta y funciona en una transacción READ ONLY', async () => {
@@ -343,5 +349,27 @@ describe('SQL manual 10/11/12 (GSB-131)', () => {
                where clave = 'conservacion_auditoria_dias'`),
     );
     await abortaSinCambios(bd, SQL(bd).revertir, /un plazo nuevo está aprobado/);
+  });
+
+  it('GSB-148: tras el cifrado en origen, 11 lo distingue y 10 y 12 abortan sin tocar nada', async () => {
+    const bd = await copia();
+    await ejecutar(bd, SQL(bd).aplicar);
+    // La migración 20261208100000 tal cual (las pruebas de 13/14/15 están en sql-manual-13.test.ts).
+    await conBd(bd, (c) => c.query(conRol(leer(MIGRACION_CIFRADO), bd)));
+    const e = await estado(bd);
+    expect(e[99]).toBe(ESTADO_CIFRADO);
+    expect(e[4]).toMatch(/^OK \(cifrado en origen/);
+    expect(e[7]).toMatch(/^OK \(cifrado en origen/);
+    expect(e[9]).toBe('0 / 15 / 0');
+    expect(e[18]).toBe('sí');
+    await abortaSinCambios(
+      bd,
+      SQL(bd).aplicar,
+      /ya está APLICADA y también la de cifrado en origen/,
+    );
+    await abortaSinCambios(bd, SQL(bd).revertir, /revertirla antes con 15-reversion-13\.sql/);
+    // Si gsb_copias recupera la lectura en claro, deja de ser un estado válido.
+    await conBd(bd, (c) => c.query(`grant select on gsb.contactos to ${rol(bd)}`));
+    expect((await estado(bd))[99]).toBe('INESPERADO');
   });
 });

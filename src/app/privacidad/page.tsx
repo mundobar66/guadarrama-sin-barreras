@@ -200,9 +200,12 @@ export default function Privacidad() {
           <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
             Los plazos de conservación son <strong>provisionales</strong> y están pendientes de
             aprobación por Vecinos por Guadarrama.{' '}
-            <strong>El borrado automático aún no está activo</strong>: mientras tanto, tus datos de
-            contacto y las fotos rechazadas se conservan hasta que pidas su supresión o se apruebe
-            el plazo.
+            <strong>
+              El borrado automático de los datos de contacto y de las fotos rechazadas aún no está
+              activo
+            </strong>
+            : mientras tanto, se conservan hasta que pidas su supresión o se apruebe el plazo. La
+            limpieza diaria de los registros técnicos de seguridad sí está activa.
           </p>
           <ul className="list-disc space-y-2 pl-6">
             <li>
@@ -219,10 +222,13 @@ export default function Privacidad() {
                 : 'plazo'}{' '}
               (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
             </li>
-            <li>Huella seudonimizada de los envíos: un día.</li>
             <li>
-              Registro de intentos fallidos de seguimiento: plazo previsto de 7 días; su borrado
-              automático tampoco está activo todavía.
+              Huella seudonimizada de los envíos: un día como máximo; se borra automáticamente cada
+              día.
+            </li>
+            <li>
+              Registro de intentos fallidos de seguimiento: 7 días; se borra automáticamente cada
+              día.
             </li>
             <li>
               Incidencias publicadas, su historial y el registro de acciones del equipo: plazo{' '}

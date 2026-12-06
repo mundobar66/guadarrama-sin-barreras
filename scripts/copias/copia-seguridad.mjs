@@ -1,26 +1,35 @@
 #!/usr/bin/env node
 /**
- * Copia de seguridad cifrada y verificada de la plataforma (GSB-106, revisada en GSB-124).
+ * Copias de seguridad CIFRADAS EN ORIGEN (GSB-139, propuesta D de GSB-132; P-41).
  * Ver docs/copias-de-seguridad.md.
  *
- * Dos órdenes, para que cada paso del flujo reciba SOLO los secretos que necesita:
+ * Los datos salen de Supabase ya cifrados con la clave PÚBLICA OpenPGP de VXG. La clave privada no
+ * está en GitHub ni en Supabase: quien ejecuta `crear` y `verificar` NUNCA ve datos en claro.
  *
- *   crear <dir>       (secretos: GSB_COPIA_DB_URL, GSB_COPIA_FRASE y, opcionales,
- *                      GSB_COPIA_S3_ID y GSB_COPIA_S3_CLAVE)
- *     1. Vuelca los DATOS del esquema `gsb` (pg_dump, solo datos, con RLS activa: funciona con la
- *        credencial de solo lectura `gsb_copias`).
- *     2. Copia las fotografías: con las claves S3 de Storage, los DOS buckets (cuarentena privada y
- *        públicas); sin ellas, solo las públicas por su URL. Comprueba que están TODAS las que
- *        `gsb.fotos` espera.
- *     3. Manifiesto con el SHA-256 de cada archivo, empaquetado y cifrado AES-256 (GnuPG). Escribe
- *        `<copia>.tar.gpg` y `<copia>.tar.gpg.sha256`. Borra todo lo que no está cifrado.
- *     Salida 0 = completa; 2 = cifrada pero INCOMPLETA (faltan fotos); 1 = error.
+ *   crear <dir>       Secretos: GSB_COPIA_DB_URL (credencial gsb_copias, que solo puede ejecutar
+ *                     las funciones de exportación) y GSB_COPIA_FOTOS_CLAVE (función exportar-fotos).
+ *                     Variable: GSB_COPIA_CLAVE_ID (identificador de la subclave esperada).
+ *     1. En UNA transacción de solo lectura (instantánea coherente): comprueba que la base de datos
+ *        cifra con la clave esperada, recibe cada tabla de `gsb` cifrada por partes y la lista de
+ *        fotografías esperadas (huellas opacas, sin rutas).
+ *     2. Pide cada fotografía, ya cifrada, a la función `exportar-fotos` (sin claves S3).
+ *     3. Comprueba que cada archivo es un mensaje OpenPGP para la clave esperada, con integridad.
+ *     4. Si falta algo, RECHAZA la copia: no genera archivo y termina con 2.
+ *     5. Manifiesto (recuentos, huellas y SHA-256 de cada archivo), `copia-gsb-<fecha>.tar` y su
+ *        `.sha256`.
+ *     Salida 0 = completa; 2 = incompleta (rechazada, sin archivo); 1 = error.
  *
- *   verificar <dir>   (secreto: GSB_COPIA_FRASE; DATABASE_URL local o de CI)
- *     Comprueba el SHA-256 del archivo cifrado, lo descifra exigiendo la verificación de
- *     integridad de GnuPG, comprueba el SHA-256 de cada archivo con el manifiesto, restaura los
- *     datos en un PostgreSQL EFÍMERO con las migraciones y compara las filas tabla a tabla.
- *     Salida 0 = recuperable y completa; 2 = recuperable pero incompleta; 1 = error.
+ *   verificar <dir>   Sin secretos. Variable: GSB_COPIA_CLAVE_ID.
+ *     SHA-256 del archivo, SHA-256 de cada archivo frente al manifiesto, estructura completa (todas
+ *     las partes y fotos, nada de más) y cabecera OpenPGP de cada archivo (clave esperada, RSA e
+ *     integridad SEIPD). Salida 0 = íntegra y completa; 1 = error.
+ *
+ *   restaurar <dir> <destino>   FUERA de GitHub, con la clave privada (GNUPGHOME) y un PostgreSQL
+ *                     local (DATABASE_URL). Para la prueba trimestral y ante una pérdida real.
+ *     Verifica, descifra exigiendo la integridad de GnuPG, restaura los datos en la base local
+ *     `gsb_restauracion_copia` (con las migraciones del repositorio), compara las filas tabla a
+ *     tabla y descifra las fotos en `<destino>/fotos/<bucket>/<ruta>`, comprobando que están todas.
+ *     Salida 0 = recuperable y completa; 1 = error.
  *
  * Los registros solo muestran recuentos y mensajes de error LIMPIOS (sin filas, valores ni URL).
  */
@@ -41,72 +50,49 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
+  BUCKETS,
+  FORMATO,
+  RSA_BITS,
   comprobarManifiesto,
-  contarFilas,
   diferencias,
-  fotosEsperadas,
-  fotosQueFaltan,
+  inspeccionarPgp,
+  nombreFoto,
+  nombreParte,
+  rutaSegura,
   sanear,
+  validarCopia,
 } from './analizar.mjs';
 
 const raiz = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const [orden, dirArg] = process.argv.slice(2);
+const [orden, dirArg, destinoArg] = process.argv.slice(2);
 const salida = resolve(dirArg ?? 'copia');
-const FRASE = process.env.GSB_COPIA_FRASE ?? '';
-const IMAGEN = process.env.GSB_PG_DOCKER ?? '';
-const BD_PRUEBA = 'gsb_restauracion_copia';
-const BUCKETS = { cuarentena: 'fotos-cuarentena', publicas: 'fotos-publicas' };
+const CLAVE_ID = (process.env.GSB_COPIA_CLAVE_ID ?? '').trim().toUpperCase();
+const BD_RESTAURACION = 'gsb_restauracion_copia';
+const FILAS_POR_PARTE = Number(process.env.GSB_COPIA_FILAS_POR_PARTE ?? 2000);
+const MAX_FOTO = 8 * 1024 * 1024; // una foto cifrada (las originales tienen 5 MiB como máximo)
 
 class ErrorCopia extends Error {}
 const fallar = (mensaje) => {
   throw new ErrorCopia(mensaje);
 };
-const sha256 = (archivo) => createHash('sha256').update(readFileSync(archivo)).digest('hex');
+const sha256 = (datos) => createHash('sha256').update(datos).digest('hex');
+const sha256Archivo = (archivo) => sha256(readFileSync(archivo));
 
 /** Ejecuta un programa sin mostrar sus argumentos; si falla, solo un mensaje limpio. */
-function ejecutar(cmd, args, { env = {}, input, nombre = cmd } = {}) {
+function ejecutar(cmd, args, { nombre = cmd, input, stdio } = {}) {
   const r = spawnSync(cmd, args, {
-    env: { ...process.env, ...env },
     encoding: 'utf8',
     input,
+    stdio,
     maxBuffer: 1024 * 1024 * 64,
   });
   if (r.status !== 0) {
     fallar(`${nombre} terminó con error: ${sanear(`${r.stderr ?? ''}${r.error?.message ?? ''}`)}`);
   }
-  return r.stdout;
+  return r.stdout ?? '';
 }
 
-/** Herramienta de PostgreSQL, local o en Docker (misma versión que el servidor). */
-function pgTool(herramienta, args, { dirs = [], env = {} } = {}) {
-  if (!IMAGEN) return ejecutar(herramienta, args, { env });
-  const montajes = dirs.flatMap((d) => ['-v', `${d}:${d}`]);
-  const variables = Object.keys(env).flatMap((k) => ['-e', k]);
-  return ejecutar(
-    'docker',
-    ['run', '--rm', '--network', 'host', ...montajes, ...variables, IMAGEN, herramienta, ...args],
-    { env, nombre: herramienta },
-  );
-}
-
-function gpg(args, { estado = false } = {}) {
-  return ejecutar(
-    'gpg',
-    [
-      '--batch',
-      '--yes',
-      '--pinentry-mode',
-      'loopback',
-      '--passphrase-fd',
-      '0',
-      ...(estado ? ['--status-fd', '1'] : []),
-      ...args,
-    ],
-    { input: FRASE },
-  );
-}
-
-/** Lista de archivos (rutas relativas) bajo un directorio. */
+/** Lista de archivos (rutas relativas con «/») bajo un directorio. */
 function archivosBajo(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -115,278 +101,400 @@ function archivosBajo(dir) {
       relative(dir, join(e.parentPath ?? e.path, e.name))
         .split('\\')
         .join('/'),
-    );
+    )
+    .sort();
 }
 
 function resumenes(dir) {
   const r = {};
-  for (const f of archivosBajo(dir).sort())
-    if (f !== 'manifiesto.json') r[f] = sha256(join(dir, f));
+  for (const f of archivosBajo(dir))
+    if (f !== 'manifiesto.json') r[f] = sha256Archivo(join(dir, f));
   return r;
+}
+
+function exigirClaveId() {
+  if (!/^[0-9A-F]{16}$/.test(CLAVE_ID))
+    fallar(
+      'falta GSB_COPIA_CLAVE_ID (identificador de 16 caracteres hexadecimales de la subclave)',
+    );
+}
+
+/** Comprueba que un archivo cifrado va dirigido a la clave esperada (sin descifrarlo). */
+function comprobarCifrado(datos, nombre) {
+  let info;
+  try {
+    info = inspeccionarPgp(datos);
+  } catch (e) {
+    fallar(`${nombre}: ${e.message}`);
+  }
+  if (info.claveId !== CLAVE_ID) fallar(`${nombre}: cifrado para otra clave (${info.claveId})`);
 }
 
 // ---------------------------------------------------------------------------------------------
 // crear
 // ---------------------------------------------------------------------------------------------
+async function pedirFoto(url, clave, id) {
+  for (let intento = 1; intento <= 3; intento++) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-gsb-copia': clave },
+      body: JSON.stringify({ id }),
+    }).catch(() => null);
+    if (r?.ok) {
+      const datos = new Uint8Array(await r.arrayBuffer());
+      if (datos.length > 0 && datos.length <= MAX_FOTO) return datos;
+    }
+    if (r && (r.status === 401 || r.status === 404 || r.status === 503))
+      return { estado: r.status };
+    await new Promise((ok) => setTimeout(ok, 1000 * intento));
+  }
+  return { estado: 'sin respuesta' };
+}
+
 async function crear(trabajo) {
   const ORIGEN = process.env.GSB_COPIA_DB_URL ?? '';
   const SUPABASE = (process.env.GSB_SUPABASE_URL ?? '').replace(/\/$/, '');
-  const S3_ID = process.env.GSB_COPIA_S3_ID ?? '';
-  const S3_CLAVE = process.env.GSB_COPIA_S3_CLAVE ?? '';
-  if (!ORIGEN || FRASE.length < 32)
-    fallar('faltan GSB_COPIA_DB_URL o GSB_COPIA_FRASE (32 caracteres como mínimo)');
+  const URL_FOTOS =
+    process.env.GSB_COPIA_FOTOS_URL ?? (SUPABASE && `${SUPABASE}/functions/v1/exportar-fotos`);
+  const CLAVE_FOTOS = process.env.GSB_COPIA_FOTOS_CLAVE ?? '';
+  if (!ORIGEN) fallar('falta GSB_COPIA_DB_URL');
+  exigirClaveId();
 
   const fecha = new Date().toISOString().replace(/[:]/g, '').slice(0, 15) + 'Z';
   const paquete = join(trabajo, 'paquete');
-  mkdirSync(paquete);
+  mkdirSync(join(paquete, 'datos'), { recursive: true });
 
-  // 0. Con la credencial de solo lectura, toda tabla necesita su política de lectura: sin ella,
-  //    pg_dump con RLS devolvería CERO filas sin avisar.
+  // 1. Datos cifrados, en una sola instantánea de solo lectura.
+  console.log('1/4 Recibiendo las tablas de gsb, cifradas en origen…');
+  const tablas = {};
+  const fotos = Object.fromEntries(BUCKETS.map((b) => [b, []]));
   const cliente = new pg.Client({ connectionString: ORIGEN });
   await cliente.connect();
   try {
-    const { rows } = await cliente.query('select current_user::text as u');
-    if (rows[0].u === 'gsb_copias') {
-      const sin = await cliente.query('select * from gsb.copias_tablas_sin_politica() t');
-      if (sin.rows.length)
-        fallar(`tablas sin política de copia: ${sin.rows.map((r) => r.t).join(', ')}`);
-    }
-    console.log(
-      `Credencial: ${rows[0].u === 'gsb_copias' ? 'gsb_copias (solo lectura)' : 'propietaria'}`,
+    await cliente.query('begin isolation level repeatable read read only');
+    const { rows: u } = await cliente.query(
+      'select current_user::text as u, gsb.copias_clave_id() as id',
     );
-  } finally {
-    await cliente.end();
-  }
-
-  // 1. Volcado de datos del esquema gsb.
-  console.log('1/3 Volcando los datos del esquema gsb…');
-  pgTool(
-    'pg_dump',
-    [
-      '--data-only',
-      '--schema=gsb',
-      '--format=custom',
-      '--no-owner',
-      '--no-privileges',
-      '--enable-row-security',
-      '--file',
-      join(paquete, 'gsb.dump'),
-      '--dbname',
-      ORIGEN,
-    ],
-    { dirs: [paquete] },
-  );
-  const sqlDatos = join(trabajo, 'datos.sql');
-  pgTool('pg_restore', ['--data-only', '--file', sqlDatos, join(paquete, 'gsb.dump')], {
-    dirs: [trabajo],
-  });
-  const textoDatos = readFileSync(sqlDatos, 'utf8');
-  const filas = contarFilas(textoDatos);
-  if (!('gsb.incidencias' in filas)) fallar('el volcado no contiene gsb.incidencias');
-  const esperadas = fotosEsperadas(textoDatos);
-  rmSync(sqlDatos);
-
-  // 2. Fotografías.
-  const fotos = {};
-  if (S3_ID && S3_CLAVE) {
-    console.log('2/3 Copiando las fotografías de los dos buckets (S3 de Storage)…');
-    const ref = new URL(SUPABASE).hostname.split('.')[0];
-    const endpoint =
-      process.env.GSB_COPIA_S3_URL ?? `https://${ref}.storage.supabase.co/storage/v1/s3`;
-    for (const [tipo, bucket] of Object.entries(BUCKETS)) {
-      const destino = join(paquete, 'fotos', bucket);
-      mkdirSync(destino, { recursive: true });
-      ejecutar(
-        'aws',
-        ['s3', 'sync', `s3://${bucket}`, destino, '--endpoint-url', endpoint, '--only-show-errors'],
-        {
-          env: {
-            AWS_ACCESS_KEY_ID: S3_ID,
-            AWS_SECRET_ACCESS_KEY: S3_CLAVE,
-            AWS_DEFAULT_REGION: process.env.GSB_COPIA_S3_REGION ?? 'eu-central-1',
-          },
-          nombre: `copia del bucket ${bucket}`,
-        },
+    // GSB-148: impide el sistema ANTERIOR (lectura directa de las tablas, datos en claro). La
+    // credencial solo puede ejecutar la exportación cifrada: si puede leer algo de gsb o es
+    // superusuaria, se aborta sin leer nada.
+    const { rows: lectura } = await cliente.query(
+      `select (select rolsuper from pg_roles where rolname = current_user) as superusuaria,
+              (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'gsb' and c.relkind in ('r', 'v', 'm', 'p')
+                 and has_table_privilege(c.oid, 'SELECT')) as legibles`,
+    );
+    if (lectura[0].superusuaria || lectura[0].legibles > 0)
+      fallar(
+        `la credencial puede leer datos en claro (${lectura[0].legibles} tablas legibles): ` +
+          'solo se admite una credencial sin lectura, como gsb_copias tras la migración 20261208100000',
       );
-      fotos[tipo] = { esperadas: esperadas[tipo].length, presentes: archivosBajo(destino) };
+    console.log('  Credencial: sin lectura de tablas (solo exportación cifrada)');
+    if (!u[0].id)
+      fallar('la base de datos no tiene clave pública de copias (gsb.establecer_clave_copias)');
+    if (u[0].id !== CLAVE_ID)
+      fallar(`la base de datos cifra para la clave ${u[0].id}, no para la esperada ${CLAVE_ID}`);
+    await cliente.query(
+      'declare exportacion no scroll cursor for select * from gsb.exportar_copia_cifrada($1)',
+      [FILAS_POR_PARTE],
+    );
+    for (;;) {
+      const { rows } = await cliente.query('fetch 20 from exportacion');
+      if (!rows.length) break;
+      for (const r of rows) {
+        const nombre = nombreParte(r.tabla, r.parte);
+        comprobarCifrado(r.datos, nombre);
+        writeFileSync(join(paquete, nombre), r.datos);
+        const t = (tablas[r.tabla] ??= { filas: 0, partes: 0 });
+        t.filas += r.filas;
+        t.partes += 1;
+      }
     }
-  } else {
-    console.log('2/3 Sin claves S3: solo se copian las fotografías PÚBLICAS, por su URL…');
-    const destino = join(paquete, 'fotos', BUCKETS.publicas);
-    for (const ruta of esperadas.publicas) {
-      const r = await fetch(
-        `${SUPABASE}/storage/v1/object/public/${BUCKETS.publicas}/${ruta}`,
-      ).catch(() => null);
-      if (!r?.ok) continue;
-      mkdirSync(dirname(join(destino, ruta)), { recursive: true });
-      writeFileSync(join(destino, ruta), Buffer.from(await r.arrayBuffer()));
+    await cliente.query('close exportacion');
+    const { rows: esperadas } = await cliente.query(
+      'select bucket, id from gsb.exportar_copia_fotos_esperadas()',
+    );
+    for (const f of esperadas) {
+      if (!BUCKETS.includes(f.bucket)) fallar(`bucket desconocido: ${f.bucket}`);
+      fotos[f.bucket].push(f.id);
     }
-    fotos.publicas = { esperadas: esperadas.publicas.length, presentes: archivosBajo(destino) };
-    fotos.cuarentena = { esperadas: esperadas.cuarentena.length, presentes: [] };
+    await cliente.query('commit');
+  } finally {
+    await cliente.end().catch(() => undefined);
   }
-  const faltan = {
-    cuarentena: fotosQueFaltan(esperadas.cuarentena, fotos.cuarentena.presentes).length,
-    publicas: fotosQueFaltan(esperadas.publicas, fotos.publicas.presentes).length,
-  };
-  const completa = faltan.cuarentena === 0 && faltan.publicas === 0;
 
-  // 3. Manifiesto (con el SHA-256 de cada archivo), empaquetado y cifrado.
-  console.log('3/3 Empaquetando y cifrando (AES-256)…');
+  // 2. Fotografías, cifradas dentro de Supabase.
+  const total = BUCKETS.reduce((n, b) => n + fotos[b].length, 0);
+  console.log(`2/4 Recibiendo ${total} fotografías, cifradas en origen…`);
+  const faltan = Object.fromEntries(BUCKETS.map((b) => [b, 0]));
+  const motivos = new Set();
+  if (total && (!URL_FOTOS || CLAVE_FOTOS.length < 32)) {
+    for (const b of BUCKETS) faltan[b] = fotos[b].length;
+    motivos.add('falta GSB_COPIA_FOTOS_CLAVE');
+  } else {
+    for (const bucket of BUCKETS) {
+      mkdirSync(join(paquete, 'fotos', bucket), { recursive: true });
+      for (const id of fotos[bucket]) {
+        const r = await pedirFoto(URL_FOTOS, CLAVE_FOTOS, id);
+        if (!(r instanceof Uint8Array)) {
+          faltan[bucket] += 1;
+          motivos.add(`respuesta ${r.estado}`);
+          continue;
+        }
+        const nombre = nombreFoto(bucket, id);
+        comprobarCifrado(r, nombre);
+        writeFileSync(join(paquete, nombre), r);
+      }
+    }
+  }
+  const completa = BUCKETS.every((b) => faltan[b] === 0);
+
+  // 3. Manifiesto: recuentos, huellas opacas y SHA-256. Ningún dato personal.
+  console.log('3/4 Comprobando la estructura y escribiendo el manifiesto…');
   const manifiesto = {
-    formato: 'gsb-copia-2',
+    formato: FORMATO,
     fecha,
     contenido:
-      'Datos del esquema gsb (pg_dump --data-only) y fotografías (fotos-cuarentena y fotos-publicas)',
-    filas,
-    fotos: {
-      cuarentena: { esperadas: esperadas.cuarentena.length, faltan: faltan.cuarentena },
-      publicas: { esperadas: esperadas.publicas.length, faltan: faltan.publicas },
-      completa,
-    },
+      'Tablas del esquema gsb (JSON por filas) y fotografías de fotos-cuarentena y fotos-publicas, ' +
+      'cifradas en origen con OpenPGP (AES-256 e integridad) para la clave indicada',
+    claveId: CLAVE_ID,
+    tablas,
+    fotos,
+    completa,
     archivos: resumenes(paquete),
     migracionesDelRepositorio: readdirSync(join(raiz, 'supabase', 'migrations'))
       .filter((f) => f.endsWith('.sql'))
       .sort(),
   };
+  for (const [t, { filas, partes }] of Object.entries(tablas).sort())
+    console.log(`  ${t}: ${filas} filas (${partes} ${partes === 1 ? 'parte' : 'partes'})`);
+  for (const b of BUCKETS)
+    console.log(`  Fotos ${b}: ${fotos[b].length - faltan[b]} de ${fotos[b].length}`);
+  if (!completa) {
+    console.log(
+      `COPIA INCOMPLETA Y RECHAZADA (${[...motivos].join(', ')}): no se genera ningún archivo.`,
+    );
+    return 2;
+  }
+  const problemas = validarCopia(manifiesto, archivosBajo(paquete));
+  if (problemas.length) fallar(`la copia no es coherente: ${problemas.slice(0, 5).join('; ')}`);
   writeFileSync(join(paquete, 'manifiesto.json'), JSON.stringify(manifiesto, null, 2) + '\n');
-  const tar = join(trabajo, 'copia.tar');
-  ejecutar('tar', ['-C', paquete, '-cf', tar, '.']);
-  rmSync(paquete, { recursive: true });
+
+  // 4. Archivo final (sin comprimir: el contenido cifrado no se comprime).
+  console.log('4/4 Empaquetando…');
   mkdirSync(salida, { recursive: true });
-  const cifrado = join(salida, `copia-gsb-${fecha}.tar.gpg`);
-  gpg([
-    '--symmetric',
-    '--cipher-algo',
-    'AES256',
-    '--s2k-digest-algo',
-    'SHA512',
-    '--s2k-count',
-    '65011712',
-    '--output',
-    cifrado,
-    tar,
-  ]);
-  rmSync(tar);
-  const shaCifrado = sha256(cifrado);
-  writeFileSync(`${cifrado}.sha256`, `${shaCifrado}  ${basename(cifrado)}\n`);
+  const archivo = join(salida, `copia-gsb-${fecha}.tar`);
+  ejecutar('tar', ['-C', paquete, '-cf', archivo, '.']);
+  const sha = sha256Archivo(archivo);
+  writeFileSync(`${archivo}.sha256`, `${sha}  ${basename(archivo)}\n`);
+  console.log(
+    `  Archivo: ${basename(archivo)} (${(statSync(archivo).size / 1024).toFixed(1)} KiB)`,
+  );
+  console.log(`  SHA-256: ${sha}`);
+  console.log(`  Cifrado para la clave ${CLAVE_ID}: GitHub no puede descifrarlo.`);
+  return 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// verificar (sin secretos)
+// ---------------------------------------------------------------------------------------------
+function abrir(trabajo) {
+  const archivos = readdirSync(salida).filter((f) => f.endsWith('.tar'));
+  if (archivos.length !== 1) fallar(`se esperaba un archivo .tar y hay ${archivos.length}`);
+  const archivo = join(salida, archivos[0]);
+  const anotado = existsSync(`${archivo}.sha256`)
+    ? readFileSync(`${archivo}.sha256`, 'utf8').split(/\s+/)[0]
+    : '';
+  if (sha256Archivo(archivo) !== anotado)
+    fallar('el SHA-256 del archivo no coincide con su .sha256');
+  const dir = join(trabajo, 'paquete');
+  mkdirSync(dir);
+  ejecutar('tar', ['-C', dir, '-xf', archivo]);
+  if (!existsSync(join(dir, 'manifiesto.json'))) fallar('el archivo no contiene manifiesto.json');
+  const manifiesto = JSON.parse(readFileSync(join(dir, 'manifiesto.json'), 'utf8'));
+  return { dir, manifiesto };
+}
+
+function verificarEn(trabajo) {
+  exigirClaveId();
+  console.log('1/3 Comprobando el SHA-256 del archivo…');
+  const { dir, manifiesto } = abrir(trabajo);
+  if (manifiesto.claveId !== CLAVE_ID)
+    fallar(
+      `la copia está cifrada para la clave ${manifiesto.claveId}, no para la esperada ${CLAVE_ID}`,
+    );
+
+  console.log('2/3 Comprobando el SHA-256 y la estructura de cada archivo…');
+  const presentes = archivosBajo(dir);
+  const p1 = comprobarManifiesto(manifiesto.archivos ?? {}, resumenes(dir));
+  if (p1.length)
+    fallar(
+      `el paquete no coincide con su manifiesto (${p1.length} discrepancias): ${p1.slice(0, 3).join('; ')}`,
+    );
+  const p2 = validarCopia(manifiesto, presentes);
+  if (p2.length)
+    fallar(`copia incompleta o incoherente (${p2.length} problemas): ${p2.slice(0, 3).join('; ')}`);
 
   console.log(
-    `  Archivo: ${basename(cifrado)} (${(statSync(cifrado).size / 1024).toFixed(1)} KiB)`,
+    '3/3 Comprobación ESTRUCTURAL de cada archivo (forma OpenPGP para la clave esperada)…',
   );
-  console.log(`  SHA-256 del archivo cifrado: ${shaCifrado}`);
-  for (const [t, n] of Object.entries(filas).sort()) console.log(`  ${t}: ${n} filas`);
-  for (const tipo of ['cuarentena', 'publicas'])
-    console.log(
-      `  Fotos ${tipo}: ${esperadas[tipo].length - faltan[tipo]} de ${esperadas[tipo].length}`,
-    );
-  if (!completa) {
-    console.log('COPIA INCOMPLETA: faltan fotografías (la copia cifrada se conserva igualmente).');
-    return 2;
+  let n = 0;
+  for (const f of presentes) {
+    if (f === 'manifiesto.json') continue;
+    comprobarCifrado(readFileSync(join(dir, f)), f);
+    n += 1;
   }
-  return 0;
+  console.log(`Copia ÍNTEGRA Y COMPLETA: ${n} archivos.`);
+  console.log('  · Resúmenes SHA-256 (archivo y cada parte): correctos.');
+  console.log(
+    `  · Comprobación estructural: forma OpenPGP (RSA ${RSA_BITS}, SEIPD v1) para ${CLAVE_ID}.`,
+  );
+  console.log(
+    '  · Validación criptográfica y restauración: NO realizadas aquí (requieren la clave ' +
+      'privada: orden «restaurar», fuera de GitHub).',
+  );
+  for (const [t, { filas }] of Object.entries(manifiesto.tablas).sort())
+    console.log(`  ${t}: ${filas} filas`);
+  for (const b of BUCKETS) console.log(`  Fotos ${b}: ${manifiesto.fotos[b].length}`);
+  return { dir, manifiesto };
 }
 
 // ---------------------------------------------------------------------------------------------
-// verificar
+// restaurar (fuera de GitHub, con la clave privada)
 // ---------------------------------------------------------------------------------------------
-async function verificar(trabajo) {
-  if (FRASE.length < 32) fallar('falta GSB_COPIA_FRASE (32 caracteres como mínimo)');
+/** Descifra con GnuPG exigiendo la clave esperada y la verificación de integridad. */
+function descifrar(origen, destino) {
+  const frase = process.env.GSB_COPIA_FRASE_CLAVE;
+  const args = ['--batch', '--yes', '--status-fd', '1', '--output', destino];
+  const opciones = frase
+    ? { input: frase, stdio: ['pipe', 'pipe', 'pipe'] }
+    : { stdio: ['inherit', 'pipe', 'pipe'] };
+  if (frase) args.unshift('--pinentry-mode', 'loopback', '--passphrase-fd', '0');
+  const estado = ejecutar('gpg', [...args, '--decrypt', origen], { nombre: 'gpg', ...opciones });
+  if (
+    !new RegExp(`\\bENC_TO ${CLAVE_ID}\\b`).test(estado) ||
+    !/\bDECRYPTION_OKAY\b/.test(estado) ||
+    !/\bGOODMDC\b/.test(estado) ||
+    /\b(DECRYPTION_FAILED|BADMDC)\b/.test(estado)
+  )
+    fallar(`GnuPG no confirma la integridad de ${basename(origen)}`);
+}
+
+async function restaurar(trabajo) {
+  if (!destinoArg) fallar('uso: copia-seguridad.mjs restaurar <dir> <destino>');
+  const destinoFotos = resolve(destinoArg);
+  const { dir, manifiesto } = verificarEn(trabajo);
   const { prepararBd, urlParaBd } = await import('../db/preparar-bd.mjs');
-  const cifrados = readdirSync(salida).filter((f) => f.endsWith('.tar.gpg'));
-  if (cifrados.length !== 1) fallar(`se esperaba un archivo cifrado y hay ${cifrados.length}`);
-  const cifrado = join(salida, cifrados[0]);
 
-  // 1. Integridad del archivo cifrado.
-  console.log('1/4 Comprobando el SHA-256 del archivo cifrado…');
-  const anotado = readFileSync(`${cifrado}.sha256`, 'utf8').split(/\s+/)[0];
-  if (sha256(cifrado) !== anotado) fallar('el SHA-256 del archivo cifrado no coincide');
-
-  // 2. Descifrado con verificación de integridad (MDC/AEAD) de GnuPG.
-  console.log('2/4 Descifrando con verificación de integridad…');
-  const tar = join(trabajo, 'descifrado.tar');
-  const estado = gpg(['--decrypt', '--output', tar, cifrado], { estado: true });
-  if (!/\bDECRYPTION_OKAY\b/.test(estado) || /\b(DECRYPTION_FAILED|BADMDC)\b/.test(estado))
-    fallar('GnuPG no confirma la integridad del contenido descifrado');
-  const prueba = join(trabajo, 'prueba');
-  mkdirSync(prueba);
-  ejecutar('tar', ['-C', prueba, '-xf', tar]);
-  rmSync(tar);
-
-  // 3. Cada archivo frente a su SHA-256 del manifiesto (ni falta ni sobra ninguno).
-  console.log('3/4 Comprobando el SHA-256 de cada archivo del paquete…');
-  const leido = JSON.parse(readFileSync(join(prueba, 'manifiesto.json'), 'utf8'));
-  const problemas = comprobarManifiesto(leido.archivos ?? {}, resumenes(prueba));
-  if (problemas.length)
-    fallar(`el paquete no coincide con su manifiesto (${problemas.length} discrepancias)`);
-
-  // 4. Restauración en una base de datos efímera.
-  console.log('4/4 Restaurando en una base de datos efímera…');
-  const sqlPrueba = join(trabajo, 'restaurar.sql');
-  pgTool('pg_restore', ['--data-only', '--file', sqlPrueba, join(prueba, 'gsb.dump')], {
-    dirs: [trabajo],
-  });
-  await prepararBd(BD_PRUEBA); // migraciones del repositorio (solo admite hosts locales o de CI)
-  const destino = urlParaBd(BD_PRUEBA);
-  const cliente = new pg.Client({ connectionString: destino });
-  await cliente.connect();
-  const { rows } = await cliente.query(
-    "select string_agg(format('%I.%I', schemaname, tablename), ', ') as t from pg_tables where schemaname = 'gsb'",
-  );
-  await cliente.end();
-  // Réplica: sin disparadores ni claves ajenas (la copia ya es coherente; auth.users no se copia).
-  // pg_restore 17 emite `SET transaction_timeout`, que PostgreSQL 15 y 16 no conocen.
-  writeFileSync(
-    sqlPrueba,
-    readFileSync(sqlPrueba, 'utf8').replace(/^SET transaction_timeout = .*;$/m, ''),
-  );
-  const guion = join(trabajo, 'cargar.sql');
-  writeFileSync(
-    guion,
-    `set session_replication_role = replica;\ntruncate ${rows[0].t};\n\\i ${sqlPrueba}\n`,
-  );
-  pgTool('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-1', '-f', guion, '-d', destino], {
-    dirs: [trabajo],
-  });
-  const restaurado = {};
-  const c2 = new pg.Client({ connectionString: destino });
-  await c2.connect();
-  for (const t of Object.keys(leido.filas)) {
-    const [esquema, tabla] = t.split('.');
-    const r = await c2.query(
-      `select count(*)::int as n from ${pg.escapeIdentifier(esquema)}.${pg.escapeIdentifier(tabla)}`,
-    );
-    restaurado[t] = r.rows[0].n;
+  console.log('Restauración 1/3 Descifrando los datos…');
+  const claro = join(trabajo, 'claro');
+  mkdirSync(claro);
+  const filasPorTabla = {};
+  for (const [tabla, { partes }] of Object.entries(manifiesto.tablas)) {
+    filasPorTabla[tabla] = [];
+    for (let p = 0; p < partes; p++) {
+      const salidaClaro = join(claro, `${tabla}.${p}.jsonl`);
+      descifrar(join(dir, nombreParte(tabla, p)), salidaClaro);
+      // Cada línea es el JSON de una fila tal como lo escribió PostgreSQL. NO se interpreta en
+      // JavaScript (perdería el formato de los números y la precisión de los enteros grandes).
+      for (const linea of readFileSync(salidaClaro, 'utf8').split('\n'))
+        if (linea) filasPorTabla[tabla].push(linea);
+      rmSync(salidaClaro);
+    }
   }
-  await c2.end();
-  const difs = diferencias(leido.filas, restaurado);
+
+  console.log(`Restauración 2/3 Cargando los datos en la base local ${BD_RESTAURACION}…`);
+  await prepararBd(BD_RESTAURACION); // migraciones del repositorio (solo admite hosts locales o de CI)
+  const c = new pg.Client({ connectionString: urlParaBd(BD_RESTAURACION) });
+  await c.connect();
+  const restaurado = {};
+  let esperadas;
+  try {
+    await c.query('begin');
+    // Réplica: sin disparadores ni claves ajenas (la copia ya es coherente; auth.users no se copia).
+    await c.query('set local session_replication_role = replica');
+    const { rows: existentes } = await c.query(
+      "select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname = 'gsb'",
+    );
+    await c.query(`truncate ${existentes.map((r) => r.t).join(', ')}`);
+    for (const [tabla, filas] of Object.entries(filasPorTabla)) {
+      const [esquema, nombre] = tabla.split('.');
+      const id = `${pg.escapeIdentifier(esquema)}.${pg.escapeIdentifier(nombre)}`;
+      for (let i = 0; i < filas.length; i += 500)
+        await c.query(
+          `insert into ${id} overriding system value
+           select * from jsonb_populate_recordset(null::${id}, $1::jsonb)`,
+          [`[${filas.slice(i, i + 500).join(',')}]`],
+        );
+      // Las columnas de identidad continúan después del último valor restaurado.
+      const { rows: ident } = await c.query(
+        `select a.attname from pg_attribute a
+         where a.attrelid = $1::regclass and a.attidentity <> '' and not a.attisdropped`,
+        [id],
+      );
+      for (const { attname } of ident)
+        await c.query(
+          `select setval(pg_get_serial_sequence($1, $2), coalesce((select max(${pg.escapeIdentifier(attname)}) from ${id}), 0) + 1, false)`,
+          [id, attname],
+        );
+      restaurado[tabla] = (await c.query(`select count(*)::int as n from ${id}`)).rows[0].n;
+    }
+    await c.query('commit');
+    esperadas = (await c.query('select bucket, ruta, id from gsb.copias_fotos_esperadas')).rows;
+  } finally {
+    await c.end().catch(() => undefined);
+  }
+  const esperado = Object.fromEntries(
+    Object.entries(manifiesto.tablas).map(([t, v]) => [t, v.filas]),
+  );
+  const difs = diferencias(esperado, restaurado);
   if (difs.length) fallar(`la restauración no coincide:\n  ${difs.join('\n  ')}`);
 
-  console.log('Copia RECUPERABLE (descifrada, íntegra y restaurada):');
-  for (const [t, n] of Object.entries(leido.filas).sort())
-    console.log(`  ${t}: ${n} filas (restauradas: ${restaurado[t]})`);
-  const f = leido.fotos ?? {};
-  for (const tipo of ['cuarentena', 'publicas'])
-    if (f[tipo])
-      console.log(`  Fotos ${tipo}: ${f[tipo].esperadas - f[tipo].faltan} de ${f[tipo].esperadas}`);
-  if (!f.completa) {
-    console.log('COPIA INCOMPLETA: faltan fotografías.');
-    return 2;
+  console.log(`Restauración 3/3 Descifrando las fotografías en ${destinoFotos}…`);
+  const porId = new Map(esperadas.map((f) => [`${f.bucket}/${f.id}`, f]));
+  for (const bucket of BUCKETS) {
+    const enCopia = new Set(manifiesto.fotos[bucket]);
+    const enDatos = esperadas.filter((f) => f.bucket === bucket);
+    if (enDatos.length !== enCopia.size || enDatos.some((f) => !enCopia.has(f.id)))
+      fallar(`las fotos de ${bucket} no coinciden con los datos restaurados`);
+    for (const id of enCopia) {
+      const f = porId.get(`${bucket}/${id}`);
+      const ruta = join(destinoFotos, 'fotos', bucket, rutaSegura(f.ruta));
+      mkdirSync(dirname(ruta), { recursive: true });
+      descifrar(join(dir, nombreFoto(bucket, id)), ruta);
+    }
   }
+
+  console.log('Copia RECUPERABLE:');
+  console.log(
+    '  · Validación criptográfica: cada archivo descifrado con la clave privada y GOODMDC.',
+  );
+  console.log(
+    '  · Restauración efectiva: filas restauradas iguales a las de la copia en cada tabla.',
+  );
+  for (const [t, n] of Object.entries(esperado).sort())
+    console.log(`  ${t}: ${n} filas (restauradas: ${restaurado[t]})`);
+  for (const b of BUCKETS) console.log(`  Fotos ${b}: ${manifiesto.fotos[b].length} descifradas`);
+  console.log(`Datos en la base local «${BD_RESTAURACION}»; fotos en ${destinoFotos}/fotos/.`);
   return 0;
 }
 
 // ---------------------------------------------------------------------------------------------
+// GnuPG necesita una ruta corta para su «socket»: el directorio de trabajo va en el temporal.
 const trabajo = mkdtempSync(join(tmpdir(), 'gsb-copia-'));
 try {
   if (orden === 'crear') process.exitCode = await crear(trabajo);
-  else if (orden === 'verificar') process.exitCode = await verificar(trabajo);
-  else fallar('uso: copia-seguridad.mjs crear|verificar <directorio>');
+  else if (orden === 'verificar') {
+    verificarEn(trabajo);
+    process.exitCode = 0;
+  } else if (orden === 'restaurar') process.exitCode = await restaurar(trabajo);
+  else fallar('uso: copia-seguridad.mjs crear|verificar|restaurar <directorio> [destino]');
 } catch (e) {
   console.error(
     `ERROR: ${e instanceof ErrorCopia ? e.message : `fallo inesperado: ${sanear(e?.message)}`}`,
   );
   process.exitCode = 1;
 } finally {
-  // Siempre se borra todo lo que no está cifrado, también si algo ha fallado.
+  // Siempre se borra el directorio de trabajo (en `restaurar` contiene datos descifrados).
   rmSync(trabajo, { recursive: true, force: true });
 }

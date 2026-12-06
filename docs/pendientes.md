@@ -183,6 +183,27 @@ declara conformidad con WCAG 2.2 AA**.
   - propuesta: **cifrado en origen con clave pública** (`docs/copias-de-seguridad.md`), pendiente
     de autorización.
 
+  **Propuesta D desarrollada (GSB-139), SIN ACTIVAR:**
+  - migración `20261208100000`: `gsb_copias` deja de leer y solo exporta texto cifrado;
+  - función `exportar-fotos`, sin claves S3;
+  - script `crear`/`verificar`/`restaurar` y flujo sin secretos en la verificación;
+  - copias incompletas rechazadas;
+  - ADR-0022.
+
+  **GSB-148:** corregido el inspector estructural, que aceptaba bloques falsos (regresión
+  incluida); cuatro niveles de comprobación separados (resúmenes, estructura, descifrado y
+  restauración); protecciones contra la activación del sistema anterior; **SQL manual 13/14/15**
+  de `20261208100000` y consulta 16 de consistencia (`docs/procedimiento-sql-13.md`); SQL 10/11/12
+  distinguen el estado posterior al cifrado; instrucciones completas de activación.
+
+  Para activar falta:
+  - autorización;
+  - aplicar SQL 10 y SQL 13 en producción;
+  - clave de VXG con custodia independiente;
+  - despliegue de la función y secretos;
+  - actualizar Privacidad;
+  - decisión de VXG sobre GitHub (P-47).
+
   La migración `20261207100000` se puede aplicar igualmente con SQL 10
   (`docs/procedimiento-sql-10.md`): `gsb_copias` queda sin poder iniciar sesión.
 

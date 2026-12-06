@@ -22,5 +22,7 @@
 | [0018](ADR-0018-lanzamiento-f3.md)                     | Lanzamiento mínimo de la F3                                                 | Propuesta (F3)                    |
 | [0019](ADR-0019-activacion-cuenta-equipo.md)           | Activación de la cuenta del equipo y recuperación de la contraseña          | Propuesta (GSB-065)               |
 | [0020](ADR-0020-confirmacion-retirada-y-fotos.md)      | Confirmación de publicación, fotos de incidencias cerradas y retirada       | Propuesta (GSB-073)               |
+| [0021](ADR-0021-puesta-en-servicio-y-copias.md)        | Puesta en servicio con recepción condicionada y copias cifradas             | Aceptada (GSB-106)                |
+| [0022](ADR-0022-copias-cifrado-en-origen.md)           | Copias de seguridad cifradas en origen con clave pública                    | Aceptada, sin activar (GSB-139)   |
 
 Formato: contexto → decisión → consecuencias. Las decisiones nuevas se añaden con el siguiente número.
