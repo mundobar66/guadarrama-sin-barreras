@@ -12,6 +12,9 @@
  *   · comprueba la firma JPEG y ELIMINA EN EL SERVIDOR los metadatos (EXIF/GPS, XMP, comentarios)
  *   · las fotos van al bucket privado `fotos-cuarentena`; nada es público hasta moderarlo
  *   · la clave service_role solo existe en el entorno de la función (nunca en el navegador)
+ *   · CIERRE EN EL SERVIDOR (GSB-118): solo acepta envíos si el secreto `GSB_RECEPCION` vale
+ *     exactamente `abierta`. Sin él, o con cualquier otro valor, responde 503 sin leer el cuerpo
+ *     ni tocar la base de datos. Cerrada por defecto: abrir o volver a cerrar no exige desplegar.
  */
 
 // Lectura del entorno tolerante a Node para poder probar el módulo con Vitest.
@@ -23,6 +26,11 @@ const CLAVE_SERVICIO = entorno('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ORIGENES = (entorno('GSB_ORIGENES') ?? 'https://mundobar66.github.io,http://localhost:3000')
   .split(',')
   .map((o) => o.trim());
+
+// Se lee en CADA petición (no al cargar): un cierre urgente afecta también a instancias activas.
+const recepcionAbierta = (): boolean => entorno('GSB_RECEPCION') === 'abierta';
+export const MENSAJE_RECEPCION_CERRADA =
+  'La recepción de incidencias está cerrada temporalmente. Inténtalo más adelante.';
 
 const MAX_FOTOS = 6;
 // No puede superar el límite del bucket fotos-publicas (5 MiB): si no, la foto nunca podría
@@ -258,6 +266,7 @@ export async function atender(peticion: Request): Promise<Response> {
   if (peticion.method !== 'POST') return json({ error: 'Método no permitido.' }, 405, cors);
 
   try {
+    if (!recepcionAbierta()) throw new ErrorEnvio(503, MENSAJE_RECEPCION_CERRADA);
     if (!URL_SUPABASE || !CLAVE_SERVICIO) throw new ErrorEnvio(503, 'Servicio no configurado.');
     const longitud = Number(peticion.headers.get('content-length') ?? '0');
     if (longitud > MAX_BYTES_TOTAL + 100_000)

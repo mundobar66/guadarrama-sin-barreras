@@ -42,7 +42,9 @@ No hay registro ni cuentas ciudadanas, y no se recoge la IP junto a la incidenci
   - retirada auditada de publicaciones;
   - borrado real de las fotos rechazadas (P-36);
   - derecho de oposición y supresión por correo;
-  - datos alojados en la UE (eu-central-1).
+  - base de datos y fotografías alojadas en la UE (eu-central-1). No todo se trata solo en la
+    UE: hay acceso de soporte de Supabase desde EE. UU., registros técnicos de GitHub (EE. UU.) y
+    de OpenStreetMap (Reino Unido), y copias cifradas en GitHub (ver la ficha del RAT, §1 y §2).
 - **Riesgo específico de partido político.** El hecho de enviar podría interpretarse como afinidad
   política (art. 9). Se mitiga con la separación del §4 y con el aviso «comunicar una incidencia
   no supone afiliación ni apoyo a ninguna opción política».
@@ -120,16 +122,17 @@ Los plazos son provisionales y la purga está desactivada:
 
 La web informa del **criterio** («hasta que pidas su supresión o se apruebe el plazo»), lo que es
 admisible para empezar (art. 13.2.a). **Se recomienda que VXG apruebe los plazos en la misma
-decisión de apertura.** Después, la activación de la purga (`aprobado_por_vxg`) es una operación
+decisión de apertura.** La propuesta completa (fotos, contactos, incidencias, historial y
+auditoría) está en `docs/registro-actividades-tratamiento.md` §3 (GSB-118). Después, la activación de la purga (`aprobado_por_vxg`) es una operación
 aparte y autorizada.
 
 ### 5.2 Encargados del tratamiento
 
-| Proveedor                                                    | Tratamiento                                                               | Situación                                                                                                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; región UE                                                | **DPA disponible; falta confirmar que se ha aceptado** (imprescindible, art. 28). Puede haber acceso de soporte desde EE. UU.: las garantías las cubre el propio DPA |
-| GitHub (Pages y copias)                                      | Registros técnicos del servidor web; copias **cifradas** con clave de VXG | Condiciones de GitHub. Las copias no son legibles para GitHub                                                                                                        |
-| OpenStreetMap                                                | IP del navegador al cargar las teselas                                    | Informado en Privacidad                                                                                                                                              |
+| Proveedor                                                    | Tratamiento                                                                        | Situación                                                                                                                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; alojamiento en la región UE (eu-central-1), soporte desde EE. UU. | **DPA disponible; falta confirmar que se ha aceptado** (imprescindible, art. 28). Puede haber acceso de soporte desde EE. UU.: las garantías las cubre el propio DPA |
+| GitHub (Pages y copias)                                      | Registros técnicos del servidor web; copias **cifradas** con clave de VXG          | Condiciones de GitHub. Las copias no son legibles para GitHub                                                                                                        |
+| OpenStreetMap                                                | IP del navegador al cargar las teselas                                             | Informado en Privacidad                                                                                                                                              |
 
 ### 5.3 Categorías especiales (art. 9)
 
@@ -147,4 +150,5 @@ pedirse se minimizan al moderar.
 
 ### 5.4 Registro de actividades (art. 30)
 
-VXG debe añadir este tratamiento a su registro de actividades. Puede usar este documento como base.
+Ficha preparada en `docs/registro-actividades-tratamiento.md` (GSB-118). El compromiso del equipo
+de moderación (medidas del §4) está en `docs/compromiso-equipo-moderacion.md`.

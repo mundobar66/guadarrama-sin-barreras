@@ -242,9 +242,12 @@ export default function Privacidad() {
               <strong>Supabase</strong>: base de datos, almacenamiento de fotografías, funciones del
               servidor y cuentas del equipo de moderación. Los datos se alojan en la región
               eu-central-1 (Fráncfort, Alemania), sobre infraestructura de Amazon Web Services.
+              Supabase Inc. tiene su sede en Estados Unidos, y su personal de soporte puede acceder
+              a ellos desde fuera de la Unión Europea.
             </li>
             <li>
-              <strong>GitHub Pages</strong> (GitHub): sirve las páginas de esta web. GitHub puede
+              <strong>GitHub Pages</strong> (GitHub Inc., Estados Unidos): sirve las páginas de esta
+              web y registra datos técnicos de las visitas, como la dirección IP. GitHub puede
               guardar también copias de seguridad <strong>cifradas</strong> de la base de datos; la
               clave para descifrarlas la custodia {d.responsable ?? 'el responsable'}, no GitHub.
             </li>
@@ -254,7 +257,9 @@ export default function Privacidad() {
               servidores, que reciben tu dirección IP.
             </li>
             <li>
-              Contratos de encargo del tratamiento y transferencias internacionales de datos:{' '}
+              Por tanto, <strong>no todos los datos se tratan solo en la Unión Europea</strong>: hay
+              accesos o registros técnicos en Estados Unidos y en el Reino Unido. Contratos de
+              encargo del tratamiento y garantías de las transferencias internacionales:{' '}
               <PendienteVXG />.
             </li>
           </ul>

@@ -1,7 +1,9 @@
-# Copia de seguridad cifrada, automática y verificada (GSB-106). Ver docs/copias-de-seguridad.md.
-# Sin coste: GitHub Actions y artefactos son gratuitos en repositorios públicos.
-# Los secretos están en el ENTORNO «copias-seguridad», restringido a la rama main: ningún flujo de
-# otra rama puede leerlos. Si aún no existen, el flujo termina sin hacer nada (no falla).
+# Copia de seguridad cifrada, automática y verificada (GSB-106, revisada en GSB-124).
+# Ver docs/copias-de-seguridad.md. Sin coste: Actions y artefactos son gratuitos en repositorios
+# públicos. Los secretos están en el ENTORNO «copias-seguridad», restringido a la rama main.
+#
+# GSB-124: cada secreto llega SOLO al paso que lo necesita (nunca a nivel de trabajo, ni a npm ci,
+# ni a las acciones de terceros). Si faltan los secretos obligatorios, termina sin hacer nada.
 name: Copia de seguridad
 
 on:
@@ -20,7 +22,7 @@ jobs:
   copia:
     name: Copia cifrada y restauración de prueba
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: copias-seguridad
     services:
       postgres:
@@ -36,24 +38,30 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      GSB_COPIA_DB_URL: ${{ secrets.GSB_COPIA_DB_URL }}
-      GSB_COPIA_FRASE: ${{ secrets.GSB_COPIA_FRASE }}
       GSB_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://gfijpxokvfbekuqxyjgm.supabase.co' }}
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
       GSB_PG_DOCKER: postgres:17
     steps:
       - name: Comprobar que la copia está configurada
         id: config
+        env:
+          # Solo si existen (true/false), nunca su valor.
+          HAY_BD: ${{ secrets.GSB_COPIA_DB_URL != '' }}
+          HAY_FRASE: ${{ secrets.GSB_COPIA_FRASE != '' }}
+          HAY_S3: ${{ secrets.GSB_COPIA_S3_ID != '' && secrets.GSB_COPIA_S3_CLAVE != '' }}
         run: |
-          if [ -z "$GSB_COPIA_DB_URL" ] || [ -z "$GSB_COPIA_FRASE" ]; then
+          if [ "$HAY_BD" != "true" ] || [ "$HAY_FRASE" != "true" ]; then
             echo "::notice::Copias sin activar: faltan los secretos del entorno copias-seguridad (docs/copias-de-seguridad.md)."
             echo "activa=false" >> "$GITHUB_OUTPUT"
           else
             echo "activa=true" >> "$GITHUB_OUTPUT"
+            [ "$HAY_S3" = "true" ] || echo "::warning::Sin claves S3: la cuarentena de fotografías no se puede copiar; si contiene fotos, la copia saldrá INCOMPLETA."
           fi
 
       - uses: actions/checkout@v5
         if: steps.config.outputs.activa == 'true'
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         if: steps.config.outputs.activa == 'true'
@@ -61,22 +69,54 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Instalar dependencias
+      - name: Instalar dependencias (sin secretos ni scripts)
         if: steps.config.outputs.activa == 'true'
-        run: npm ci
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Copiar, cifrar y verificar la restauración
+      - name: Descargar la imagen de PostgreSQL
         if: steps.config.outputs.activa == 'true'
+        run: docker pull -q postgres:17
+
+      - name: Crear la copia cifrada
+        id: crear
+        if: steps.config.outputs.activa == 'true'
+        env:
+          GSB_COPIA_DB_URL: ${{ secrets.GSB_COPIA_DB_URL }}
+          GSB_COPIA_FRASE: ${{ secrets.GSB_COPIA_FRASE }}
+          GSB_COPIA_S3_ID: ${{ secrets.GSB_COPIA_S3_ID }}
+          GSB_COPIA_S3_CLAVE: ${{ secrets.GSB_COPIA_S3_CLAVE }}
         run: |
-          docker pull -q postgres:17
-          node scripts/copias/copia-seguridad.mjs copia
+          set +e
+          node scripts/copias/copia-seguridad.mjs crear copia
+          codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          # 0 = completa; 2 = cifrada pero incompleta (se conserva y se avisa al final); otro = error.
+          [ "$codigo" -eq 0 ] || [ "$codigo" -eq 2 ]
+
+      - name: Verificar la copia (descifrar y restaurar)
+        if: steps.crear.outcome == 'success'
+        env:
+          GSB_COPIA_FRASE: ${{ secrets.GSB_COPIA_FRASE }}
+        run: |
+          set +e
+          node scripts/copias/copia-seguridad.mjs verificar copia
+          codigo=$?
+          [ "$codigo" -eq 0 ] || [ "$codigo" -eq 2 ]
 
       - name: Guardar la copia cifrada (90 días)
-        if: steps.config.outputs.activa == 'true'
+        if: always() && steps.crear.outcome == 'success'
         uses: actions/upload-artifact@v5
         with:
           name: copia-gsb-${{ github.run_number }}
-          path: copia/*.tar.gpg
+          path: |
+            copia/*.tar.gpg
+            copia/*.tar.gpg.sha256
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
+
+      - name: Copia incompleta
+        if: steps.crear.outputs.codigo == '2'
+        run: |
+          echo "::error::Copia INCOMPLETA: faltan fotografías. La copia cifrada se ha guardado, pero hay que revisarla (docs/copias-de-seguridad.md)."
+          exit 1

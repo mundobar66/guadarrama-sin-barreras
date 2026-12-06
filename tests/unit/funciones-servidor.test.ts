@@ -42,17 +42,23 @@ describe('enviar-incidencia', () => {
   let llamadas: { url: string; init: RequestInit }[];
   let modulo: typeof import('../../supabase/functions/enviar-incidencia/index');
 
-  beforeEach(async () => {
-    vi.resetModules();
+  /** Simula el entorno de la función; `recepcion` es el valor del secreto GSB_RECEPCION. */
+  function simularEntorno(recepcion: string | undefined) {
     vi.stubGlobal('Deno', {
       env: {
         get: (n: string) =>
           ({
             SUPABASE_URL: 'https://prueba.invalid',
             SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+            GSB_RECEPCION: recepcion,
           })[n],
       },
     });
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    simularEntorno('abierta');
     llamadas = [];
     vi.stubGlobal(
       'fetch',
@@ -186,6 +192,43 @@ describe('enviar-incidencia', () => {
     expect(r.status).toBe(413);
   });
 
+  describe('cierre de la recepción en el servidor (GSB-118)', () => {
+    for (const valor of [undefined, '', 'cerrada', 'si', 'true', 'ABIERTA', ' abierta']) {
+      it(`con GSB_RECEPCION=${JSON.stringify(valor)} responde 503 sin tocar la base de datos`, async () => {
+        vi.resetModules();
+        simularEntorno(valor);
+        const cerrado = await import('../../supabase/functions/enviar-incidencia/index');
+        const r = await cerrado.atender(peticion(DATOS_OK, [JPEG]));
+        expect(r.status).toBe(503);
+        expect(await r.json()).toEqual({ error: cerrado.MENSAJE_RECEPCION_CERRADA });
+        expect(r.headers.get('access-control-allow-origin')).toBe(ORIGEN);
+        expect(llamadas).toEqual([]);
+      });
+    }
+
+    it('cerrada, sigue respondiendo a OPTIONS para que el navegador lea el mensaje', async () => {
+      vi.resetModules();
+      simularEntorno(undefined);
+      const cerrado = await import('../../supabase/functions/enviar-incidencia/index');
+      const pre = await cerrado.atender(
+        new Request('https://x.invalid', { method: 'OPTIONS', headers: { origin: ORIGEN } }),
+      );
+      expect(pre.status).toBe(204);
+    });
+
+    it('solo el valor exacto «abierta» admite envíos', async () => {
+      const r = await modulo.atender(peticion(DATOS_OK));
+      expect(r.status).toBe(201);
+    });
+
+    it('el cierre surte efecto en la siguiente petición, sin recargar la función', async () => {
+      simularEntorno(undefined);
+      const r = await modulo.atender(peticion(DATOS_OK));
+      expect(r.status).toBe(503);
+      expect(llamadas).toEqual([]);
+    });
+  });
+
   it('responde a OPTIONS (CORS) y no admite GET', async () => {
     const pre = await modulo.atender(
       new Request('https://x.invalid', { method: 'OPTIONS', headers: { origin: ORIGEN } }),
@@ -306,5 +349,111 @@ describe('aprobar-foto', () => {
     const borrado = llamadas.find((l) => l.init.method === 'DELETE')!;
     expect(borrado.url).toMatch(/fotos-publicas$/);
     expect(JSON.parse(String(borrado.init.body))).toEqual({ prefixes: ['inc/f.jpg'] });
+  });
+});
+
+describe('purgar-archivos (P-44, GSB-124)', () => {
+  const CLAVE = 'clave-de-purga-de-prueba-0123456789abcdef';
+  let llamadas: { url: string; init: RequestInit }[];
+  let lista: { foto_id: string; ruta_cuarentena: string; ruta_publica: string | null }[];
+  let fallaStorage: boolean;
+  let modulo: typeof import('../../supabase/functions/purgar-archivos/index');
+
+  function simularEntorno(clave: string | undefined) {
+    vi.stubGlobal('Deno', {
+      env: {
+        get: (n: string) =>
+          ({
+            SUPABASE_URL: 'https://prueba.invalid',
+            SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+            GSB_PURGA_CLAVE: clave,
+          })[n],
+      },
+    });
+  }
+  const peticion = (clave = CLAVE) =>
+    new Request('https://prueba.invalid/functions/v1/purgar-archivos', {
+      method: 'POST',
+      headers: { 'x-gsb-purga': clave },
+    });
+
+  beforeEach(async () => {
+    vi.resetModules();
+    simularEntorno(CLAVE);
+    llamadas = [];
+    fallaStorage = false;
+    lista = [
+      { foto_id: 'f1', ruta_cuarentena: 'inc1/a.jpg', ruta_publica: null },
+      { foto_id: 'f2', ruta_cuarentena: 'inc2/b.jpg', ruta_publica: 'inc2/b.jpg' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        llamadas.push({ url, init });
+        if (url.endsWith('/rpc/servidor_fotos_para_borrar')) return Response.json(lista);
+        if (url.endsWith('/rpc/servidor_confirmar_borrado_foto')) return Response.json(true);
+        if (url.includes('/storage/v1/object/'))
+          return fallaStorage ? new Response('error', { status: 500 }) : Response.json([]);
+        return new Response('no', { status: 404 });
+      }),
+    );
+    modulo = await import('../../supabase/functions/purgar-archivos/index');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  for (const clave of [undefined, '', 'corta']) {
+    it(`sin GSB_PURGA_CLAVE válida (${JSON.stringify(clave)}) está desactivada y no llama a nada`, async () => {
+      simularEntorno(clave);
+      const r = await modulo.atender(peticion());
+      expect(r.status).toBe(503);
+      expect(llamadas).toEqual([]);
+    });
+  }
+
+  it('rechaza una clave incorrecta sin llamar a nada', async () => {
+    const r = await modulo.atender(peticion('otra-clave-de-purga-0123456789abcdefgh'));
+    expect(r.status).toBe(401);
+    expect(llamadas).toEqual([]);
+    expect(modulo.mismaClave('abc', 'abc')).toBe(true);
+    expect(modulo.mismaClave('abc', 'abd')).toBe(false);
+    expect(modulo.mismaClave('abc', 'abcd')).toBe(false);
+  });
+
+  it('borra primero el archivo (cuarentena y copia pública) y después confirma la fila', async () => {
+    const r = await modulo.atender(peticion());
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ revisadas: 2, borradas: 2, fallidas: 0 });
+    const orden = llamadas.map((l) =>
+      l.url.includes('/storage/')
+        ? `${l.url.split('/object/')[1]}:${JSON.parse(String(l.init.body)).prefixes[0]}`
+        : l.url.split('/rpc/')[1] === 'servidor_confirmar_borrado_foto'
+          ? `confirmar:${JSON.parse(String(l.init.body)).p_foto}`
+          : 'lista',
+    );
+    expect(orden).toEqual([
+      'lista',
+      'fotos-cuarentena:inc1/a.jpg',
+      'confirmar:f1',
+      'fotos-cuarentena:inc2/b.jpg',
+      'fotos-publicas:inc2/b.jpg',
+      'confirmar:f2',
+    ]);
+    expect(llamadas.every((l) => l.init.method === 'POST' || l.init.method === 'DELETE')).toBe(
+      true,
+    );
+  });
+
+  it('si Storage falla, NO borra la fila (se reintenta en la siguiente ejecución)', async () => {
+    fallaStorage = true;
+    const r = await modulo.atender(peticion());
+    expect(r.status).toBe(207);
+    expect(await r.json()).toEqual({ revisadas: 2, borradas: 0, fallidas: 2 });
+    expect(llamadas.some((l) => l.url.endsWith('servidor_confirmar_borrado_foto'))).toBe(false);
+  });
+
+  it('solo admite POST y la respuesta no contiene rutas', async () => {
+    expect((await modulo.atender(new Request('https://x.invalid'))).status).toBe(405);
+    const texto = await (await modulo.atender(peticion())).text();
+    expect(texto).not.toMatch(/inc1|jpg/);
   });
 });
