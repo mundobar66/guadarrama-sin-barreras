@@ -165,10 +165,20 @@ declara conformidad con WCAG 2.2 AA**.
   `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
   autorización. Detalle en `docs/revision-seguridad-equipo.md`.
 - **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
-  El flujo y el script están listos y verificados en local. Falta que Work cree el entorno
-  `copias-seguridad`, con sus dos secretos (GSB-118, en curso). Si no se conoce la contraseña de la base de
-  datos, restablecerla necesita autorización. Mejora posterior: rol de solo lectura exclusivo
-  para las copias.
+  El flujo y el script están listos y verificados en local. Work ha creado el entorno
+  `copias-seguridad`, restringido a `main`. **Revisado en GSB-124:**
+  - secretos solo en los pasos que los usan (`npm ci --ignore-scripts`, sin credenciales de `checkout`);
+  - errores sin datos personales (`sanear`);
+  - una copia sin todas las fotos termina en rojo, aunque se conserva el archivo cifrado;
+  - SHA-256 del archivo cifrado y de cada archivo, y verificación de integridad de GnuPG;
+  - copia de los dos buckets (cuarentena y públicas) con claves S3;
+  - recuperación de cuentas sin exportar TOTP;
+  - rol de solo lectura `gsb_copias` (migración `20261207100000`), que evita usar o restablecer la
+    contraseña de la base de datos.
+
+  **Falta (Work, con autorización):** aplicar la migración, activar `gsb_copias`, crear las claves
+  S3 y los 4 secretos. NO VERIFICADO contra producción.
+
 - **P-42** (GSB-106) **Bases jurídicas sin confirmar**: la recepción de incidencias está cerrada
   hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
   bases de gestión y publicación y de prevención de abusos. Se abre rellenando
@@ -189,18 +199,22 @@ declara conformidad con WCAG 2.2 AA**.
   - la variable `GSB_BASE_PATH = /`;
   - el dominio en _Settings → Pages_.
     **Activado y definitivo (GSB-115).**
-- **P-44** (GSB-118) **Borrado de los archivos de fotos rechazadas.** `gsb.purgar_datos_caducados`
-  borra la fila de `gsb.fotos`, pero ningún código borra el archivo de `fotos-cuarentena`.
-  - Verificado en el código; no en producción.
-  - Debe corregirse antes de activar la purga de fotos rechazadas: borrar con la API de Storage
-    desde un entorno de confianza. Migración o función nueva, con autorización.
-  - Hasta entonces, se borra a mano cuando alguien lo pide.
-- **P-45** (GSB-118) **Conservación de incidencias no publicadas y de la auditoría.** No hay ningún
-  mecanismo de borrado. El historial y la auditoría son de solo inserción y referencian la
-  incidencia.
-  - Plazos propuestos: 365 días tras el cierre y 3 años
-    (`docs/registro-actividades-tratamiento.md` §3).
-  - Requiere una decisión técnica posterior, por ejemplo anonimizar la descripción en lugar de
-    borrar la fila.
+- **P-44** (GSB-118) **Borrado de los archivos de fotos rechazadas.** **Resuelto en el código
+  (GSB-124):** la purga SQL ya no borra la fila; la función `purgar-archivos` borra el archivo y
+  después la fila. **Sin activar** (requiere aprobar el plazo, desplegar la función y programarla,
+  con autorización: `docs/conservacion-y-purgas.md`). Hasta entonces, borrado a mano a petición.
+- **P-45** (GSB-118) **Conservación de incidencias no publicadas y de la auditoría.** **Resuelto en
+  el código (GSB-124, migración `20261207100000`):** la purga borra las incidencias rechazadas o
+  duplicadas caducadas, con su historial, y la auditoría caducada; el historial y la auditoría solo
+  admiten borrar filas dentro de la purga. Plazos propuestos: 365 días y 3 años, **sin aprobar**.
+  Nada se borra hasta que VXG los apruebe.
+- **P-46** (GSB-124) **Comprobar si la purga diaria (pg_cron) está activa en producción.** Si lo
+  está, la página de Privacidad debe corregirse: dice que el borrado de intentos de seguimiento
+  aún no está activo. Consultas de solo lectura en `docs/conservacion-y-purgas.md` §2 (Work).
+- **P-47** (GSB-124) **Cuenta de GitHub personal.** El repositorio y las copias están en la cuenta
+  `mundobar66`, no en una de VXG, y el DPA de GitHub no menciona las cuentas gratuitas. Decisión
+  de VXG (RAT §2).
+- **GSB-121** (Work, resultados contractuales): **no recibido.** Sus huecos quedan marcados en el
+  RAT.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

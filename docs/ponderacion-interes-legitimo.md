@@ -42,7 +42,9 @@ No hay registro ni cuentas ciudadanas, y no se recoge la IP junto a la incidenci
   - retirada auditada de publicaciones;
   - borrado real de las fotos rechazadas (P-36);
   - derecho de oposición y supresión por correo;
-  - datos alojados en la UE (eu-central-1).
+  - base de datos y fotografías alojadas en la UE (eu-central-1). No todo se trata solo en la
+    UE: hay acceso de soporte de Supabase desde EE. UU., registros técnicos de GitHub (EE. UU.) y
+    de OpenStreetMap (Reino Unido), y copias cifradas en GitHub (ver la ficha del RAT, §1 y §2).
 - **Riesgo específico de partido político.** El hecho de enviar podría interpretarse como afinidad
   política (art. 9). Se mitiga con la separación del §4 y con el aviso «comunicar una incidencia
   no supone afiliación ni apoyo a ninguna opción política».
@@ -126,11 +128,11 @@ aparte y autorizada.
 
 ### 5.2 Encargados del tratamiento
 
-| Proveedor                                                    | Tratamiento                                                               | Situación                                                                                                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; región UE                                                | **DPA disponible; falta confirmar que se ha aceptado** (imprescindible, art. 28). Puede haber acceso de soporte desde EE. UU.: las garantías las cubre el propio DPA |
-| GitHub (Pages y copias)                                      | Registros técnicos del servidor web; copias **cifradas** con clave de VXG | Condiciones de GitHub. Las copias no son legibles para GitHub                                                                                                        |
-| OpenStreetMap                                                | IP del navegador al cargar las teselas                                    | Informado en Privacidad                                                                                                                                              |
+| Proveedor                                                    | Tratamiento                                                                        | Situación                                                                                                                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase (base de datos, almacenamiento, funciones, cuentas) | Todos los datos; alojamiento en la región UE (eu-central-1), soporte desde EE. UU. | **DPA disponible; falta confirmar que se ha aceptado** (imprescindible, art. 28). Puede haber acceso de soporte desde EE. UU.: las garantías las cubre el propio DPA |
+| GitHub (Pages y copias)                                      | Registros técnicos del servidor web; copias **cifradas** con clave de VXG          | Condiciones de GitHub. Las copias no son legibles para GitHub                                                                                                        |
+| OpenStreetMap                                                | IP del navegador al cargar las teselas                                             | Informado en Privacidad                                                                                                                                              |
 
 ### 5.3 Categorías especiales (art. 9)
 

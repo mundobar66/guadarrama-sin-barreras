@@ -25,8 +25,10 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   `docs/ponderacion-interes-legitimo.md` y bases propuestas en `src/config/legal.ts`, **sin abrir**. **GSB-118**: cierre
   también en el servidor (`enviar-incidencia` exige el secreto `GSB_RECEPCION=abierta`; cerrada por
   defecto), compromiso del equipo y ficha del RAT; **recepción ABIERTA** con la PR de
-  apertura (bases en `src/config/legal.ts`). Para cerrar en caso de urgencia, borrar el secreto
-  `GSB_RECEPCION` en Supabase. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
+  apertura (bases en `src/config/legal.ts`). **GSB-124**: copias P-41 endurecidas con el rol `gsb_copias`; P-44/P-45
+  resueltos en el código (migración `20261207100000` y función `purgar-archivos`, **sin activar**; ver
+  `docs/conservacion-y-purgas.md`). Apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`
+  (para cerrar, borrar el secreto `GSB_RECEPCION` en Supabase). Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`

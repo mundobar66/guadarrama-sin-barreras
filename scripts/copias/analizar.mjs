@@ -25,28 +25,87 @@ export function contarFilas(sql) {
 
 const RUTA = /^[A-Za-z0-9/_.-]+$/;
 
-/** Rutas en `fotos-publicas` de las fotos aprobadas (columna `ruta_publica` de gsb.fotos). */
-export function rutasFotosPublicas(sql) {
+/** Valida una ruta de Storage antes de usarla para leer o escribir en disco. */
+function rutaSegura(ruta) {
+  if (!RUTA.test(ruta) || ruta.split('/').includes('..') || ruta.startsWith('/')) {
+    throw new Error('Ruta de foto no válida en la copia');
+  }
+  return ruta;
+}
+
+/**
+ * Archivos que la copia DEBE contener según `gsb.fotos` (GSB-124):
+ *   · `cuarentena`: el original de TODAS las fotos (`ruta_cuarentena`), también las aprobadas;
+ *   · `publicas`: la copia publicada de las fotos aprobadas (`ruta_publica`).
+ */
+export function fotosEsperadas(sql) {
   const lineas = sql.split('\n');
   const i = lineas.findIndex((l) => /^COPY gsb\.fotos \(.*\) FROM stdin;$/.test(l));
-  if (i < 0) return [];
+  if (i < 0) return { cuarentena: [], publicas: [] };
   const columnas = /\((.*)\)/.exec(lineas[i])[1].split(', ');
   const cEstado = columnas.indexOf('estado_moderacion');
-  const cRuta = columnas.indexOf('ruta_publica');
-  if (cEstado < 0 || cRuta < 0) throw new Error('gsb.fotos sin las columnas esperadas');
-  const rutas = [];
+  const cPublica = columnas.indexOf('ruta_publica');
+  const cCuarentena = columnas.indexOf('ruta_cuarentena');
+  if (cEstado < 0 || cPublica < 0 || cCuarentena < 0)
+    throw new Error('gsb.fotos sin las columnas esperadas');
+  const cuarentena = [];
+  const publicas = [];
   for (let j = i + 1; j < lineas.length && lineas[j] !== '\\.'; j++) {
     const v = lineas[j].split('\t');
-    const ruta = v[cRuta];
-    if (v[cEstado] === 'aprobada' && ruta && ruta !== '\\N') {
-      // Defensa: nunca se usa una ruta con caracteres inesperados (.. incluido) para escribir.
-      if (!RUTA.test(ruta) || ruta.split('/').includes('..')) {
-        throw new Error('Ruta de foto no válida en la copia');
-      }
-      rutas.push(ruta);
-    }
+    cuarentena.push(rutaSegura(v[cCuarentena]));
+    const ruta = v[cPublica];
+    if (v[cEstado] === 'aprobada' && ruta && ruta !== '\\N') publicas.push(rutaSegura(ruta));
   }
-  return rutas;
+  return { cuarentena, publicas };
+}
+
+/** Compatibilidad: rutas de las fotos publicadas. */
+export function rutasFotosPublicas(sql) {
+  return fotosEsperadas(sql).publicas;
+}
+
+/** Rutas esperadas que no están en el conjunto de archivos presentes. */
+export function fotosQueFaltan(esperadas, presentes) {
+  const hay = new Set(presentes);
+  return esperadas.filter((r) => !hay.has(r));
+}
+
+/**
+ * Compara los archivos de un paquete con su manifiesto (ruta → SHA-256). Devuelve las
+ * discrepancias: archivos que faltan, que sobran o con un resumen distinto.
+ */
+export function comprobarManifiesto(esperado, obtenido) {
+  const problemas = [];
+  for (const [ruta, sha] of Object.entries(esperado)) {
+    if (!(ruta in obtenido)) problemas.push(`falta ${ruta}`);
+    else if (obtenido[ruta] !== sha) problemas.push(`resumen distinto en ${ruta}`);
+  }
+  for (const ruta of Object.keys(obtenido))
+    if (!(ruta in esperado)) problemas.push(`sobra ${ruta}`);
+  return problemas;
+}
+
+/**
+ * Limpia un mensaje de error de PostgreSQL, pg_restore, gpg o aws antes de mostrarlo en el
+ * registro de GitHub Actions (GSB-124): sin URL de conexión, sin las líneas DETAIL/CONTEXT/QUERY
+ * (que pueden contener filas completas), sin valores entre comillas simples y sin correos.
+ * Conserva los nombres de objetos ("tabla", "restricción") para poder diagnosticar.
+ */
+export function sanear(texto) {
+  return String(texto ?? '')
+    .split('\n')
+    .filter((l) => !/(DETAIL|CONTEXT|QUERY|HINT|LINE \d+|detail:|Key \()/i.test(l))
+    .filter((l) => !/^\s*\^\s*$/.test(l))
+    .map((l) =>
+      l
+        .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+        .replace(/[^\s@"'<>()]+@[^\s@"'<>()]+\.[^\s@"'<>()]+/g, '<correo>')
+        .replace(/'[^']*'/g, "'…'")
+        .replace(/"([^"]*)"/g, (m, dentro) => (/^[a-z_][a-z0-9_.]*$/.test(dentro) ? m : '"…"')),
+    )
+    .join('\n')
+    .trim()
+    .slice(0, 500);
 }
 
 /** Compara dos recuentos; devuelve la lista de diferencias (vacía si coinciden). */
