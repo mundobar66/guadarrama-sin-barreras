@@ -1,0 +1,634 @@
+-- =============================================================================
+-- GSB-131 · REVERSIÓN DE EMERGENCIA DE 10 · proyecto gfijpxokvfbekuqxyjgm
+-- (Archivo GENERADO por scripts/sql-manual/generar-10.mjs: no editar a mano.)
+--
+-- SOLO con autorización expresa y SOLO si 11 dice «APLICADA» y se decide deshacer la migración.
+-- No hace falta para «recuperar» una respuesta perdida: para eso basta con ejecutar 11.
+--
+-- Deshace el CÓDIGO de la migración 20261207100000:
+--   · quita las políticas copias_lectura, los privilegios de gsb_copias y el propio rol;
+--   · borra las 5 funciones nuevas;
+--   · restaura gsb.impedir_modificacion (20261203100000_fundamentos.sql) y gsb.purgar_datos_caducados
+--     (20261203130000_revision_pr5.sql) tal como están hoy en producción;
+--   · borra las 2 claves de plazo nuevas (solo si siguen SIN aprobar).
+-- NO toca incidencias, fotos, contactos, historial ni equipo, y NO borra ni modifica ninguna fila
+-- de la auditoría. Añade la marca «revertir_sql_10». Aborta si gsb_copias tiene una sesión abierta
+-- (una copia en curso) o si alguno de los plazos nuevos está aprobado.
+-- Mismo criterio de lectura del resultado que 10 (ABORTADO = nada aplicado; incierto → 11).
+-- =============================================================================
+begin;
+
+drop table if exists pg_temp.gsb_estado_final, pg_temp.gsb_verificacion;
+
+do $$
+begin
+  if to_regnamespace('gsb') is null then
+    raise exception 'ABORTADO: esta base no es la de Guadarrama sin barreras (falta el esquema gsb)';
+  end if;
+  if not (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias
+                      where codigo_publico = 'GSB-2026-000001'
+                        and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) then
+    raise exception 'ABORTADO: la huella de datos no coincide con el proyecto gfijpxokvfbekuqxyjgm';
+  end if;
+end
+$$;
+
+-- Nadie puede escribir en estas tablas mientras dura la transacción (unos segundos). Si no se
+-- obtiene el bloqueo en 15 s, se aborta sin aplicar nada.
+set local lock_timeout = '15s';
+lock table gsb.incidencias, gsb.fotos, gsb.contactos, gsb.historial_estados, gsb.miembros_equipo,
+  gsb.configuracion, gsb.auditoria in share row exclusive mode;
+
+create temp table gsb_estado_previo on commit drop as
+with
+dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
+huella as (
+  select (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
+                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+),
+copias as (select oid from pg_roles where rolname = 'gsb_copias'),
+-- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
+funciones (orden, firma, md5_aplicada, md5_previa, secdef, concedidas) as (
+  values (1, 'gsb.impedir_modificacion()', 'f7336b546f45f0ce26b89cbeddf422b3', '7aff2d6a5b221b4ec2b461e3b897f6a1', false, '{}'::text[]),
+         (2, 'gsb.purgar_datos_caducados()', '7dda61ce602429d1ba520d8ef0340ac5', '86ecf1f7ec5b97e6e98e3fdc4cb6d6f1', true, '{service_role}'::text[]),
+         (3, 'gsb.fotos_rechazadas_caducadas()', 'b844b81f7ba22ea21fa17797850593c8', null, true, '{}'::text[]),
+         (4, 'api.servidor_fotos_para_borrar(integer)', '80e4328ae14e0bf17ba2826fc41aafbb', null, true, '{service_role}'::text[]),
+         (5, 'api.servidor_confirmar_borrado_foto(uuid)', '13607523512f231691adad1af35bf895', null, true, '{service_role}'::text[]),
+         (6, 'gsb.copias_tablas_sin_politica()', 'c05d22e4fbdf64a07991ed652748ab74', null, true, '{gsb_copias}'::text[]),
+         (7, 'gsb.activar_credencial_copias()', '0dcd59b1710bd0cb5fa6be0e8fa94a03', null, false, '{}'::text[])
+),
+ef as (
+  select f.*, p.oid,
+         p.oid is not null as existe,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_aplicada as cuerpo_aplicado,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) is not distinct from f.md5_previa as cuerpo_previo,
+         p.oid is not null and p.prosecdef = f.secdef and p.proconfig = array['search_path=""']
+           and p.proowner = (select oid from dueno) as seguridad_ok
+  from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
+),
+-- Permisos EFECTIVOS (herencia y PUBLIC incluidos) de cualquier rol no superusuario.
+indebidos as (
+  select ef.firma || ' → ' || r.rolname::text as detalle
+  from ef cross join pg_roles r
+  where ef.existe and not r.rolsuper and r.oid <> (select oid from dueno)
+    and has_function_privilege(r.oid, ef.oid, 'execute')
+    and not pg_has_role(r.oid, (select oid from dueno), 'usage')
+    and not exists (select 1 from pg_roles x where x.rolname = any (ef.concedidas)
+                    and pg_has_role(r.oid, x.oid, 'usage'))
+  union
+  select ef.firma || ' → ACL ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+  from ef join pg_proc p on p.oid = ef.oid
+  cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  where a.grantee <> p.proowner
+    and (a.grantee = 0 or a.grantee::regrole::text <> all (ef.concedidas))
+),
+tablas as (select c.oid, c.relname from pg_class c where c.relnamespace = 'gsb'::regnamespace and c.relkind in ('r', 'p')),
+politicas as (
+  select count(*) filter (where p.polname = 'copias_lectura') as total,
+         count(*) filter (where p.polname = 'copias_lectura' and p.polcmd = 'r' and p.polpermissive
+                            and p.polroles = array[(select oid from copias)]
+                            and pg_get_expr(p.polqual, p.polrelid) = 'true' and p.polwithcheck is null
+                            and p.polrelid in (select oid from tablas)) as exactas,
+         count(*) filter (where p.polname <> 'copias_lectura' and (select oid from copias) = any (p.polroles)) as otras
+  from pg_policy p
+),
+-- Privilegios y pertenencias de gsb_copias (solo si existe).
+rol as (
+  select r.*,
+    (not r.rolsuper and not r.rolinherit and not r.rolcreaterole and not r.rolcreatedb
+     and not r.rolreplication and not r.rolbypassrls and r.rolconnlimit = 2
+     and r.rolconfig = array['default_transaction_read_only=on']) as atributos_ok,
+    not exists (select 1 from pg_auth_members m where m.member = r.oid) as sin_pertenencias,
+    not exists (select 1 from pg_auth_members m where m.roleid = r.oid and m.member <> (select oid from dueno)) as miembros_ok,
+    has_schema_privilege(r.oid, 'gsb', 'usage') and not has_schema_privilege(r.oid, 'gsb', 'create') as esquema_ok,
+    (select count(*) = (select count(*) from tablas) from tablas t where has_table_privilege(r.oid, t.oid, 'select')) as lee_todo_gsb,
+    (select string_agg(n.nspname || '.' || c.relname, ', ' order by n.nspname, c.relname)
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema')
+        and has_schema_privilege(r.oid, n.oid, 'usage')
+        and has_table_privilege(r.oid, c.oid, 'insert,update,delete,truncate,references,trigger')) as escritura,
+    (select string_agg(n.nspname || '.' || c.relname, ', ' order by n.nspname, c.relname)
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and n.nspname in ('auth', 'storage', 'vault', 'api', 'cron', 'net', 'public', 'realtime',
+                          'supabase_functions', 'supabase_migrations', 'pgsodium', 'graphql')
+        and has_schema_privilege(r.oid, n.oid, 'usage') and has_table_privilege(r.oid, c.oid, 'select')) as lectura_ajena,
+    (select string_agg(n.nspname || '.' || p.proname, ', ' order by n.nspname, p.proname)
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('gsb', 'api') and p.prosecdef and has_schema_privilege(r.oid, n.oid, 'usage')
+        and has_function_privilege(r.oid, p.oid, 'execute')
+        and p.oid <> to_regprocedure('gsb.copias_tablas_sin_politica()')) as funciones_ajenas,
+    exists (select 1 from pg_default_acl d where d.defaclnamespace = 'gsb'::regnamespace and d.defaclobjtype = 'r'
+            and exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = r.oid and a.privilege_type = 'SELECT')) as por_defecto_ok
+  from pg_roles r where r.rolname = 'gsb_copias'
+),
+disparadores as (
+  select count(*) filter (where t.tgenabled = 'O') as activos
+  from pg_trigger t
+  where t.tgfoid = 'gsb.impedir_modificacion()'::regprocedure
+    and t.tgname in ('auditoria_solo_insercion', 'auditoria_sin_truncate', 'actuaciones_solo_insercion',
+                     'comprobaciones_solo_insercion', 'historial_solo_insercion', 'historial_sin_truncate')
+),
+plazos as (
+  select count(*) filter (where clave in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias')) as nuevas,
+         string_agg(clave, ', ' order by clave) filter (where aprobado_por_vxg) as aprobados,
+         string_agg(replace(clave, 'conservacion_', '') || '=' || valor || case when aprobado_por_vxg then ' APROBADO' else ' sin aprobar' end,
+                    ', ' order by clave) as lista
+  from gsb.configuracion where clave like 'conservacion\_%'
+),
+marcas as (
+  select coalesce(max(id) filter (where accion = 'aplicar_sql_10'), 0) as aplicar,
+         coalesce(max(id) filter (where accion = 'revertir_sql_10'), 0) as revertir,
+         count(*) filter (where accion = 'aplicar_sql_10') as n_aplicar,
+         count(*) filter (where accion = 'revertir_sql_10') as n_revertir,
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca
+  from gsb.auditoria where accion in ('aplicar_sql_10', 'revertir_sql_10')
+),
+c as (
+  select
+    (select ok from huella) as huella_ok,
+    to_regprocedure('api.retirar_publicacion(uuid,text)') is not null as base_07,
+    to_regclass('gsb.fotos_rechazo_cierre') is not null as p37,
+    (select count(*) from ef where existe and orden >= 3) as funciones_nuevas,
+    (select bool_and(cuerpo_aplicado) from ef) as cuerpos_aplicados,
+    (select bool_and(cuerpo_previo) from ef where orden <= 2) as cuerpos_previos,
+    (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
+    (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
+    (select oid from copias) is not null as hay_rol,
+    p.total as pol_total, p.exactas as pol_exactas, p.otras as pol_otras,
+    (select count(*) from tablas) as n_tablas,
+    coalesce((select atributos_ok and sin_pertenencias and miembros_ok and esquema_ok and lee_todo_gsb
+                     and escritura is null and lectura_ajena is null and funciones_ajenas is null and por_defecto_ok
+              from rol), false) as rol_ok,
+    (select concat_ws('; ',
+       case when not atributos_ok then 'atributos' end, case when not sin_pertenencias then 'pertenece a otro rol' end,
+       case when not miembros_ok then 'miembros inesperados' end, case when not esquema_ok then 'esquema gsb' end,
+       case when not lee_todo_gsb then 'no lee todas las tablas de gsb' end, 'escritura: ' || escritura,
+       'lectura ajena: ' || lectura_ajena, 'funciones: ' || funciones_ajenas,
+       case when not por_defecto_ok then 'privilegios por defecto' end) from rol) as rol_detalle,
+    (select rolcanlogin from rol) as rol_login,
+    (select activos from disparadores) = 6 as disparadores_ok,
+    pl.nuevas as plazos_nuevos, pl.aprobados, pl.lista as plazos,
+    m.*
+  from marcas m, politicas p, plazos pl
+),
+e as (
+  select c.*,
+    case
+      when not huella_ok then 'BASE INCORRECTA'
+      when not base_07 then 'INESPERADO'
+      when funciones_nuevas = 5 and cuerpos_aplicados and seguridad_ok and indebidos is null
+           and plazos_nuevos = 2 and hay_rol and rol_ok and pol_total = n_tablas and pol_exactas = n_tablas
+           and pol_otras = 0 and disparadores_ok and aplicar > revertir then 'APLICADA'
+      when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
+           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
+           then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
+      else 'INESPERADO'
+    end as estado
+  from c
+)
+select v.orden, v.comprobacion, v.resultado
+from e cross join lateral (values
+  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
+  (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
+  (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
+      case when cuerpos_aplicados then 'OK (aplicadas)' when funciones_nuevas = 0 and cuerpos_previos then 'OK (estado previo)' else 'FALLO' end),
+  (5, 'SECURITY DEFINER/INVOKER, search_path vacío y propietario correcto', case when seguridad_ok then 'OK' else 'FALLO' end),
+  (6, 'Permisos efectivos: ningún rol (incluidos heredados y PUBLIC) con EXECUTE indebido', coalesce('FALLO: ' || indebidos, 'OK')),
+  (7, 'Rol gsb_copias: privilegios y pertenencias (solo lectura de gsb)',
+      case when not hay_rol then 'AUSENTE' when rol_ok then 'OK' else 'FALLO: ' || rol_detalle end),
+  (8, 'Rol gsb_copias: inicio de sesión', case when not hay_rol then 'AUSENTE' when rol_login then 'ACTIVADO' else 'sin activar (nologin)' end),
+  (9, 'Políticas copias_lectura (exactas / tablas de gsb / otras con gsb_copias)', pol_exactas || ' / ' || n_tablas || ' / ' || pol_otras),
+  (10, 'Historial y auditoría: 6 disparadores de solo inserción activos', case when disparadores_ok then 'OK' else 'FALLO' end),
+  (11, 'Plazos de conservación (ninguno debe estar aprobado sin decisión de VXG)', coalesce(plazos, 'ninguno')),
+  (12, 'Plazos APROBADOS', coalesce(aprobados, 'NINGUNO')),
+  (13, 'pg_cron: tareas programadas (nombre, horario, activa)',
+      case when to_regclass('cron.job') is null then 'pg_cron no instalado'
+           else coalesce((xpath('/row/x/text()', query_to_xml(
+             'select string_agg(jobname || '' ('' || schedule || '', '' || case when active then ''activa'' else ''inactiva'' end || '')'', ''; '' order by jobname) as x from cron.job',
+             false, true, '')))[1]::text, 'ninguna') end),
+  (14, 'Extensiones pg_net / Vault (informativo)',
+      case when to_regnamespace('net') is null then 'pg_net no' else 'pg_net sí' end || ' / ' ||
+      case when to_regclass('vault.secrets') is null then 'Vault no' else 'Vault sí' end),
+  (15, 'Migración 20261205120000 (P-37) presente (informativo)', case when p37 then 'sí' else 'no' end),
+  (16, 'Marcas en la auditoría (aplicar / revertir)', n_aplicar || ' / ' || n_revertir),
+  (17, 'Huella de la migración registrada en la última marca',
+      case when huella_marca is null then 'sin marca' when huella_marca = 'b285b736f49ddf3420236854b63ecc17' then 'OK b285b736f49ddf3420236854b63ecc17' else 'FALLO: ' || huella_marca end),
+  (99, 'ESTADO', estado)
+) as v (orden, comprobacion, resultado)
+order by v.orden;
+
+do $$
+declare
+  v_estado text := (select resultado from gsb_estado_previo where orden = 99);
+begin
+  if v_estado <> 'APLICADA' then
+    raise exception 'ABORTADO (ROLLBACK completo): solo se revierte desde el estado APLICADA y el actual es %', v_estado;
+  end if;
+  if exists (select 1 from gsb.configuracion where clave in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias') and aprobado_por_vxg) then
+    raise exception 'ABORTADO (ROLLBACK completo): un plazo nuevo está aprobado; revertir cambiaría la conservación acordada';
+  end if;
+  if exists (select 1 from pg_stat_activity where usename = 'gsb_copias') then
+    raise exception 'ABORTADO (ROLLBACK completo): gsb_copias tiene una sesión abierta (copia en curso); reintentar más tarde';
+  end if;
+end
+$$;
+
+create temp table gsb_huella_inicial on commit drop as
+select
+  (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) as incidencias,
+  (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
+  (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from gsb.contactos x) as contactos,
+  (select md5(coalesce(string_agg(x::text, '|' order by x.id), '')) from gsb.historial_estados x) as historial,
+  (select md5(coalesce(string_agg(m::text, '|' order by m.usuario_id), '')) from gsb.miembros_equipo m) as miembros,
+  (select md5(coalesce(string_agg(f.id::text || f.status::text || f.factor_type::text, '|' order by f.id), ''))
+     from auth.mfa_factors f) as factores,
+  (select md5(coalesce(string_agg(x::text, '|' order by x.clave), '')) from gsb.configuracion x
+    where x.clave not in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias')) as configuracion,
+  (select coalesce(max(id), 0) from gsb.auditoria) as auditoria_max,
+  (select md5(coalesce(string_agg(a::text, '|' order by a.id), '')) from gsb.auditoria a) as auditoria,
+  (select md5(coalesce(string_agg(x.l, '|' order by x.l), '')) from (
+     select p.polrelid::regclass::text || ' ' || p.polname || ' ' || p.polcmd::text || ' ' || p.polroles::text
+            || ' ' || coalesce(pg_get_expr(p.polqual, p.polrelid), '')
+            || ' ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') as l
+     from pg_policy p where p.polname <> 'copias_lectura') x) as politicas,
+  (select md5(coalesce(string_agg(r.rolname || ' ' || r.rolsuper::text || r.rolcreaterole::text || r.rolcanlogin::text
+                                  || r.rolbypassrls::text || ' ' || coalesce(r.rolconfig::text, ''), '|' order by r.rolname), ''))
+     from pg_roles r where r.rolname <> 'gsb_copias') as roles,
+  (select md5(coalesce(string_agg(x.l, '|' order by x.l), '')) from (
+     select a.rolname || '>' || b.rolname || ' ' || m.admin_option::text as l
+     from pg_auth_members m join pg_roles a on a.oid = m.roleid join pg_roles b on b.oid = m.member
+     where a.rolname <> 'gsb_copias' and b.rolname <> 'gsb_copias') x) as pertenencias,
+  (select md5(coalesce(string_agg(p.oid::regprocedure::text || ' ' || coalesce(p.proacl::text, '') || ' ' || p.prosrc,
+                                  '|' order by p.oid::regprocedure::text), ''))
+     from pg_proc p where p.pronamespace in ('gsb'::regnamespace, 'api'::regnamespace)
+      and p.proname not in ('impedir_modificacion', 'purgar_datos_caducados', 'fotos_rechazadas_caducadas',
+                            'servidor_fotos_para_borrar', 'servidor_confirmar_borrado_foto',
+                            'copias_tablas_sin_politica', 'activar_credencial_copias')) as otras_funciones,
+  (case when to_regclass('cron.job') is null then 'sin pg_cron'
+        else md5(coalesce((xpath('/row/x/text()', query_to_xml(
+          'select string_agg(jobid || '' '' || jobname || '' '' || schedule || '' '' || command || '' '' || active::text, ''|'' order by jobid) as x from cron.job',
+          false, true, '')))[1]::text, '')) end) as cron;
+
+do $$
+declare
+  t record;
+begin
+  for t in select tablename from pg_tables where schemaname = 'gsb' loop
+    execute format('drop policy if exists copias_lectura on gsb.%I', t.tablename);
+  end loop;
+end
+$$;
+alter default privileges in schema gsb revoke select on tables from gsb_copias;
+alter default privileges in schema gsb revoke select on sequences from gsb_copias;
+revoke all on all tables in schema gsb from gsb_copias;
+revoke all on all sequences in schema gsb from gsb_copias;
+revoke all on schema gsb from gsb_copias;
+drop function gsb.copias_tablas_sin_politica();
+drop function gsb.activar_credencial_copias();
+drop function api.servidor_confirmar_borrado_foto(uuid);
+drop function api.servidor_fotos_para_borrar(integer);
+drop function gsb.fotos_rechazadas_caducadas();
+drop role gsb_copias;
+
+-- >>> INICIO DE LAS FUNCIONES PREVIAS (20261203100000_fundamentos.sql, 20261203130000_revision_pr5.sql)
+create or replace function gsb.impedir_modificacion() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'La tabla % es de solo inserción: no se permite %', tg_table_name, tg_op
+    using errcode = 'insufficient_privilege';
+end
+$$;
+
+create or replace function gsb.purgar_datos_caducados() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_resultado jsonb := '{}';
+  v_n integer;
+  v_cfg record;
+begin
+  select valor, aprobado_por_vxg into v_cfg from gsb.configuracion where clave = 'conservacion_contactos_dias';
+  if v_cfg.aprobado_por_vxg then
+    delete from gsb.contactos c using gsb.incidencias i
+    where c.incidencia_id = i.id and i.cerrada_en is not null
+      and i.cerrada_en < now() - make_interval(days => (v_cfg.valor)::integer);
+    get diagnostics v_n = row_count;
+    v_resultado := v_resultado || jsonb_build_object('contactos', v_n);
+  else
+    v_resultado := v_resultado || jsonb_build_object('contactos', 'plazo pendiente de aprobación');
+  end if;
+
+  select valor, aprobado_por_vxg into v_cfg from gsb.configuracion where clave = 'conservacion_fotos_rechazadas_dias';
+  if v_cfg.aprobado_por_vxg then
+    delete from gsb.fotos f
+    where f.estado_moderacion = 'rechazada'
+      and f.moderada_en < now() - make_interval(days => (v_cfg.valor)::integer)
+      and not exists (select 1 from gsb.comprobaciones c where c.foto_id = f.id);
+    get diagnostics v_n = row_count;
+    v_resultado := v_resultado || jsonb_build_object('fotos_rechazadas', v_n);
+  else
+    v_resultado := v_resultado || jsonb_build_object('fotos_rechazadas', 'plazo pendiente de aprobación');
+  end if;
+
+  delete from gsb.intentos_seguimiento
+  where creado_en < now() - make_interval(days => (gsb.config('conservacion_intentos_seguimiento_dias'))::integer);
+  get diagnostics v_n = row_count;
+  v_resultado := v_resultado || jsonb_build_object('intentos_seguimiento', v_n);
+
+  -- Huella seudonimizada de los envíos: solo sirve para el límite por hora (1 día como máximo).
+  delete from gsb.envios_recientes where creado_en < now() - interval '1 day';
+  get diagnostics v_n = row_count;
+  v_resultado := v_resultado || jsonb_build_object('envios_recientes', v_n);
+
+  return v_resultado;
+end
+$$;
+-- <<< FIN DE LAS FUNCIONES PREVIAS
+
+delete from gsb.configuracion where clave in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias') and not aprobado_por_vxg;
+
+insert into gsb.auditoria (usuario_id, rol_en_el_momento, accion, entidad, entidad_id, detalles)
+values (null, null, 'revertir_sql_10', 'migracion', '20261207100000', jsonb_build_object('sql', '12-reversion-10'));
+
+create temp table gsb_estado_final on commit preserve rows as
+with
+dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
+huella as (
+  select (current_database() = 'postgres'
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
+                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
+          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+),
+copias as (select oid from pg_roles where rolname = 'gsb_copias'),
+-- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
+funciones (orden, firma, md5_aplicada, md5_previa, secdef, concedidas) as (
+  values (1, 'gsb.impedir_modificacion()', 'f7336b546f45f0ce26b89cbeddf422b3', '7aff2d6a5b221b4ec2b461e3b897f6a1', false, '{}'::text[]),
+         (2, 'gsb.purgar_datos_caducados()', '7dda61ce602429d1ba520d8ef0340ac5', '86ecf1f7ec5b97e6e98e3fdc4cb6d6f1', true, '{service_role}'::text[]),
+         (3, 'gsb.fotos_rechazadas_caducadas()', 'b844b81f7ba22ea21fa17797850593c8', null, true, '{}'::text[]),
+         (4, 'api.servidor_fotos_para_borrar(integer)', '80e4328ae14e0bf17ba2826fc41aafbb', null, true, '{service_role}'::text[]),
+         (5, 'api.servidor_confirmar_borrado_foto(uuid)', '13607523512f231691adad1af35bf895', null, true, '{service_role}'::text[]),
+         (6, 'gsb.copias_tablas_sin_politica()', 'c05d22e4fbdf64a07991ed652748ab74', null, true, '{gsb_copias}'::text[]),
+         (7, 'gsb.activar_credencial_copias()', '0dcd59b1710bd0cb5fa6be0e8fa94a03', null, false, '{}'::text[])
+),
+ef as (
+  select f.*, p.oid,
+         p.oid is not null as existe,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_aplicada as cuerpo_aplicado,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) is not distinct from f.md5_previa as cuerpo_previo,
+         p.oid is not null and p.prosecdef = f.secdef and p.proconfig = array['search_path=""']
+           and p.proowner = (select oid from dueno) as seguridad_ok
+  from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
+),
+-- Permisos EFECTIVOS (herencia y PUBLIC incluidos) de cualquier rol no superusuario.
+indebidos as (
+  select ef.firma || ' → ' || r.rolname::text as detalle
+  from ef cross join pg_roles r
+  where ef.existe and not r.rolsuper and r.oid <> (select oid from dueno)
+    and has_function_privilege(r.oid, ef.oid, 'execute')
+    and not pg_has_role(r.oid, (select oid from dueno), 'usage')
+    and not exists (select 1 from pg_roles x where x.rolname = any (ef.concedidas)
+                    and pg_has_role(r.oid, x.oid, 'usage'))
+  union
+  select ef.firma || ' → ACL ' || case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+  from ef join pg_proc p on p.oid = ef.oid
+  cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  where a.grantee <> p.proowner
+    and (a.grantee = 0 or a.grantee::regrole::text <> all (ef.concedidas))
+),
+tablas as (select c.oid, c.relname from pg_class c where c.relnamespace = 'gsb'::regnamespace and c.relkind in ('r', 'p')),
+politicas as (
+  select count(*) filter (where p.polname = 'copias_lectura') as total,
+         count(*) filter (where p.polname = 'copias_lectura' and p.polcmd = 'r' and p.polpermissive
+                            and p.polroles = array[(select oid from copias)]
+                            and pg_get_expr(p.polqual, p.polrelid) = 'true' and p.polwithcheck is null
+                            and p.polrelid in (select oid from tablas)) as exactas,
+         count(*) filter (where p.polname <> 'copias_lectura' and (select oid from copias) = any (p.polroles)) as otras
+  from pg_policy p
+),
+-- Privilegios y pertenencias de gsb_copias (solo si existe).
+rol as (
+  select r.*,
+    (not r.rolsuper and not r.rolinherit and not r.rolcreaterole and not r.rolcreatedb
+     and not r.rolreplication and not r.rolbypassrls and r.rolconnlimit = 2
+     and r.rolconfig = array['default_transaction_read_only=on']) as atributos_ok,
+    not exists (select 1 from pg_auth_members m where m.member = r.oid) as sin_pertenencias,
+    not exists (select 1 from pg_auth_members m where m.roleid = r.oid and m.member <> (select oid from dueno)) as miembros_ok,
+    has_schema_privilege(r.oid, 'gsb', 'usage') and not has_schema_privilege(r.oid, 'gsb', 'create') as esquema_ok,
+    (select count(*) = (select count(*) from tablas) from tablas t where has_table_privilege(r.oid, t.oid, 'select')) as lee_todo_gsb,
+    (select string_agg(n.nspname || '.' || c.relname, ', ' order by n.nspname, c.relname)
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema')
+        and has_schema_privilege(r.oid, n.oid, 'usage')
+        and has_table_privilege(r.oid, c.oid, 'insert,update,delete,truncate,references,trigger')) as escritura,
+    (select string_agg(n.nspname || '.' || c.relname, ', ' order by n.nspname, c.relname)
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and n.nspname in ('auth', 'storage', 'vault', 'api', 'cron', 'net', 'public', 'realtime',
+                          'supabase_functions', 'supabase_migrations', 'pgsodium', 'graphql')
+        and has_schema_privilege(r.oid, n.oid, 'usage') and has_table_privilege(r.oid, c.oid, 'select')) as lectura_ajena,
+    (select string_agg(n.nspname || '.' || p.proname, ', ' order by n.nspname, p.proname)
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('gsb', 'api') and p.prosecdef and has_schema_privilege(r.oid, n.oid, 'usage')
+        and has_function_privilege(r.oid, p.oid, 'execute')
+        and p.oid <> to_regprocedure('gsb.copias_tablas_sin_politica()')) as funciones_ajenas,
+    exists (select 1 from pg_default_acl d where d.defaclnamespace = 'gsb'::regnamespace and d.defaclobjtype = 'r'
+            and exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = r.oid and a.privilege_type = 'SELECT')) as por_defecto_ok
+  from pg_roles r where r.rolname = 'gsb_copias'
+),
+disparadores as (
+  select count(*) filter (where t.tgenabled = 'O') as activos
+  from pg_trigger t
+  where t.tgfoid = 'gsb.impedir_modificacion()'::regprocedure
+    and t.tgname in ('auditoria_solo_insercion', 'auditoria_sin_truncate', 'actuaciones_solo_insercion',
+                     'comprobaciones_solo_insercion', 'historial_solo_insercion', 'historial_sin_truncate')
+),
+plazos as (
+  select count(*) filter (where clave in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias')) as nuevas,
+         string_agg(clave, ', ' order by clave) filter (where aprobado_por_vxg) as aprobados,
+         string_agg(replace(clave, 'conservacion_', '') || '=' || valor || case when aprobado_por_vxg then ' APROBADO' else ' sin aprobar' end,
+                    ', ' order by clave) as lista
+  from gsb.configuracion where clave like 'conservacion\_%'
+),
+marcas as (
+  select coalesce(max(id) filter (where accion = 'aplicar_sql_10'), 0) as aplicar,
+         coalesce(max(id) filter (where accion = 'revertir_sql_10'), 0) as revertir,
+         count(*) filter (where accion = 'aplicar_sql_10') as n_aplicar,
+         count(*) filter (where accion = 'revertir_sql_10') as n_revertir,
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca
+  from gsb.auditoria where accion in ('aplicar_sql_10', 'revertir_sql_10')
+),
+c as (
+  select
+    (select ok from huella) as huella_ok,
+    to_regprocedure('api.retirar_publicacion(uuid,text)') is not null as base_07,
+    to_regclass('gsb.fotos_rechazo_cierre') is not null as p37,
+    (select count(*) from ef where existe and orden >= 3) as funciones_nuevas,
+    (select bool_and(cuerpo_aplicado) from ef) as cuerpos_aplicados,
+    (select bool_and(cuerpo_previo) from ef where orden <= 2) as cuerpos_previos,
+    (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
+    (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
+    (select oid from copias) is not null as hay_rol,
+    p.total as pol_total, p.exactas as pol_exactas, p.otras as pol_otras,
+    (select count(*) from tablas) as n_tablas,
+    coalesce((select atributos_ok and sin_pertenencias and miembros_ok and esquema_ok and lee_todo_gsb
+                     and escritura is null and lectura_ajena is null and funciones_ajenas is null and por_defecto_ok
+              from rol), false) as rol_ok,
+    (select concat_ws('; ',
+       case when not atributos_ok then 'atributos' end, case when not sin_pertenencias then 'pertenece a otro rol' end,
+       case when not miembros_ok then 'miembros inesperados' end, case when not esquema_ok then 'esquema gsb' end,
+       case when not lee_todo_gsb then 'no lee todas las tablas de gsb' end, 'escritura: ' || escritura,
+       'lectura ajena: ' || lectura_ajena, 'funciones: ' || funciones_ajenas,
+       case when not por_defecto_ok then 'privilegios por defecto' end) from rol) as rol_detalle,
+    (select rolcanlogin from rol) as rol_login,
+    (select activos from disparadores) = 6 as disparadores_ok,
+    pl.nuevas as plazos_nuevos, pl.aprobados, pl.lista as plazos,
+    m.*
+  from marcas m, politicas p, plazos pl
+),
+e as (
+  select c.*,
+    case
+      when not huella_ok then 'BASE INCORRECTA'
+      when not base_07 then 'INESPERADO'
+      when funciones_nuevas = 5 and cuerpos_aplicados and seguridad_ok and indebidos is null
+           and plazos_nuevos = 2 and hay_rol and rol_ok and pol_total = n_tablas and pol_exactas = n_tablas
+           and pol_otras = 0 and disparadores_ok and aplicar > revertir then 'APLICADA'
+      when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
+           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
+           then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
+      else 'INESPERADO'
+    end as estado
+  from c
+)
+select v.orden, v.comprobacion, v.resultado
+from e cross join lateral (values
+  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
+  (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
+  (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
+      case when cuerpos_aplicados then 'OK (aplicadas)' when funciones_nuevas = 0 and cuerpos_previos then 'OK (estado previo)' else 'FALLO' end),
+  (5, 'SECURITY DEFINER/INVOKER, search_path vacío y propietario correcto', case when seguridad_ok then 'OK' else 'FALLO' end),
+  (6, 'Permisos efectivos: ningún rol (incluidos heredados y PUBLIC) con EXECUTE indebido', coalesce('FALLO: ' || indebidos, 'OK')),
+  (7, 'Rol gsb_copias: privilegios y pertenencias (solo lectura de gsb)',
+      case when not hay_rol then 'AUSENTE' when rol_ok then 'OK' else 'FALLO: ' || rol_detalle end),
+  (8, 'Rol gsb_copias: inicio de sesión', case when not hay_rol then 'AUSENTE' when rol_login then 'ACTIVADO' else 'sin activar (nologin)' end),
+  (9, 'Políticas copias_lectura (exactas / tablas de gsb / otras con gsb_copias)', pol_exactas || ' / ' || n_tablas || ' / ' || pol_otras),
+  (10, 'Historial y auditoría: 6 disparadores de solo inserción activos', case when disparadores_ok then 'OK' else 'FALLO' end),
+  (11, 'Plazos de conservación (ninguno debe estar aprobado sin decisión de VXG)', coalesce(plazos, 'ninguno')),
+  (12, 'Plazos APROBADOS', coalesce(aprobados, 'NINGUNO')),
+  (13, 'pg_cron: tareas programadas (nombre, horario, activa)',
+      case when to_regclass('cron.job') is null then 'pg_cron no instalado'
+           else coalesce((xpath('/row/x/text()', query_to_xml(
+             'select string_agg(jobname || '' ('' || schedule || '', '' || case when active then ''activa'' else ''inactiva'' end || '')'', ''; '' order by jobname) as x from cron.job',
+             false, true, '')))[1]::text, 'ninguna') end),
+  (14, 'Extensiones pg_net / Vault (informativo)',
+      case when to_regnamespace('net') is null then 'pg_net no' else 'pg_net sí' end || ' / ' ||
+      case when to_regclass('vault.secrets') is null then 'Vault no' else 'Vault sí' end),
+  (15, 'Migración 20261205120000 (P-37) presente (informativo)', case when p37 then 'sí' else 'no' end),
+  (16, 'Marcas en la auditoría (aplicar / revertir)', n_aplicar || ' / ' || n_revertir),
+  (17, 'Huella de la migración registrada en la última marca',
+      case when huella_marca is null then 'sin marca' when huella_marca = 'b285b736f49ddf3420236854b63ecc17' then 'OK b285b736f49ddf3420236854b63ecc17' else 'FALLO: ' || huella_marca end),
+  (99, 'ESTADO', estado)
+) as v (orden, comprobacion, resultado)
+order by v.orden;
+
+create temp table gsb_huella_final on commit drop as
+select
+  (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) as incidencias,
+  (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
+  (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from gsb.contactos x) as contactos,
+  (select md5(coalesce(string_agg(x::text, '|' order by x.id), '')) from gsb.historial_estados x) as historial,
+  (select md5(coalesce(string_agg(m::text, '|' order by m.usuario_id), '')) from gsb.miembros_equipo m) as miembros,
+  (select md5(coalesce(string_agg(f.id::text || f.status::text || f.factor_type::text, '|' order by f.id), ''))
+     from auth.mfa_factors f) as factores,
+  (select md5(coalesce(string_agg(x::text, '|' order by x.clave), '')) from gsb.configuracion x
+    where x.clave not in ('conservacion_incidencias_no_publicadas_dias', 'conservacion_auditoria_dias')) as configuracion,
+  (select coalesce(max(id), 0) from gsb.auditoria) as auditoria_max,
+  (select md5(coalesce(string_agg(a::text, '|' order by a.id), '')) from gsb.auditoria a) as auditoria,
+  (select md5(coalesce(string_agg(x.l, '|' order by x.l), '')) from (
+     select p.polrelid::regclass::text || ' ' || p.polname || ' ' || p.polcmd::text || ' ' || p.polroles::text
+            || ' ' || coalesce(pg_get_expr(p.polqual, p.polrelid), '')
+            || ' ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') as l
+     from pg_policy p where p.polname <> 'copias_lectura') x) as politicas,
+  (select md5(coalesce(string_agg(r.rolname || ' ' || r.rolsuper::text || r.rolcreaterole::text || r.rolcanlogin::text
+                                  || r.rolbypassrls::text || ' ' || coalesce(r.rolconfig::text, ''), '|' order by r.rolname), ''))
+     from pg_roles r where r.rolname <> 'gsb_copias') as roles,
+  (select md5(coalesce(string_agg(x.l, '|' order by x.l), '')) from (
+     select a.rolname || '>' || b.rolname || ' ' || m.admin_option::text as l
+     from pg_auth_members m join pg_roles a on a.oid = m.roleid join pg_roles b on b.oid = m.member
+     where a.rolname <> 'gsb_copias' and b.rolname <> 'gsb_copias') x) as pertenencias,
+  (select md5(coalesce(string_agg(p.oid::regprocedure::text || ' ' || coalesce(p.proacl::text, '') || ' ' || p.prosrc,
+                                  '|' order by p.oid::regprocedure::text), ''))
+     from pg_proc p where p.pronamespace in ('gsb'::regnamespace, 'api'::regnamespace)
+      and p.proname not in ('impedir_modificacion', 'purgar_datos_caducados', 'fotos_rechazadas_caducadas',
+                            'servidor_fotos_para_borrar', 'servidor_confirmar_borrado_foto',
+                            'copias_tablas_sin_politica', 'activar_credencial_copias')) as otras_funciones,
+  (case when to_regclass('cron.job') is null then 'sin pg_cron'
+        else md5(coalesce((xpath('/row/x/text()', query_to_xml(
+          'select string_agg(jobid || '' '' || jobname || '' '' || schedule || '' '' || command || '' '' || active::text, ''|'' order by jobid) as x from cron.job',
+          false, true, '')))[1]::text, '')) end) as cron;
+
+create temp table gsb_verificacion (orden integer, comprobacion text, ok boolean, detalle text) on commit preserve rows;
+
+insert into gsb_verificacion
+select 1, 'Estado posterior NO APLICADA (revertida) (consulta 11)',
+       (select resultado from gsb_estado_final where orden = 99) = 'NO APLICADA (revertida)',
+       (select resultado from gsb_estado_final where orden = 99)
+union all
+select 2, 'Auditoría anterior intacta; añadida solo la marca de reversión',
+       (select md5(coalesce(string_agg(a::text, '|' order by a.id), ''))
+          from gsb.auditoria a where a.id <= (select auditoria_max from gsb_huella_inicial))
+       = (select auditoria from gsb_huella_inicial)
+       and (select count(*) = 1 and bool_and(accion = 'revertir_sql_10')
+            from gsb.auditoria where id > (select auditoria_max from gsb_huella_inicial)), null;
+
+insert into gsb_verificacion
+select 10 + 1, 'Incidencias, fotos, contactos e historial sin ningún cambio',
+       a.incidencias = b.incidencias and a.fotos = b.fotos and a.contactos = b.contactos and a.historial = b.historial, null
+from gsb_huella_inicial a, gsb_huella_final b
+union all
+select 10 + 2, 'Equipo, factores MFA, roles ajenos y pertenencias sin cambios',
+       a.miembros = b.miembros and a.factores = b.factores and a.roles = b.roles and a.pertenencias = b.pertenencias, null
+from gsb_huella_inicial a, gsb_huella_final b
+union all
+select 10 + 3, 'Resto de funciones de gsb/api, políticas ajenas y configuración previa sin cambios',
+       a.otras_funciones = b.otras_funciones and a.politicas = b.politicas and a.configuracion = b.configuracion, null
+from gsb_huella_inicial a, gsb_huella_final b
+union all
+select 10 + 4, 'pg_cron: tareas programadas sin ningún cambio', a.cron = b.cron, b.cron
+from gsb_huella_inicial a, gsb_huella_final b;
+
+insert into gsb_verificacion
+select 100 + orden, 'Estado posterior · ' || comprobacion,
+       resultado not like 'FALLO%' and resultado <> 'INESPERADO',
+       resultado
+from gsb_estado_final where orden <> 99;
+
+do $$
+declare
+  v_fallos text;
+  v_total integer;
+begin
+  select count(*), string_agg(orden || '. ' || comprobacion || coalesce(' [' || detalle || ']', ''), '; ' order by orden)
+         filter (where ok is not true)
+  into v_total, v_fallos from gsb_verificacion;
+  if v_total <> 23 then
+    raise exception 'ABORTADO (ROLLBACK completo): se esperaban 23 verificaciones y hay %', v_total;
+  end if;
+  if v_fallos is not null then
+    raise exception 'ABORTADO (ROLLBACK completo). Verificaciones fallidas: %', v_fallos;
+  end if;
+end
+$$;
+
+insert into gsb_verificacion values (200, 'REVERSIÓN COMPLETADA', true, null);
+
+commit;
+
+select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado, detalle
+from gsb_verificacion order by orden;

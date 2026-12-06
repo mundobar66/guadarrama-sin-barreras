@@ -27,7 +27,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   defecto), compromiso del equipo y ficha del RAT; PR de apertura pendiente de autorización expresa. **GSB-124**: cierre del
   servidor desplegado y verificado (503); copias P-41 endurecidas con el rol `gsb_copias`; P-44/P-45
   resueltos en el código (migración `20261207100000` y función `purgar-archivos`, **sin activar**; ver
-  `docs/conservacion-y-purgas.md`); apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
+  `docs/conservacion-y-purgas.md`); apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`. **GSB-131**: SQL manual 10/11/12 para
+  aplicar `20261207100000` (aplicación única; `docs/procedimiento-sql-10.md`); copias **suspendidas** (claves S3 globales y
+  datos en claro en GitHub Actions; propuesta de cifrado en origen). Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
