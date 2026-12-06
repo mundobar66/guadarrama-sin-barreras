@@ -5,7 +5,7 @@ rol `gsb_copias`, GSB-124). **Ejecutar solo con autorización expresa.**
 
 | Archivo                                        | Qué hace                                                                       | Escribe |
 | ---------------------------------------------- | ------------------------------------------------------------------------------ | :-----: |
-| `supabase/manual/11-estado-migracion-10.sql`   | Consulta de estado: APLICADA, NO APLICADA, INESPERADO o BASE INCORRECTA        |   No    |
+| `supabase/manual/11-estado-migracion-10.sql`   | Consulta de estado: APLICADA, NO APLICADA, INESPERADO o BASE INCORRECTA (\*)   |   No    |
 | `supabase/manual/10-conservacion-y-copias.sql` | Aplica la migración **una sola vez**, todo o nada, verificada antes del COMMIT |   Sí    |
 | `supabase/manual/12-reversion-10.sql`          | Reversión de emergencia del código (no de los datos)                           |   Sí    |
 
@@ -20,6 +20,21 @@ con estas novedades:
 
 **No activa ninguna purga, no programa nada en pg_cron y no activa `gsb_copias`**, que sigue sin
 poder iniciar sesión.
+
+(\*) **Estado posterior al cifrado en origen (GSB-148).** Si después se aplica la migración
+`20261208100000` con el SQL 13 ([procedimiento-sql-13.md](procedimiento-sql-13.md)), 11 dice
+`APLICADA + CIFRADO EN ORIGEN (20261208100000)`. Ese estado es válido y distinto de `APLICADA`:
+
+- `gsb.copias_tablas_sin_politica` ya no existe y `gsb.activar_credencial_copias` tiene el cuerpo
+  de la migración de cifrado (MD5 propia);
+- `gsb_copias` **no lee ninguna tabla** (0 políticas, sin privilegios por defecto) y solo ejecuta
+  `gsb.copias_clave_id`, `gsb.exportar_copia_cifrada` y `gsb.exportar_copia_fotos_esperadas`;
+- si `gsb_copias` recupera cualquier lectura en claro, el estado pasa a `INESPERADO`;
+- **10 aborta** («ya está APLICADA y también la de cifrado en origen») y **12 aborta** («revertirla
+  antes con 15-reversion-13.sql»), sin tocar nada.
+
+El detalle de ese estado lo comprueba la consulta 14. La fila 18 de 11 indica si la migración de
+cifrado está presente.
 
 ## 1. Qué comprueba la consulta 11 (y 10 y 12 antes del COMMIT)
 
@@ -61,7 +76,8 @@ poder iniciar sesión.
    - tareas de pg_cron (nombre, horario y si están activas);
    - si existen pg_net y Vault;
    - marcas `aplicar_sql_10` y `revertir_sql_10`;
-   - huella MD5 de la migración registrada.
+   - huella MD5 de la migración registrada;
+   - si está presente la migración posterior de cifrado en origen (fila 18).
 
 10 añade, antes del COMMIT:
 
@@ -138,9 +154,9 @@ se puede volver a aplicar.
 
 `tests/db/sql-manual-10.test.ts`, en PostgreSQL local y en el CI (15 y 17). La plantilla reproduce
 producción: todas las migraciones salvo `20261205120000` y `20261207100000`, más datos ficticios
-«PRUEBA». 15 escenarios:
+«PRUEBA». 16 escenarios:
 
-- ejecución correcta (27 comprobaciones en «OK»);
+- ejecución correcta (28 comprobaciones en «OK»);
 - 11 en una transacción `READ ONLY`;
 - **aplicación única** (la segunda ejecución aborta sin cambios);
 - otra base o huella incorrecta;
@@ -153,7 +169,9 @@ producción: todas las migraciones salvo `20261205120000` y `20261207100000`, m�
 - cambio real en una función: `INESPERADO`;
 - respuesta perdida tras el COMMIT;
 - reversión y reaplicación;
-- límites de la reversión.
+- límites de la reversión;
+- **GSB-148:** estado posterior al cifrado en origen: 11 lo distingue, 10 y 12 abortan sin cambios
+  y una lectura en claro devuelta a `gsb_copias` da `INESPERADO`.
 
 En todos los casos de aborto se comprueba que **no cambia nada**.
 
@@ -166,3 +184,23 @@ usa un nombre de rol propio.
 - los privilegios reales que concede PUBLIC en los esquemas de Supabase. Si alguno diera a
   `gsb_copias` más de lo esperado, 10 **abortaría con ROLLBACK** y diría cuál es;
 - la pertenencia automática de `postgres` al rol nuevo.
+
+## 5. Cambio de las huellas en GSB-148
+
+GSB-148 cambia los archivos 10, 11 y 12 (no la migración, cuya MD5 sigue siendo
+`b285b736f49ddf3420236854b63ecc17`):
+
+- nuevo estado `APLICADA + CIFRADO EN ORIGEN (20261208100000)` y nueva fila 18;
+- 10 y 12 abortan en ese estado con un mensaje propio;
+- corrección de un defecto latente: la lista de funciones ejecutables por `gsb_copias` usaba
+  `p.oid <> to_regprocedure(...)`, que da NULL (y ocultaría todas) cuando la función ya no existe;
+  ahora usa `is distinct from`.
+
+| Archivo                        | Líneas | SHA-256 (GSB-148)                                                  |
+| ------------------------------ | -----: | ------------------------------------------------------------------ |
+| `10-conservacion-y-copias.sql` |    930 | `29aaacaf6d872f4c3a0dd45e084cbf26ca0307718644359a6fa4636071c39bcb` |
+| `11-estado-migracion-10.sql`   |    230 | `f7b156f58a5d9e8edb59ed6377663199f1f3e9414a3602923e95c7d20e8d6709` |
+| `12-reversion-10.sql`          |    697 | `0316f43d76333d69b693fb9c1312a3ee5b50dfad49713ae2e6a2c1933cb9e516` |
+
+Las huellas de GSB-140 (`97a64364…`, `b051175e…`, `7c5c058d…`) quedan **sustituidas**. Se toman siempre
+de la rama `main` una vez fusionada la PR; si no coinciden, no ejecutar.

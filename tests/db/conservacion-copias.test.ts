@@ -1,6 +1,7 @@
 /**
  * GSB-124 · Conservación (P-44, P-45) y credencial de copias (P-41)
- * (migración 20261207100000_conservacion_y_copias.sql).
+ * (migración 20261207100000_conservacion_y_copias.sql). Desde GSB-139, la lectura de gsb_copias se
+ * sustituye por la exportación cifrada en origen: ver copias-cifradas.test.ts.
  * Datos sintéticos «PRUEBA»; cada prueba se deshace al terminar.
  */
 import { describe, expect, it } from 'vitest';
@@ -307,23 +308,14 @@ describe('P-45 · incidencias no publicadas y auditoría', () => {
 });
 
 describe('P-41 · credencial de copias gsb_copias', () => {
-  it('lee TODAS las tablas de gsb con RLS activa, sin poder escribir ni ver cuentas', async () => {
+  it('desde GSB-139 (20261208100000) ya NO lee las tablas: solo recibe la exportación cifrada', async () => {
     await enTransaccion(async (c) => {
       await registrarIncidencia(c, { contacto: true });
-      const { n } = (
-        await admin<{ n: number }>(c, `select count(*)::int as n from gsb.contactos`)
-      )[0]!;
-      expect(await admin(c, `select * from gsb.copias_tablas_sin_politica()`)).toEqual([]);
-
-      await c.query('savepoint s');
-      await c.query('set local role gsb_copias');
-      await c.query('set local row_security = on');
-      const leido = await c.query(`select count(*)::int as n from gsb.contactos`);
-      expect(leido.rows[0].n).toBe(n);
-      expect((await c.query(`select * from gsb.copias_tablas_sin_politica()`)).rows).toEqual([]);
-      await c.query('release savepoint s');
-
+      expect(
+        await admin(c, `select to_regprocedure('gsb.copias_tablas_sin_politica()') as f`),
+      ).toEqual([{ f: null }]);
       for (const sql of [
+        `select count(*) from gsb.contactos`,
         `insert into gsb.auditoria (accion, entidad) values ('x', 'x')`,
         `delete from gsb.contactos`,
         `select * from auth.users`,
@@ -361,15 +353,10 @@ describe('P-41 · credencial de copias gsb_copias', () => {
         const r = await como(c, quien, `select gsb.activar_credencial_copias()`);
         expect(r.error?.message).toMatch(/permission denied/);
       }
-      const { clave } = (
-        await admin<{ clave: string }>(c, `select gsb.activar_credencial_copias() as clave`)
-      )[0]!;
-      expect(clave).toMatch(/^[A-Za-z0-9]{40}$/);
-      const [rol] = await admin<{ rolcanlogin: boolean }>(
-        c,
-        `select rolcanlogin from pg_roles where rolname = 'gsb_copias'`,
+      // GSB-148: sin clave pública no se activa (el caso con clave, en copias-cifradas.test.ts).
+      await expect(admin(c, `select gsb.activar_credencial_copias()`)).rejects.toThrow(
+        /ABORTADO: falta la clave pública/,
       );
-      expect(rol!.rolcanlogin).toBe(true);
     });
   });
 });

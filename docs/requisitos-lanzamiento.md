@@ -77,9 +77,9 @@ cualquier envío válido hecho directamente, sin la web. **Revisado y corregido 
 | Cuestión                                     | Garantía provisional                                                                                                                                 | Plazo recomendado                                                                            |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | DPA de GitHub para la cuenta personal        | GitHub no recibe datos personales de la plataforma: solo los registros técnicos de las visitas a Pages, informados en Privacidad. Copias suspendidas | Decisión de VXG (P-47) antes de activar las copias                                           |
-| Copias de seguridad (P-41)                   | Durabilidad de Supabase, volumen bajo y exportación manual mensual fuera de GitHub (NO VERIFICADA la exportación desde el panel)                     | Alternativa de cifrado en origen, con autorización                                           |
+| Copias de seguridad (P-41)                   | Durabilidad de Supabase, volumen bajo y exportación manual mensual fuera de GitHub (NO VERIFICADA la exportación desde el panel)                     | Cifrado en origen **desarrollado (GSB-139)**; activación con autorización                    |
 | Plazos de conservación y purgas (P-44, P-45) | Plazos **aprobados por VXG (VXG-GSB-001)**; purgas preparadas **sin activar**. Privacidad informa de los plazos (PR #19)                             | **Antes de que pasen 30 días desde la apertura** (plazo propuesto para las fotos rechazadas) |
-| Comprobación de pg_cron (P-46)               | Consulta de solo lectura (SQL 11, fila 13)                                                                                                           | Con la aplicación de SQL 10                                                                  |
+| Comprobación de pg_cron (P-46)               | **Cerrada (GSB-148):** `gsb-purga-diaria` activa (limpieza técnica diaria); **pg_net no instalado**                                                  | pg_net, solo para programar `purgar-archivos` al activar las purgas                          |
 
 ## Apertura de la recepción (preparada en GSB-116)
 
@@ -94,16 +94,16 @@ Lo técnico está listo:
 
 Faltan estas decisiones y actuaciones:
 
-| #   | Decisión o actuación                                                                                                     | Quién              | Imprescindible   |
-| --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------ | ---------------- |
-| 1   | ~~Aprobar las dos bases jurídicas~~ **Aprobadas el 06/12/2026 (VXG-GSB-001)**                                            | VXG                | **Sí**           |
-| 2   | DPA de Supabase (art. 28): **incorporado a sus condiciones de servicio (GSB-129)**. Falta anotar la entidad y la versión | Work               | **Sí** (anotar)  |
-| 3   | Compromiso **aprobado (VXG-GSB-001)**; falta que lo firme cada persona con cuenta (`docs/acuerdos-vxg/`)                 | VXG                | **Sí**           |
-| 4   | Incorporación al RAT **aprobada (VXG-GSB-001)**; falta la constancia de que se ha incorporado                            | VXG                | **Sí** (art. 30) |
-| 5   | ~~Desplegar `enviar-incidencia` con el cierre en el servidor~~ **Hecho y verificado (503, 06/12/2026)**                  | Work               | **Sí**           |
-| 6   | Copias de seguridad (P-41): **suspendidas** (GSB-131) hasta decidir la alternativa de cifrado en origen                  | Dirección y Claude | No (provisional) |
-| 7   | ~~Aprobar los plazos de conservación~~ **Aprobados (VXG-GSB-001)**; activar las purgas, con autorización aparte          | Dirección y Work   | Recomendable     |
-| 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)       | Work y Claude      | Último paso      |
+| #   | Decisión o actuación                                                                                                            | Quién            | Imprescindible   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------- |
+| 1   | ~~Aprobar las dos bases jurídicas~~ **Aprobadas el 06/12/2026 (VXG-GSB-001)**                                                   | VXG              | **Sí**           |
+| 2   | DPA de Supabase (art. 28): **incorporado a sus condiciones de servicio (GSB-129)**. Falta anotar la entidad y la versión        | Work             | **Sí** (anotar)  |
+| 3   | Compromiso **aprobado (VXG-GSB-001)**; falta que lo firme cada persona con cuenta (`docs/acuerdos-vxg/`)                        | VXG              | **Sí**           |
+| 4   | Incorporación al RAT **aprobada (VXG-GSB-001)**; falta la constancia de que se ha incorporado                                   | VXG              | **Sí** (art. 30) |
+| 5   | ~~Desplegar `enviar-incidencia` con el cierre en el servidor~~ **Hecho y verificado (503, 06/12/2026)**                         | Work             | **Sí**           |
+| 6   | Copias (P-41): cifrado en origen fusionado (GSB-148, SQL 13 preparado), **sin activar**; activación en `copias-de-seguridad.md` | Dirección y Work | No (provisional) |
+| 7   | ~~Aprobar los plazos de conservación~~ **Aprobados (VXG-GSB-001)**; activar las purgas, con autorización aparte                 | Dirección y Work | Recomendable     |
+| 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)              | Work y Claude    | Último paso      |
 
 **Orden del paso 8:**
 

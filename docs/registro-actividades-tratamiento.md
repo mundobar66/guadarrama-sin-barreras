@@ -70,7 +70,8 @@ crear y restaurar la copia.
 **Consecuencia práctica (GSB-131):** las copias quedan **suspendidas**. Mientras no se activen,
 GitHub no trata datos personales de la plataforma, salvo los registros técnicos de las visitas a la
 web. La alternativa propuesta (cifrado en origen con clave pública, `docs/copias-de-seguridad.md`)
-haría que GitHub solo recibiera texto cifrado. Aun así, VXG debe decidir si basta o si traslada el repositorio
+haría que GitHub solo recibiera texto cifrado. Está **desarrollada y sin activar** (GSB-139): la clave
+privada la custodiaría solo VXG, fuera de GitHub y de Supabase. Aun así, VXG debe decidir si basta o si traslada el repositorio
 a una organización suya con condiciones que incluyan el DPA. Es una **decisión de VXG**, no
 técnica.
 

@@ -95,7 +95,15 @@ test('privacidad: plazos aprobados por VXG, sin borrado automático y supresión
   await expect(plazos).toContainText('hasta 365 días después de cerrar la incidencia');
   await expect(plazos).toContainText('Registro de acciones del equipo de moderación: 3 años');
   await expect(plazos).not.toContainText('provisional');
-  await expect(plazos).toContainText('El borrado automático aún no está activo');
+  await expect(plazos).toContainText(
+    'El borrado automático de los datos de contacto, las fotos rechazadas y las incidencias no publicadas aún no está activo',
+  );
+  // GSB-148: la limpieza técnica diaria (huellas e intentos de seguimiento) sí está activa.
+  await expect(plazos).toContainText(
+    'La limpieza diaria de los registros técnicos de seguridad sí está activa',
+  );
+  await expect(plazos).toContainText('7 días; se borra automáticamente cada día');
+  await expect(plazos).not.toContainText('tampoco está activo');
   await expect(plazos).toContainText('pedir en cualquier momento que se borren');
   await expect(plazos).not.toContainText(/se borrar[áa]n? \d+ días/);
   const responsable = page.getByRole('region', { name: 'Responsable del tratamiento' });
@@ -109,7 +117,7 @@ test('el formulario no promete un borrado a plazo fijo', async ({ page }) => {
   await expect(ayuda).toContainText(
     /Plazo de conservación aprobado por .+: 365 días después de cerrar la incidencia/,
   );
-  await expect(ayuda).toContainText('el borrado automático aún no está activo');
+  await expect(ayuda).toContainText('el borrado automático de tu correo aún no está activo');
   await expect(ayuda).toContainText('pedir que se borre tu correo');
   await expect(page.locator('form')).not.toContainText(/se borrará/);
 });
