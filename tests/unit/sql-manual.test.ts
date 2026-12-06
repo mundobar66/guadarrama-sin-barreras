@@ -143,3 +143,55 @@ describe('SQL manual 07/08/09: P-34 y retirada (GSB-073, GSB-078)', () => {
     }
   });
 });
+
+describe('SQL manual 10/11/12 de la migración 20261207100000 (GSB-131)', () => {
+  const leerSql = (r: string) => readFileSync(r, 'utf8');
+  const sql10 = leerSql('supabase/manual/10-conservacion-y-copias.sql');
+  const sql11 = leerSql('supabase/manual/11-estado-migracion-10.sql');
+  const sql12 = leerSql('supabase/manual/12-reversion-10.sql');
+  const migracion = leerSql('supabase/migrations/20261207100000_conservacion_y_copias.sql');
+  const inicio = sql10.indexOf('-- >>> INICIO DE LA MIGRACIÓN\n');
+  const fin = sql10.indexOf('-- <<< FIN DE LA MIGRACIÓN');
+  const commit = sql10.indexOf('\ncommit;\n');
+
+  it('los tres archivos están al día con el generador (sin ediciones a mano)', async () => {
+    // @ts-expect-error -- módulo JavaScript sin tipos
+    const { generar } = await import('../../scripts/sql-manual/generar-10.mjs');
+    const esperados = generar() as Record<string, string>;
+    expect(esperados['supabase/manual/10-conservacion-y-copias.sql']).toBe(sql10);
+    expect(esperados['supabase/manual/11-estado-migracion-10.sql']).toBe(sql11);
+    expect(esperados['supabase/manual/12-reversion-10.sql']).toBe(sql12);
+  });
+
+  it('incluye la migración copiada literalmente, dentro de una sola transacción', () => {
+    expect(sql10.slice(inicio + '-- >>> INICIO DE LA MIGRACIÓN\n'.length, fin)).toBe(migracion);
+    expect(sql10.match(/^begin;$/gm)).toHaveLength(1);
+    expect(sql10.match(/^commit;$/gm)).toHaveLength(1);
+  });
+
+  it('comprobaciones previas y verificación completa ANTES del COMMIT', () => {
+    const antes = sql10.slice(0, inicio);
+    expect(antes).toContain("current_database() = 'postgres'");
+    expect(antes).toContain('ya está APLICADA; no se repite (aplicación única)');
+    expect(antes).toContain('hay plazos de conservación aprobados');
+    expect(antes).toContain('gsb-purga-archivos');
+    const verificacion = sql10.slice(fin, commit);
+    expect(verificacion).toContain("'aplicar_sql_10'");
+    expect(verificacion).toContain("'huella_migracion'");
+    expect(verificacion).toContain('gsb_copias sin inicio de sesión');
+    expect(verificacion).toContain('pg_cron: tareas programadas sin ningún cambio');
+    expect(verificacion).toMatch(/raise exception 'ABORTADO \(ROLLBACK completo\)/);
+    expect(sql10.slice(commit)).not.toMatch(/\b(insert|update|delete|alter|create|drop)\b/i);
+  });
+
+  it('11 es una única consulta de solo lectura', () => {
+    // Sin comentarios ni literales de texto (que contienen p. ej. 'create' o '; ').
+    const sentencias = sql11
+      .replace(/^--.*$/gm, '')
+      .replace(/'(?:[^']|'')*'/g, "''")
+      .trim();
+    expect(sentencias.startsWith('with')).toBe(true);
+    expect(sentencias.match(/;\s*$/gm)).toHaveLength(1);
+    expect(sentencias).not.toMatch(/\b(insert|update|delete|alter|create|drop|grant|revoke)\b/i);
+  });
+});

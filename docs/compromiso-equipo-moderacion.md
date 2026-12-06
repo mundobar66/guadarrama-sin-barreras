@@ -1,9 +1,13 @@
-# Compromiso de protección de datos del equipo de moderación (GSB-118)
+# Compromiso de protección de datos del equipo de moderación (GSB-118, aprobado en VXG-GSB-001)
 
-**Borrador para que Vecinos por Guadarrama (VXG) lo apruebe y lo haga firmar.** Lo firma cada
-persona **antes** de recibir su cuenta de moderación o administración, y VXG guarda el original. No
-es asesoramiento jurídico. Desarrolla las medidas organizativas del §4 de
-`docs/ponderacion-interes-legitimo.md`.
+**Aprobado como obligatorio por Vecinos por Guadarrama (VXG) el 06/12/2026 (VXG-GSB-001,
+decisión 5).** Es una aprobación interna de VXG, no una validación jurídica externa. Lo firma cada
+persona **antes** de recibir su cuenta de moderación o administración, y VXG guarda el original.
+Desarrolla las medidas organizativas del §4 de `docs/ponderacion-interes-legitimo.md`.
+
+**Versión para firmar:** `docs/acuerdos-vxg/compromiso-individual-moderacion.md`. Incluye el buzón
+ya decidido y los campos de recepción por VXG. El texto de abajo es el de GSB-118 y se conserva como
+referencia.
 
 ---
 
@@ -87,10 +91,11 @@ Lugar y fecha: ______________________ Firma: ______________________
 
 ## Notas para VXG (no forman parte del texto firmado)
 
-- **Buzón para contestar (§4).** Falta que VXG decida si crea un buzón dedicado o usa el de
-  Secretaría General.
-- **Registro de firmas.** Guardar quién ha firmado y cuándo. Hoy el equipo tiene una sola persona
-  administradora (P-31 y P-40 pendientes).
+- **Buzón para contestar (§4).** **Decidido (VXG-GSB-001, decisión 4):** el de Secretaría General,
+  `secretariageneralvxg@gmail.com`.
+- **Registro de firmas.** VXG guarda quién ha firmado y cuándo en su archivo interno, **no en este
+  repositorio público**. Hoy el equipo tiene una sola persona administradora (P-31 y P-40
+  pendientes), que también debe firmar.
 - **Cumplimiento técnico.** La plataforma ya aplica parte de este compromiso:
   - consulta de contactos de una en una, con límite por hora y registro de auditoría que no se
     puede modificar;
