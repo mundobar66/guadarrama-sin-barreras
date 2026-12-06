@@ -173,5 +173,11 @@ declara conformidad con WCAG 2.2 AA**.
   hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
   bases de gestión y publicación y de prevención de abusos. Se abre rellenando
   `baseJuridicaGestion` y `baseJuridicaAbusos` en `src/config/legal.ts`.
+- **P-43** (GSB-106) **Dominio propio `barreras.vecinosporguadarrama.es`**. Preparado, no activado
+  (`docs/dominio-propio.md`). La activación requiere autorización:
+  - DNS en SiteGround: CNAME y TXT de verificación;
+  - `GSB_ORIGENES` y las URL de redirección de Supabase;
+  - la variable `GSB_BASE_PATH = /`;
+  - el dominio en _Settings → Pages_.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

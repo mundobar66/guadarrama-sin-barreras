@@ -14,6 +14,15 @@ export const EN_REMOTO = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 export const TOTAL_PRUEBA = 30;
 export const CODIGO_DETALLE = 'GSB-2026-000007';
 
+/**
+ * Ruta base de la compilación: "/guadarrama-sin-barreras" (GitHub Pages) o "" (dominio propio,
+ * NEXT_PUBLIC_BASE_PATH="/"). Igual que src/config/base-path.ts.
+ */
+const RUTA = process.env.NEXT_PUBLIC_BASE_PATH ?? '/guadarrama-sin-barreras';
+export const RUTA_BASE = RUTA === '/' ? '' : RUTA.replace(/\/+$/, '');
+/** La ruta base escapada para usarla en expresiones regulares. */
+export const RUTA_BASE_RE = RUTA_BASE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
 const PNG_VACIO = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',

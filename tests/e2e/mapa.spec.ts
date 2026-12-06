@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { CODIGO_DETALLE, EN_REMOTO, TOTAL_PRUEBA, expect, test } from './fixtures';
+import { CODIGO_DETALLE, EN_REMOTO, TOTAL_PRUEBA, expect, test, RUTA_BASE } from './fixtures';
 
 /**
  * Mapa público (F2). Las pruebas con datos usan la API interceptada con DATOS DE PRUEBA y solo
@@ -79,7 +79,7 @@ test.describe('con datos de prueba', () => {
     await expect(popup).toContainText(codigo);
     await expect(popup.getByRole('link', { name: 'Ver la ficha completa' })).toHaveAttribute(
       'href',
-      `/guadarrama-sin-barreras/incidencia/?id=${codigo}`,
+      `${RUTA_BASE}/incidencia/?id=${codigo}`,
     );
     await expect(
       page.getByRole('button', { name: 'Cerrar la ventana de la incidencia' }),
