@@ -22,25 +22,34 @@ export type DatosLegales = {
    */
   baseJuridicaGestion: string | null;
   baseJuridicaAbusos: string | null;
-  /** Plazos de conservación aprobados por VXG (días). */
+  /** Plazos de conservación (días). */
   conservacionContactosDias: number | null;
   conservacionFotosRechazadasDias: number | null;
-  /** true mientras VXG no haya aprobado expresamente los plazos (gsb.configuracion.aprobado_por_vxg). */
-  plazosProvisionales: boolean;
+  conservacionIncidenciasNoPublicadasDias: number | null;
+  conservacionAuditoriaDias: number | null;
+  /**
+   * Fecha en que VXG aprobó expresamente los plazos (texto para la web). `null` = plazos
+   * provisionales, pendientes de aprobación. Aprobar los plazos NO activa el borrado automático.
+   */
+  plazosAprobadosEn: string | null;
+  /**
+   * true solo cuando se haya ACTIVADO la purga automática en producción
+   * (gsb.configuracion.aprobado_por_vxg = true, con autorización expresa aparte).
+   */
+  borradoAutomaticoActivo: boolean;
 };
 
 /**
  * Responsable y correo de privacidad facilitados por VXG (GSB-023, 3/12/2026). Forma jurídica, NIF
  * y domicilio registrado facilitados por la dirección (GSB-106, de la documentación de
- * SoftwareLOPD y de la Secretaría General). Bases jurídicas: SIN CONFIRMAR (consulta de VXG a su
- * servicio de protección de datos); mientras sean `null`, la recepción sigue cerrada.
- * Plazos de conservación PROVISIONALES (GSB-046): son los valores iniciales de gsb.configuracion
- * (migración 20261203100000_fundamentos.sql), sin aprobación acreditada de VXG. No se cambian
- * ni se marcan como aprobados sin confirmación expresa de la dirección.
+ * SoftwareLOPD y de la Secretaría General). Bases jurídicas y plazos de conservación: APROBADOS
+ * por VXG el 06/12/2026 (VXG-GSB-001, docs/acuerdos-vxg/VXG-GSB-001.md). Es una aprobación interna
+ * de VXG, no una validación jurídica externa. Los plazos coinciden con los valores de
+ * gsb.configuracion; el borrado automático sigue SIN ACTIVAR (aprobado_por_vxg = false).
  */
 /**
  * Textos de las bases jurídicas (GSB-116; ponderación en docs/ponderacion-interes-legitimo.md).
- * APERTURA (GSB-118): en vigor tras la aprobación expresa de VXG. Si VXG aprueba otra redacción,
+ * APERTURA (GSB-118): aprobadas por VXG el 06/12/2026 (VXG-GSB-001). Si VXG aprueba otra redacción,
  * se sustituye aquí. La recepción vuelve a cerrarse poniendo `baseJuridicaGestion` o
  * `baseJuridicaAbusos` a `null` y, en el servidor, borrando el secreto `GSB_RECEPCION`.
  */
@@ -61,7 +70,10 @@ const PENDIENTES: DatosLegales = {
   baseJuridicaAbusos: BASES_JURIDICAS_PROPUESTAS.abusos,
   conservacionContactosDias: 365,
   conservacionFotosRechazadasDias: 30,
-  plazosProvisionales: true,
+  conservacionIncidenciasNoPublicadasDias: 365,
+  conservacionAuditoriaDias: 1095,
+  plazosAprobadosEn: '6 de diciembre de 2026',
+  borradoAutomaticoActivo: false,
 };
 
 /**
