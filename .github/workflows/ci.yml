@@ -93,6 +93,13 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Mismos pasos que el trabajo «build» de deploy.yml con GSB_BASE_PATH = "/" (GSB-114).
+      - name: Pruebas unitarias en la raíz
+        run: npm test
+
+      - name: Build de producción en la raíz
+        run: npm run build
+
       - name: Build estático (pruebas) en la raíz
         run: npm run build:pruebas
 
