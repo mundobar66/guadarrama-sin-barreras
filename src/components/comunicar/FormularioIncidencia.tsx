@@ -153,14 +153,16 @@ export function FormularioIncidencia() {
       s.lng,
       `en ${s.etiqueta} (${s.poblacion})`,
       s.numeroNoEncontrado
-        ? `El número ${s.numeroNoEncontrado} no figura en el callejero: el marcador está en la calle. Toca en el mapa el punto exacto de la barrera.`
-        : 'Comprueba el marcador y, si hace falta, toca en el mapa el punto exacto de la barrera.',
+        ? `El número ${s.numeroNoEncontrado} no figura en el callejero: el marcador está en la calle. Toca en el mapa el punto exacto del problema.`
+        : 'Comprueba el marcador y, si hace falta, toca en el mapa el punto exacto del problema.',
     );
   }
 
   function usarGps() {
     if (!('geolocation' in navigator)) {
-      setEstadoUbicacion('Tu navegador no permite obtener la ubicación. Usa el mapa.');
+      setEstadoUbicacion(
+        'Tu navegador no permite obtener la ubicación. Busca una calle o selecciona un punto en el mapa.',
+      );
       return;
     }
     setEstadoUbicacion('Obteniendo tu ubicación…');
@@ -173,8 +175,8 @@ export function FormularioIncidencia() {
       (e) =>
         setEstadoUbicacion(
           e.code === e.PERMISSION_DENIED
-            ? 'No has dado permiso para usar tu ubicación. Puedes elegirla en el mapa.'
-            : 'No se ha podido obtener tu ubicación. Puedes elegirla en el mapa.',
+            ? 'No has dado permiso para usar tu ubicación. Puedes buscar una calle o seleccionar un punto en el mapa.'
+            : 'No se ha podido obtener tu ubicación. Puedes buscar una calle o seleccionar un punto en el mapa.',
         ),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
@@ -267,12 +269,19 @@ export function FormularioIncidencia() {
           tabIndex={-1}
           className="text-2xl font-bold text-azul-900"
         >
-          Incidencia recibida. ¡Gracias!
+          Comunicación recibida. ¡Gracias!
         </h2>
         <p className="mt-3">
           Hemos recibido tu comunicación con el código público{' '}
-          <strong data-testid="codigo-publico">{recibo.codigoPublico}</strong>. El equipo de{' '}
-          {datosLegales.responsable ?? 'moderación'} la revisará antes de publicarla en el mapa.
+          <strong data-testid="codigo-publico">{recibo.codigoPublico}</strong>.
+        </p>
+        <p className="mt-2" data-testid="explicacion-revision">
+          <strong>Ahora está pendiente de revisión</strong>, por eso todavía no aparece en el mapa
+          público. Antes de publicar cualquier comunicación, el equipo de{' '}
+          {datosLegales.responsable ?? 'moderación'} comprueba que se trata de un problema de
+          accesibilidad, que la ubicación es correcta y que las fotografías no muestran caras,
+          matrículas ni otros datos personales. Cuando se publique, aparecerá en el mapa y en la
+          lista de problemas de accesibilidad detectados.
         </p>
         {recibo.fotosEnviadas > 0 ? (
           <p className="mt-2">
@@ -292,8 +301,8 @@ export function FormularioIncidencia() {
           </p>
           <p className="mt-2">
             Guárdalo ahora: <strong>solo se muestra esta vez</strong> y no lo podemos recuperar. Es
-            personal; no lo compartas. Con él puedes ver el estado en{' '}
-            <Link href="/seguimiento/">Consultar mi incidencia</Link>.
+            personal; no lo compartas. Con él puedes comprobar en cualquier momento si ya se ha
+            revisado y publicado, en <Link href="/seguimiento/">Consultar mi incidencia</Link>.
           </p>
           <button
             type="button"
@@ -339,7 +348,7 @@ export function FormularioIncidencia() {
           >
             <h2 className="text-lg font-bold">
               {errorEnvio
-                ? 'No se ha podido enviar la incidencia'
+                ? 'No se ha podido enviar la comunicación'
                 : clavesError.length === 1
                   ? 'Hay 1 dato que revisar'
                   : `Hay ${clavesError.length} datos que revisar`}
@@ -374,25 +383,41 @@ export function FormularioIncidencia() {
       </div>
 
       <fieldset className="space-y-4">
-        <legend className={claseLeyenda}>1. ¿Dónde está la barrera? *</legend>
-        <p id="ayuda-ubicacion" className="text-tinta-suave">
-          Puedes hacerlo de tres maneras: buscar la calle; tocar en el mapa el punto exacto (acerca
-          con los botones + y −; el marcador se puede arrastrar para afinar), o mover el mapa hasta
-          que la cruz quede sobre la barrera y pulsar «Usar el centro del mapa»; o usar la ubicación
-          de tu teléfono, solo si das permiso.
-        </p>
-        <BuscadorDireccion
-          alElegir={elegirDireccion}
-          idDescripcionExtra={errores.ubicacion ? 'error-ubicacion' : undefined}
-        />
-        <SelectorUbicacion
-          alListo={registrarControl}
-          alElegir={elegir}
-          seleccion={b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null}
-          etiqueta="Mapa para elegir la ubicación de la barrera: toca el punto exacto"
-          idDescripcion="ayuda-ubicacion"
-        />
-        <div className="flex flex-wrap gap-3">
+        <legend className={claseLeyenda}>1. ¿Dónde se encuentra el problema? *</legend>
+        <div id="ayuda-ubicacion" className="text-tinta-suave">
+          <p>Elige una de estas tres formas (no hace falta activar el GPS):</p>
+          <ol className="mt-1 list-decimal pl-6">
+            <li>Buscar una calle o dirección.</li>
+            <li>Seleccionar un punto en el mapa.</li>
+            <li>Utilizar mi ubicación actual.</li>
+          </ol>
+        </div>
+        <div className="space-y-2">
+          <p className="font-bold text-azul-900" aria-hidden="true">
+            Forma 1
+          </p>
+          <BuscadorDireccion
+            alElegir={elegirDireccion}
+            idDescripcionExtra={errores.ubicacion ? 'error-ubicacion' : undefined}
+          />
+        </div>
+        <div className="space-y-2">
+          <p className="font-bold text-azul-900" aria-hidden="true">
+            Forma 2
+          </p>
+          <p className="font-semibold">Seleccionar un punto en el mapa</p>
+          <p id="ayuda-mapa" className="text-sm text-tinta-suave">
+            Toca el punto exacto donde se encuentra el problema. También puedes mover el mapa hasta
+            que la cruz quede encima y pulsar «Usar el centro del mapa como ubicación». Acerca con
+            los botones + y −; el marcador se puede arrastrar para afinar.
+          </p>
+          <SelectorUbicacion
+            alListo={registrarControl}
+            alElegir={elegir}
+            seleccion={b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null}
+            etiqueta="Mapa para seleccionar dónde se encuentra el problema: toca el punto exacto"
+            idDescripcion="ayuda-mapa"
+          />
           <button
             type="button"
             className="boton boton-secundario"
@@ -401,15 +426,23 @@ export function FormularioIncidencia() {
           >
             {mapaListo ? 'Usar el centro del mapa como ubicación' : 'Cargando el mapa…'}
           </button>
+        </div>
+        <div className="space-y-2">
+          <p className="font-bold text-azul-900" aria-hidden="true">
+            Forma 3
+          </p>
           <button
             id="boton-gps"
             type="button"
             className="boton boton-secundario"
             onClick={usarGps}
-            aria-describedby={describe(errores.ubicacion && 'error-ubicacion')}
+            aria-describedby={describe('ayuda-gps', errores.ubicacion && 'error-ubicacion')}
           >
-            Usar mi ubicación actual
+            Utilizar mi ubicación actual
           </button>
+          <p id="ayuda-gps" className="text-sm text-tinta-suave">
+            Solo se usa si lo pides y das permiso en tu teléfono. No es obligatorio.
+          </p>
         </div>
         <p role="status" className="font-semibold" data-testid="estado-ubicacion">
           {estadoUbicacion}
@@ -433,7 +466,7 @@ export function FormularioIncidencia() {
               </p>
             ) : null}
             <p className="mt-1 text-sm">
-              Si no está sobre la barrera, toca el punto exacto en el mapa o arrastra el marcador.
+              Si no está sobre el problema, toca el punto exacto en el mapa o arrastra el marcador.
             </p>
           </div>
         ) : (
@@ -470,7 +503,7 @@ export function FormularioIncidencia() {
         <legend className={claseLeyenda}>2. ¿Qué ocurre?</legend>
         <div>
           <label htmlFor="campo-categoria" className="font-semibold">
-            Tipo de barrera *
+            ¿Qué dificultad has detectado? *
           </label>
           <select
             id="campo-categoria"
@@ -510,11 +543,12 @@ export function FormularioIncidencia() {
         </div>
         <div>
           <label htmlFor="campo-descripcion" className="font-semibold">
-            Descripción *
+            Cuéntanos qué problema has encontrado *
           </label>
           <Ayuda id="ayuda-descripcion">
-            Explica la barrera y a quién impide el paso. Describe la barrera, no a las personas: no
-            incluyas nombres, datos de otras personas ni información sobre tu salud o la de nadie.
+            Explica el problema y a quién dificulta el paso. Describe el lugar, no a las personas:
+            no incluyas nombres, datos de otras personas ni información sobre tu salud o la de
+            nadie.
           </Ayuda>
           <textarea
             id="campo-descripcion"
@@ -556,7 +590,7 @@ export function FormularioIncidencia() {
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className={claseLeyenda}>3. Fotografías (opcional)</legend>
+        <legend className={claseLeyenda}>3. Añade fotografías del problema (opcional)</legend>
         <div>
           <label htmlFor="campo-fotos" className="font-semibold">
             Añadir fotografías desde la cámara o la galería
@@ -564,7 +598,7 @@ export function FormularioIncidencia() {
           <Ayuda id="ayuda-fotos">
             Hasta {MAX_FOTOS}. Evita que aparezcan caras o matrículas. Antes de enviarlas, tu
             dispositivo las reduce y elimina sus datos ocultos (como la ubicación GPS). Si no puedes
-            aportar fotos, puedes enviar la incidencia igualmente.
+            aportar fotos, puedes enviar la comunicación igualmente.
           </Ayuda>
           <input
             id="campo-fotos"
@@ -700,10 +734,10 @@ export function FormularioIncidencia() {
           disabled={enviando || procesandoFotos}
           aria-describedby="estado-envio"
         >
-          {enviando ? 'Enviando…' : 'Enviar la incidencia'}
+          {enviando ? 'Enviando…' : 'Enviar la comunicación'}
         </button>
         <p id="estado-envio" role="status">
-          {enviando ? 'Enviando la incidencia, espera un momento…' : ''}
+          {enviando ? 'Enviando la comunicación, espera un momento…' : ''}
         </p>
       </fieldset>
     </form>

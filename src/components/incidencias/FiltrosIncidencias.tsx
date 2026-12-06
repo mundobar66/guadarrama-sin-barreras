@@ -31,7 +31,7 @@ export function FiltrosIncidencias({ filtros, onCambio }: Props) {
       <div className="mt-2 grid gap-4 md:grid-cols-3">
         <div>
           <label htmlFor="filtro-categoria" className="font-semibold">
-            Tipo de barrera
+            Tipo de dificultad
           </label>
           <select
             id="filtro-categoria"

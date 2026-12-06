@@ -86,17 +86,18 @@ export function BuscadorDireccion({ alElegir, idDescripcionExtra }: Props) {
   let aviso = '';
   if (estadoCarga === 'cargando' && texto.trim()) aviso = 'Cargando el callejero…';
   else if (estadoCarga === 'error')
-    aviso = 'No se ha podido cargar el callejero. Puedes tocar el mapa o usar tu ubicación.';
+    aviso =
+      'No se ha podido cargar el callejero. Puedes seleccionar un punto en el mapa o utilizar tu ubicación actual.';
   else if (abierta && callejero && texto.trim().length >= 2)
     aviso =
       sugerencias.length === 0
-        ? 'No hay ninguna calle de Guadarrama con ese nombre. Prueba con otra palabra o usa el mapa.'
+        ? 'No hay ninguna calle de Guadarrama con ese nombre. Prueba con otra palabra o selecciona un punto en el mapa.'
         : `${sugerencias.length} ${sugerencias.length === 1 ? 'sugerencia' : 'sugerencias'}. Usa las flechas para recorrerlas.`;
 
   return (
     <div className="relative">
       <label htmlFor="campo-direccion" className="font-semibold">
-        Buscar la calle o la dirección
+        Buscar una calle o dirección
       </label>
       <p id={idAyuda} className="mt-1 text-sm text-tinta-suave">
         Escribe el nombre de la calle y, si quieres, el número (por ejemplo: «Alfonso Senra 12»).

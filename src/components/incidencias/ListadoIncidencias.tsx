@@ -63,7 +63,7 @@ export function ListadoIncidencias({ incidencias, onVerEnMapa }: Props) {
                   <dd>{inc.referenciaLugar}</dd>
                 </>
               )}
-              <dt className="font-semibold">Tipo de barrera</dt>
+              <dt className="font-semibold">Tipo de dificultad</dt>
               <dd>
                 {inc.categorias.length
                   ? inc.categorias.map(nombreCategoria).join(', ')

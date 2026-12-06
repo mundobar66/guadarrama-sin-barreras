@@ -78,12 +78,12 @@ export function ExploradorIncidencias() {
     <section aria-labelledby="titulo-explorador" className="grid gap-6">
       <div>
         <h2 id="titulo-explorador" className="text-2xl font-bold text-azul-900 md:text-3xl">
-          Mapa de barreras de Guadarrama
+          Mapa de problemas de accesibilidad de Guadarrama
         </h2>
         <p className="texto-legible mt-2">
-          Incidencias de accesibilidad revisadas y publicadas en todo el término municipal,
-          incluidas urbanizaciones y barrios periféricos. La misma información aparece en el{' '}
-          <a href="#titulo-listado">listado de incidencias</a>, debajo del mapa.
+          Problemas de accesibilidad revisados y publicados en todo el término municipal, incluidas
+          urbanizaciones y barrios periféricos. La misma información aparece en la lista{' '}
+          <a href="#titulo-listado">Problemas de accesibilidad detectados</a>, debajo del mapa.
         </p>
       </div>
 
@@ -151,7 +151,7 @@ export function ExploradorIncidencias() {
 
       <section aria-labelledby="titulo-listado" className="grid gap-3">
         <h3 id="titulo-listado" className="scroll-mt-4 text-xl font-bold text-azul-900 md:text-2xl">
-          Listado de incidencias
+          Problemas de accesibilidad detectados
         </h3>
         {estado.tipo === 'listo' && visibles.length > 0 ? (
           <ListadoIncidencias

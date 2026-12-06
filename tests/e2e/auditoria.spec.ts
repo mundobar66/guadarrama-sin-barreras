@@ -73,12 +73,16 @@ const ESTADOS: Estado[] = [
     ruta: 'incidencia/?id=GSB-2026-999999',
     listo: h1('Incidencia no encontrada'),
   },
-  { nombre: 'comunicar: formulario', ruta: 'comunicar/', listo: h1('Comunicar una barrera') },
+  {
+    nombre: 'comunicar: formulario',
+    ruta: 'comunicar/',
+    listo: h1('Comunicar un problema de accesibilidad'),
+  },
   {
     nombre: 'comunicar: con errores',
     ruta: 'comunicar/',
     listo: async (page) => {
-      await page.getByRole('button', { name: 'Enviar la incidencia' }).click();
+      await page.getByRole('button', { name: 'Enviar la comunicación' }).click();
       await expect(page.getByTestId('resumen-errores')).toBeVisible();
     },
   },
@@ -91,11 +95,13 @@ const ESTADOS: Estado[] = [
       ),
     listo: async (page) => {
       await page.getByRole('button', { name: 'Usar el centro del mapa como ubicación' }).click();
-      await page.getByLabel('Tipo de barrera *').selectOption('otras');
+      await page.getByLabel('¿Qué dificultad has detectado? *').selectOption('otras');
       await page.getByLabel('Título breve *').fill('PRUEBA auditoría');
-      await page.getByLabel('Descripción *').fill('PRUEBA: descripción sintética, no es real');
+      await page
+        .getByLabel('Cuéntanos qué problema has encontrado *')
+        .fill('PRUEBA: descripción sintética, no es real');
       await page.getByLabel('He leído la información de privacidad. *').check();
-      await page.getByRole('button', { name: 'Enviar la incidencia' }).click();
+      await page.getByRole('button', { name: 'Enviar la comunicación' }).click();
       await expect(page.getByTestId('codigo-seguimiento')).toHaveText('PRUEBA-AAAA-BBBB');
     },
   },

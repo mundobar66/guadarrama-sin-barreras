@@ -54,18 +54,19 @@ export function validarBorrador(b: Borrador, numFotos: number): Errores {
   const e: Errores = {};
   if (b.lat === null || b.lng === null) {
     e.ubicacion =
-      'Indica dónde está la barrera: busca la calle, toca el punto en el mapa o usa tu ubicación.';
+      'Indica dónde se encuentra el problema: busca una calle o dirección, selecciona un punto en el mapa o utiliza tu ubicación actual.';
   } else if (!dentroDeGuadarrama(b.lat, b.lng)) {
     e.ubicacion = 'La ubicación elegida está fuera del término municipal de Guadarrama.';
   }
   if (b.referenciaLugar.trim().length > 500) {
     e.referenciaLugar = 'La referencia del lugar no puede superar los 500 caracteres.';
   }
-  if (!CATEGORIAS.some((c) => c.slug === b.categoria)) e.categoria = 'Elige el tipo de barrera.';
+  if (!CATEGORIAS.some((c) => c.slug === b.categoria))
+    e.categoria = 'Indica qué dificultad has detectado.';
   const t = b.titulo.trim().length;
   if (t < 5 || t > 120) e.titulo = 'Escribe un título breve, de 5 a 120 caracteres.';
   const d = b.descripcion.trim().length;
-  if (d < 10 || d > 4000) e.descripcion = 'Describe la barrera con al menos 10 caracteres.';
+  if (d < 10 || d > 4000) e.descripcion = 'Cuéntanos el problema con al menos 10 caracteres.';
   if (!b.perfiles.every((p) => (PERFILES as readonly string[]).includes(p))) {
     e.perfiles = 'Hay una opción no válida.';
   }
@@ -167,7 +168,7 @@ export async function enviarIncidencia(
   if (!respuesta.ok) {
     const mensaje = typeof cuerpo?.error === 'string' ? cuerpo.error : null;
     throw new ErrorEnvio(
-      mensaje ?? `El servidor no ha podido recibir la incidencia (error ${respuesta.status}).`,
+      mensaje ?? `El servidor no ha podido recibir la comunicación (error ${respuesta.status}).`,
     );
   }
   if (typeof cuerpo?.codigo_publico !== 'string' || typeof cuerpo.codigo_seguimiento !== 'string') {

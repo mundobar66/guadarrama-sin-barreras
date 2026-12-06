@@ -7,7 +7,7 @@ const pasos = [
   {
     titulo: 'Detectar',
     texto:
-      'Los vecinos señalan las barreras que encuentran: aceras, bordillos, escalones, rampas, accesos o pasos de peatones.',
+      'Los vecinos señalan los problemas de accesibilidad que encuentran: aceras, bordillos, escalones, rampas, accesos o pasos de peatones.',
   },
   {
     titulo: 'Documentar',
@@ -47,7 +47,7 @@ export default function Inicio() {
 
       <section aria-labelledby="titulo-como-funciona" className="contenedor pb-12 md:pb-16">
         <h2 id="titulo-como-funciona" className="text-2xl font-bold text-azul-900 md:text-3xl">
-          Cómo funcionará
+          Cómo funciona
         </h2>
         <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {pasos.map((paso, indice) => (
@@ -64,8 +64,9 @@ export default function Inicio() {
           ))}
         </ol>
         <p className="texto-legible mt-8 rounded-md border-l-4 border-azul-700 bg-azul-50 p-4">
-          ¿Has encontrado una barrera? <Link href="/comunicar/">Comunícala con el formulario</Link>.
-          Cada comunicación se revisa antes de publicarse en el mapa.
+          ¿Has encontrado un problema de accesibilidad?{' '}
+          <Link href="/comunicar/">Comunícalo con el formulario</Link>. Cada comunicación se revisa
+          antes de publicarse en el mapa.
         </p>
       </section>
     </>

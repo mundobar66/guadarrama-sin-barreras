@@ -22,7 +22,7 @@ export type EnlaceNavegacion = { href: string; texto: string };
 export const navegacionPrincipal: readonly EnlaceNavegacion[] = [
   { href: '/', texto: 'Inicio' },
   { href: '/proyecto/', texto: 'El proyecto' },
-  { href: '/comunicar/', texto: 'Comunicar una barrera' },
+  { href: '/comunicar/', texto: 'Comunicar un problema de accesibilidad' },
   { href: '/seguimiento/', texto: 'Consultar mi incidencia' },
   { href: '/como-participar/', texto: 'Cómo participar' },
   { href: '/accesibilidad/', texto: 'Accesibilidad' },

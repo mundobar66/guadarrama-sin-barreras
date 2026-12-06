@@ -65,7 +65,10 @@ describe('filtros', () => {
   it('cada filtro tiene etiqueta y notifica el cambio', async () => {
     const onCambio = vi.fn();
     render(<FiltrosIncidencias filtros={FILTROS_VACIOS} onCambio={onCambio} />);
-    await userEvent.selectOptions(screen.getByLabelText('Tipo de barrera'), 'barreras-cognitivas');
+    await userEvent.selectOptions(
+      screen.getByLabelText('Tipo de dificultad'),
+      'barreras-cognitivas',
+    );
     expect(onCambio).toHaveBeenCalledWith({ ...FILTROS_VACIOS, categoria: 'barreras-cognitivas' });
     expect(screen.getByLabelText('Estado')).toBeInTheDocument();
     expect(screen.getByLabelText('Personas afectadas')).toBeInTheDocument();

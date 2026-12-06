@@ -52,7 +52,10 @@ test('muestra el logotipo oficial en la cabecera y en el pie, y el mapa', async 
     ).toBe(true);
   }
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Mapa de barreras de Guadarrama' }),
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Mapa de problemas de accesibilidad de Guadarrama',
+    }),
   ).toBeVisible();
   await expect(page.getByTestId('mapa-leaflet')).toBeVisible();
 });

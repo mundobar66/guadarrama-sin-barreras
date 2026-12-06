@@ -4,17 +4,23 @@ import { FormularioIncidencia } from '@/components/comunicar/FormularioIncidenci
 import { conexionDatos } from '@/config/datos';
 import { legalConfirmado } from '@/config/legal';
 
-export const metadata: Metadata = { title: 'Comunicar una barrera' };
+export const metadata: Metadata = { title: 'Comunicar un problema de accesibilidad' };
 
 export default function Comunicar() {
   const disponible = conexionDatos.configurada && legalConfirmado();
   return (
     <div className="contenedor py-10 md:py-14">
-      <h1 className="text-3xl font-bold text-azul-900 md:text-4xl">Comunicar una barrera</h1>
-      <p className="texto-legible mt-4 text-lg">
-        Cuéntanos dónde está y qué ocurre. No necesitas registrarte. Revisaremos tu comunicación
-        antes de publicarla en el mapa.
-      </p>
+      <h1 className="text-3xl font-bold text-azul-900 md:text-4xl">
+        Comunicar un problema de accesibilidad
+      </h1>
+      <div className="texto-legible mt-4 space-y-3 text-lg">
+        <p>
+          ¿Has encontrado una acera inaccesible, un bordillo demasiado alto, una rampa inadecuada,
+          un paso de peatones peligroso o cualquier otro obstáculo que dificulte la accesibilidad?
+        </p>
+        <p>Ayúdanos a identificarlo y mejorar la accesibilidad de Guadarrama.</p>
+        <p>No necesitas registrarte. Revisaremos tu comunicación antes de publicarla en el mapa.</p>
+      </div>
       <div className="texto-legible mt-8">
         {disponible ? (
           <FormularioIncidencia />
@@ -25,9 +31,9 @@ export default function Comunicar() {
           >
             <strong>Recepción temporalmente cerrada.</strong> Vecinos por Guadarrama está
             completando la información de protección de datos necesaria para recibir incidencias. En
-            cuanto esté lista, podrás comunicar aquí las barreras que encuentres. Mientras tanto
-            puedes consultar el <Link href="/">mapa</Link> y, si ya enviaste una incidencia,{' '}
-            <Link href="/seguimiento/">consultar su estado</Link>.
+            cuanto esté lista, podrás comunicar aquí los problemas de accesibilidad que encuentres.
+            Mientras tanto puedes consultar el <Link href="/">mapa</Link> y, si ya enviaste una
+            incidencia, <Link href="/seguimiento/">consultar su estado</Link>.
           </p>
         )}
       </div>

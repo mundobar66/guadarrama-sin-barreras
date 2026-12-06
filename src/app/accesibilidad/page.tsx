@@ -25,13 +25,15 @@ export default function Accesibilidad() {
       <h2 className="text-2xl font-bold text-azul-900">El mapa y su alternativa</h2>
       <p>
         El mapa de incidencias se puede manejar con el teclado, pero toda su información está
-        también en el <strong>listado de incidencias</strong> que aparece debajo, con los mismos
-        filtros. El estado de cada incidencia se indica siempre con un icono y un texto, no solo con
-        un color.
+        también en la lista <strong>Problemas de accesibilidad detectados</strong>, que aparece
+        debajo, con los mismos filtros. El estado de cada incidencia se indica siempre con un icono
+        y un texto, no solo con un color.
       </p>
       <p>
-        Para comunicar una barrera, la ubicación se elige con tu ubicación actual o moviendo el mapa
-        con el teclado o con el dedo; no hace falta arrastrar ningún marcador.
+        Para comunicar un problema de accesibilidad, la ubicación se indica de tres formas: buscando
+        una calle o dirección en el callejero, seleccionando un punto en el mapa (tocándolo, o
+        moviendo el mapa con el teclado o con el dedo y usando su centro) o utilizando tu ubicación
+        actual. No hace falta activar el GPS ni arrastrar ningún marcador.
       </p>
       <p>
         Las imágenes del mapa proceden de OpenStreetMap. Al mostrar el mapa, tu navegador se conecta

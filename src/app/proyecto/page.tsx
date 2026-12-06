@@ -20,9 +20,10 @@ export default function Proyecto() {
         reducida, en las personas mayores y en las familias con carritos infantiles.
       </p>
       <p>
-        Cualquier persona puede <Link href="/comunicar/">comunicar una barrera</Link> sin
-        registrarse. Todas las incidencias y fotografías se revisan antes de publicarse en el mapa,
-        según las <Link href="/normas/">normas de publicación</Link>.
+        Cualquier persona puede{' '}
+        <Link href="/comunicar/">comunicar un problema de accesibilidad</Link> sin registrarse.
+        Todas las incidencias y fotografías se revisan antes de publicarse en el mapa, según las{' '}
+        <Link href="/normas/">normas de publicación</Link>.
       </p>
       <p>
         La plataforma distingue las actuaciones de {sitio.promotorSiglas} de las actuaciones
