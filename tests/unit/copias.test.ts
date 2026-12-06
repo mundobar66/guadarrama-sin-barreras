@@ -11,20 +11,66 @@ import {
   validarCopia,
   // @ts-expect-error -- módulo JavaScript sin tipos
 } from '../../scripts/copias/analizar.mjs';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-/** Mensaje OpenPGP sintético: PKESK v3 (formato nuevo) seguido de un paquete SEIPD (etiqueta 18). */
-function mensaje({ claveId = '00B21420FADD1F6C', algoritmo = 1, segunda = 18, version = 3 } = {}) {
+/**
+ * Mensaje con la FORMA de un cifrado OpenPGP (sin cifrar nada): PKESK v3 con un entero RSA de 4096
+ * bits y un paquete SEIPD v1 con bytes aleatorios. Solo sirve para probar la comprobación estructural.
+ */
+const azar = (n: number) => Array.from(randomBytes(n));
+function cabeceraNueva(etiqueta: number, cuerpo: number[]): number[] {
+  const n = cuerpo.length;
+  const largo =
+    n < 192
+      ? [n]
+      : n < 8384
+        ? [((n - 192) >> 8) + 192, (n - 192) & 0xff]
+        : [255, n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+  return [0xc0 | etiqueta, ...largo, ...cuerpo];
+}
+function mensaje({
+  claveId = '00B21420FADD1F6C',
+  algoritmo = 1,
+  segunda = 18,
+  version = 3,
+  bits = 4096,
+  versionSeipd = 1,
+  cifrado = azar(200),
+} = {}) {
+  const bytes = Math.ceil(bits / 8);
+  const mpi = azar(bytes);
+  mpi[0] = (1 << ((bits - 1) % 8)) | (mpi[0]! & ((1 << ((bits - 1) % 8)) - 1));
   const pkesk = [
     version,
     ...Buffer.from(claveId, 'hex'),
     algoritmo,
-    0x10,
-    0x00,
-    ...Array(32).fill(7),
+    bits >> 8,
+    bits & 0xff,
+    ...mpi,
   ];
-  const datos = [1, ...Array(40).fill(9)];
-  return new Uint8Array([0xc1, pkesk.length, ...pkesk, 0xc0 | segunda, datos.length, ...datos]);
+  return new Uint8Array([
+    ...cabeceraNueva(1, pkesk),
+    ...cabeceraNueva(segunda, [versionSeipd, ...cifrado]),
+  ]);
+}
+/** SEIPD con longitudes parciales: tramos de 2^9 bytes y un tramo final. */
+function mensajeParcial(tramos: number[], final: number) {
+  const base = mensaje();
+  const pkeskFin = 3 + 524;
+  const datos = azar(tramos.reduce((a, t) => a + t, 0) + final);
+  datos[0] = 1;
+  const out = [...base.subarray(0, pkeskFin), 0xc0 | 18];
+  let k = 0;
+  for (const t of tramos) {
+    out.push(224 + Math.log2(t), ...datos.slice(k, k + t));
+    k += t;
+  }
+  out.push(
+    ...(final < 192 ? [final] : [((final - 192) >> 8) + 192, (final - 192) & 0xff]),
+    ...datos.slice(k),
+  );
+  return new Uint8Array(out);
 }
 const ID_A = 'a'.repeat(64);
 const ID_B = 'b'.repeat(64);
@@ -50,24 +96,65 @@ const ARCHIVOS = [
 ];
 
 describe('copias cifradas en origen: análisis sin clave privada (GSB-139)', () => {
-  it('lee el destinatario de un mensaje OpenPGP: PKESK RSA seguido de datos con integridad', () => {
-    expect(inspeccionarPgp(mensaje())).toEqual({ claveId: '00B21420FADD1F6C', algoritmo: 1 });
-    // Formato antiguo de cabecera (longitud de 1 byte).
-    const nuevo = mensaje();
-    const antiguo = new Uint8Array([0x84, ...nuevo.slice(1)]);
-    expect(inspeccionarPgp(antiguo).claveId).toBe('00B21420FADD1F6C');
+  it('acepta la forma de un mensaje real: PKESK RSA 4096 + SEIPD v1, también con longitudes parciales', () => {
+    expect(inspeccionarPgp(mensaje())).toMatchObject({
+      claveId: '00B21420FADD1F6C',
+      algoritmo: 1,
+      bitsRsa: 4096,
+    });
+    expect(inspeccionarPgp(mensaje({ bits: 4094 })).bitsRsa).toBe(4094);
+    expect(inspeccionarPgp(mensajeParcial([512, 1024], 300)).claveId).toBe('00B21420FADD1F6C');
   });
 
-  it('rechaza lo que no es un mensaje cifrado para RSA con integridad', () => {
+  it('REGRESIÓN GSB-148: rechaza el bloque falso de Work (sin material RSA, SEIPD incorrecto, texto en claro)', () => {
+    const pkesk = [3, ...Buffer.from('0123456789ABCDEF', 'hex'), 1, 0x00, 0x08, 0x41];
+    const datos = [7, ...Buffer.from('PRUEBA_SIN_CIFRAR')];
+    const falso = new Uint8Array([0xc1, pkesk.length, ...pkesk, 0xd2, datos.length, ...datos]);
+    expect(() => inspeccionarPgp(falso)).toThrow(/material RSA no válido/);
+    // Aunque el material RSA tuviera la forma correcta, la versión SEIPD y el texto en claro se detectan.
+    expect(() => inspeccionarPgp(mensaje({ versionSeipd: 7 }))).toThrow(/versión SEIPD/);
+    const enClaro = [
+      ...Buffer.from('{"titulo": "PRUEBA_SIN_CIFRAR", "descripcion": "texto"}'),
+      ...azar(60),
+    ];
+    expect(() => inspeccionarPgp(mensaje({ cifrado: enClaro }))).toThrow(/texto en claro/);
+  });
+
+  it('valida versiones, algoritmo, material RSA y longitudes', () => {
     expect(() => inspeccionarPgp(new TextEncoder().encode('{"titulo": "PRUEBA"}'))).toThrow(
       /no es un mensaje/,
     );
     expect(() => inspeccionarPgp(new Uint8Array([0xc3, 2, 4, 9]))).toThrow(/clave pública/); // simétrico
-    expect(() => inspeccionarPgp(mensaje({ algoritmo: 18 }))).toThrow(/no RSA/); // curva elíptica
-    expect(() => inspeccionarPgp(mensaje({ segunda: 9 }))).toThrow(/integridad/); // sin MDC
     expect(() => inspeccionarPgp(mensaje({ version: 6 }))).toThrow(/no admitido/);
-    expect(() => inspeccionarPgp(mensaje().slice(0, 50))).toThrow(/truncado/);
-    expect(() => inspeccionarPgp(new Uint8Array([...mensaje(), 0]))).toThrow(/de más/);
+    expect(() => inspeccionarPgp(mensaje({ algoritmo: 18 }))).toThrow(/no RSA/); // curva elíptica
+    expect(() => inspeccionarPgp(mensaje({ bits: 2048 }))).toThrow(/material RSA no válido/);
+    expect(() => inspeccionarPgp(mensaje({ bits: 4097 }))).toThrow(/material RSA no válido/);
+    expect(() => inspeccionarPgp(mensaje({ segunda: 9 }))).toThrow(/integridad/); // sin MDC
+    expect(() => inspeccionarPgp(mensaje({ cifrado: azar(30) }))).toThrow(/demasiado cortos/);
+    // Bits declarados que no cuadran con el primer byte del entero.
+    const m = mensaje();
+    m[3 + 12] = 0x01;
+    expect(() => inspeccionarPgp(m)).toThrow(/longitud en bits incoherente/);
+    // Longitud del PKESK que no corresponde al entero.
+    const corto = mensaje({ bits: 4096 });
+    corto[2] = corto[2]! - 1;
+    expect(() => inspeccionarPgp(corto)).toThrow(/incoherente|SEIPD|no es un mensaje/);
+  });
+
+  it('rechaza mensajes truncados, con datos de más, con tres paquetes o con tramos parciales inválidos', () => {
+    const m = mensaje();
+    for (const n of [1, 3, 100, 530, m.length - 1])
+      expect(() => inspeccionarPgp(m.slice(0, n)), String(n)).toThrow(/truncado|no es un mensaje/);
+    expect(() => inspeccionarPgp(new Uint8Array([...m, 0]))).toThrow(/no es un mensaje|de más/);
+    expect(() => inspeccionarPgp(new Uint8Array([...m, ...cabeceraNueva(11, [1, 2, 3])]))).toThrow(
+      /de más/,
+    );
+    expect(() => inspeccionarPgp(mensajeParcial([256], 300))).toThrow(/menos de 512/);
+    const p = mensajeParcial([512], 300);
+    expect(() => inspeccionarPgp(p.slice(0, p.length - 10))).toThrow(/truncado/);
+    expect(() => inspeccionarPgp(new Uint8Array([0x87, ...m.subarray(1)]))).toThrow(
+      /indeterminada/,
+    );
   });
 
   it('valida que la copia está completa: todas las partes y fotos, nada de más', () => {
@@ -161,7 +248,18 @@ describe('copias de seguridad: flujo de GitHub Actions (GSB-139)', () => {
   });
 
   it('sin claves S3, sin frase de paso y sin restaurar datos en claro en GitHub', () => {
-    expect(yml).not.toMatch(/S3_|FRASE|aws |services:|postgres|docker|gpg/i);
+    // Los nombres antiguos solo aparecen en la comprobación que los PROHÍBE.
+    const sinComprobacion = yml
+      .split('\n')
+      .filter((l) => !/ANTIGUOS|sistema anterior|SISTEMA ANTERIOR/i.test(l))
+      .join('\n');
+    expect(sinComprobacion).not.toMatch(/S3_|FRASE|aws |services:|postgres|docker|gpg/i);
+  });
+
+  it('GSB-148: si existen secretos del sistema anterior (frase o S3), se detiene en rojo sin copiar', () => {
+    const config = paso('Comprobar que la copia está configurada');
+    expect(config).toMatch(/HAY_ANTIGUOS: .*GSB_COPIA_FRASE.*GSB_COPIA_S3_ID.*GSB_COPIA_S3_CLAVE/);
+    expect(config).toMatch(/if \[ "\$HAY_ANTIGUOS" = "true" \]; then[\s\S]*?exit 1/);
   });
 
   it('cada secreto solo llega al paso de creación; la verificación no recibe ninguno', () => {

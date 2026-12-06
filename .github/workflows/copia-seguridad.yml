@@ -36,7 +36,13 @@ jobs:
           # Solo si existen (true/false), nunca su valor.
           HAY_BD: ${{ secrets.GSB_COPIA_DB_URL != '' }}
           HAY_FOTOS: ${{ secrets.GSB_COPIA_FOTOS_CLAVE != '' }}
+          # Secretos del sistema ANTERIOR (GSB-124): no deben existir (GSB-131, GSB-148).
+          HAY_ANTIGUOS: ${{ secrets.GSB_COPIA_FRASE != '' || secrets.GSB_COPIA_S3_ID != '' || secrets.GSB_COPIA_S3_CLAVE != '' }}
         run: |
+          if [ "$HAY_ANTIGUOS" = "true" ]; then
+            echo "::error::Hay secretos del sistema anterior de copias (frase o claves S3). Bórralos y revoca las claves S3 (docs/copias-de-seguridad.md)."
+            exit 1
+          fi
           if [ "$HAY_BD" != "true" ] || [ "$HAY_FOTOS" != "true" ] || [ -z "$GSB_COPIA_CLAVE_ID" ]; then
             echo "::notice::Copias sin activar: falta la configuración del entorno copias-seguridad (docs/copias-de-seguridad.md)."
             echo "activa=false" >> "$GITHUB_OUTPUT"

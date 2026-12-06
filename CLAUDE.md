@@ -30,7 +30,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   `docs/conservacion-y-purgas.md`); apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`. **GSB-131**: SQL manual 10/11/12 para
   aplicar `20261207100000` (aplicación única; `docs/procedimiento-sql-10.md`); copias **suspendidas** (claves S3 globales y
   datos en claro en GitHub Actions). **GSB-139**: PR #21 y #22 fusionadas; cifrado en origen (propuesta D: migración
-  `20261208100000`, función `exportar-fotos`, ADR-0022) desarrollado y **sin activar**. **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
+  `20261208100000`, función `exportar-fotos`, ADR-0022) desarrollado y **sin activar**. **GSB-148**: inspector de copias corregido (no acredita cifrado:
+  solo `restaurar` lo hace); SQL manual 13/14/15 de `20261208100000` (`generar-13.mjs`,
+  `docs/procedimiento-sql-13.md`) y 16 (consistencia de fotos), **sin ejecutar**. **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
   externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se

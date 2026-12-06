@@ -84,13 +84,21 @@ test('privacidad: región de los datos y separación de la actividad política',
   await expect(separacion).toContainText('no supone afiliación');
 });
 
-test('privacidad: plazos provisionales, sin borrado automático y supresión por correo', async ({
+test('privacidad: plazos provisionales, sin borrado automático de contactos y supresión por correo', async ({
   page,
 }) => {
   await page.goto('privacidad/');
   const plazos = page.getByRole('region', { name: 'Cuánto tiempo se conservan' });
   await expect(plazos).toContainText('provisionales');
-  await expect(plazos).toContainText('El borrado automático aún no está activo');
+  await expect(plazos).toContainText(
+    'El borrado automático de los datos de contacto y de las fotos rechazadas aún no está activo',
+  );
+  // GSB-148: la limpieza técnica diaria (huellas e intentos de seguimiento) sí está activa.
+  await expect(plazos).toContainText(
+    'La limpieza diaria de los registros técnicos de seguridad sí está activa',
+  );
+  await expect(plazos).toContainText('7 días; se borra automáticamente cada día');
+  await expect(plazos).not.toContainText('tampoco está activo');
   await expect(plazos).toContainText('pedir en cualquier momento que se borren');
   await expect(plazos).not.toContainText(/se borrar[áa]n? \d+ días/);
   const responsable = page.getByRole('region', { name: 'Responsable del tratamiento' });
@@ -108,7 +116,7 @@ test('el formulario no promete un borrado a plazo fijo', async ({ page }) => {
   await page.goto('comunicar/');
   const ayuda = page.locator('#ayuda-consentimiento');
   await expect(ayuda).toContainText('pendiente de aprobación');
-  await expect(ayuda).toContainText('el borrado automático aún no está activo');
+  await expect(ayuda).toContainText('el borrado automático de tu correo aún no está activo');
   await expect(ayuda).toContainText('pedir que se borre tu correo');
   await expect(page.locator('form')).not.toContainText(/se borrará/);
 });

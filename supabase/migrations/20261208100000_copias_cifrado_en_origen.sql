@@ -194,6 +194,34 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- 5. Activación de la credencial: solo con el sistema NUEVO (GSB-148)
+-- -----------------------------------------------------------------------------
+-- Misma función que en 20261207100000, pero se niega a dar inicio de sesión a gsb_copias si no
+-- hay clave pública o si el rol todavía puede leer alguna tabla de gsb (sistema anterior, datos en
+-- claro). Conserva sus privilegios: solo la ejecuta la administración técnica.
+create or replace function gsb.activar_credencial_copias() returns text
+language plpgsql set search_path = '' as $$
+declare
+  v_legibles integer;
+  v_clave text;
+begin
+  if not exists (select 1 from gsb.copias_clave_publica where id) then
+    raise exception 'ABORTADO: falta la clave pública de copias (gsb.establecer_clave_copias)';
+  end if;
+  select count(*) into v_legibles
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'gsb' and c.relkind in ('r', 'v', 'm', 'p')
+    and has_table_privilege('gsb_copias', c.oid, 'SELECT');
+  if v_legibles > 0 then
+    raise exception 'ABORTADO: gsb_copias todavía puede leer % tablas en claro (sistema anterior)', v_legibles;
+  end if;
+  v_clave := translate(encode(extensions.gen_random_bytes(30), 'base64'), '+/=', 'kQz');
+  execute format('alter role gsb_copias with login password %L', v_clave);
+  return v_clave;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
 -- Privilegios
 -- -----------------------------------------------------------------------------
 revoke all on function

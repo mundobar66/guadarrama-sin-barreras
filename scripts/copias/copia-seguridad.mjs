@@ -52,6 +52,7 @@ import pg from 'pg';
 import {
   BUCKETS,
   FORMATO,
+  RSA_BITS,
   comprobarManifiesto,
   diferencias,
   inspeccionarPgp,
@@ -174,9 +175,21 @@ async function crear(trabajo) {
     const { rows: u } = await cliente.query(
       'select current_user::text as u, gsb.copias_clave_id() as id',
     );
-    console.log(
-      `  Credencial: ${u[0].u === 'gsb_copias' ? 'gsb_copias (solo exportación cifrada)' : u[0].u}`,
+    // GSB-148: impide el sistema ANTERIOR (lectura directa de las tablas, datos en claro). La
+    // credencial solo puede ejecutar la exportación cifrada: si puede leer algo de gsb o es
+    // superusuaria, se aborta sin leer nada.
+    const { rows: lectura } = await cliente.query(
+      `select (select rolsuper from pg_roles where rolname = current_user) as superusuaria,
+              (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'gsb' and c.relkind in ('r', 'v', 'm', 'p')
+                 and has_table_privilege(c.oid, 'SELECT')) as legibles`,
     );
+    if (lectura[0].superusuaria || lectura[0].legibles > 0)
+      fallar(
+        `la credencial puede leer datos en claro (${lectura[0].legibles} tablas legibles): ` +
+          'solo se admite una credencial sin lectura, como gsb_copias tras la migración 20261208100000',
+      );
+    console.log('  Credencial: sin lectura de tablas (solo exportación cifrada)');
     if (!u[0].id)
       fallar('la base de datos no tiene clave pública de copias (gsb.establecer_clave_copias)');
     if (u[0].id !== CLAVE_ID)
@@ -323,7 +336,7 @@ function verificarEn(trabajo) {
     fallar(`copia incompleta o incoherente (${p2.length} problemas): ${p2.slice(0, 3).join('; ')}`);
 
   console.log(
-    '3/3 Comprobando que cada archivo está cifrado para la clave esperada, con integridad…',
+    '3/3 Comprobación ESTRUCTURAL de cada archivo (forma OpenPGP para la clave esperada)…',
   );
   let n = 0;
   for (const f of presentes) {
@@ -331,7 +344,15 @@ function verificarEn(trabajo) {
     comprobarCifrado(readFileSync(join(dir, f)), f);
     n += 1;
   }
-  console.log(`Copia ÍNTEGRA Y COMPLETA: ${n} archivos cifrados para la clave ${CLAVE_ID}.`);
+  console.log(`Copia ÍNTEGRA Y COMPLETA: ${n} archivos.`);
+  console.log('  · Resúmenes SHA-256 (archivo y cada parte): correctos.');
+  console.log(
+    `  · Comprobación estructural: forma OpenPGP (RSA ${RSA_BITS}, SEIPD v1) para ${CLAVE_ID}.`,
+  );
+  console.log(
+    '  · Validación criptográfica y restauración: NO realizadas aquí (requieren la clave ' +
+      'privada: orden «restaurar», fuera de GitHub).',
+  );
   for (const [t, { filas }] of Object.entries(manifiesto.tablas).sort())
     console.log(`  ${t}: ${filas} filas`);
   for (const b of BUCKETS) console.log(`  Fotos ${b}: ${manifiesto.fotos[b].length}`);
@@ -351,6 +372,7 @@ function descifrar(origen, destino) {
   if (frase) args.unshift('--pinentry-mode', 'loopback', '--passphrase-fd', '0');
   const estado = ejecutar('gpg', [...args, '--decrypt', origen], { nombre: 'gpg', ...opciones });
   if (
+    !new RegExp(`\\bENC_TO ${CLAVE_ID}\\b`).test(estado) ||
     !/\bDECRYPTION_OKAY\b/.test(estado) ||
     !/\bGOODMDC\b/.test(estado) ||
     /\b(DECRYPTION_FAILED|BADMDC)\b/.test(estado)
@@ -443,7 +465,13 @@ async function restaurar(trabajo) {
     }
   }
 
-  console.log('Copia RECUPERABLE (descifrada con integridad, restaurada y completa):');
+  console.log('Copia RECUPERABLE:');
+  console.log(
+    '  · Validación criptográfica: cada archivo descifrado con la clave privada y GOODMDC.',
+  );
+  console.log(
+    '  · Restauración efectiva: filas restauradas iguales a las de la copia en cada tabla.',
+  );
   for (const [t, n] of Object.entries(esperado).sort())
     console.log(`  ${t}: ${n} filas (restauradas: ${restaurado[t]})`);
   for (const b of BUCKETS) console.log(`  Fotos ${b}: ${manifiesto.fotos[b].length} descifradas`);

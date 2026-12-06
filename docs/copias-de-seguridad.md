@@ -1,9 +1,10 @@
 # Copias de seguridad cifradas en origen (P-41 · GSB-139, propuesta D de GSB-132)
 
-> **DESARROLLADAS Y SIN ACTIVAR (GSB-139).** La dirección autorizó desarrollar la propuesta D, pero
-> **no activarla en producción**. Hasta una autorización expresa:
+> **DESARROLLADAS Y SIN ACTIVAR (GSB-139, GSB-148).** La dirección autorizó desarrollar la propuesta
+> D, pero **no activarla en producción**. Hasta una autorización expresa:
 >
-> - no se aplica en producción la migración `20261208100000`;
+> - no se aplica en producción la migración `20261208100000` (SQL 13,
+>   [procedimiento-sql-13.md](procedimiento-sql-13.md));
 > - no se despliega la función `exportar-fotos`;
 > - no se establece la clave pública;
 > - no se activa la credencial `gsb_copias`;
@@ -154,15 +155,25 @@ Después:
 
 ## Verificación diaria y prueba trimestral de restauración
 
-**Cada día, en GitHub y sin secretos:** el paso «Verificar» comprueba:
+### Cuatro niveles distintos (GSB-148)
 
-- el SHA-256 del archivo;
-- el SHA-256 de cada archivo frente al manifiesto;
-- que la copia está completa;
-- que cada archivo es un mensaje OpenPGP para la clave esperada, con RSA y protección de integridad
-  (SEIPD).
+| Nivel                                    | Dónde y cuándo                        | Qué demuestra                                                                                                                                                                                                                       | Qué **no** demuestra                                                                    |
+| ---------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1. Comprobación de resúmenes             | GitHub, cada día, sin secretos        | El `.tar` y cada archivo coinciden con su SHA-256 y con el manifiesto; la copia está **completa** (todas las partes y fotos, nada de más)                                                                                           | Que el contenido esté cifrado ni que se pueda descifrar                                 |
+| 2. Comprobación estructural              | GitHub, cada día, sin secretos        | Cada archivo **tiene la forma** de un mensaje OpenPGP para la clave esperada: PKESK v3 con RSA de 4096 bits y longitudes coherentes, seguido solo de SEIPD v1 (MDC), sin truncar, sin datos de más y sin texto en claro reconocible | **Que esté cifrado de verdad**: un bloque con forma válida y bytes aleatorios la supera |
+| 3. Validación criptográfica (descifrado) | Fuera de GitHub, con la clave privada | GnuPG descifra con la subclave esperada (`ENC_TO`, `DECRYPTION_OKAY`) y la integridad es correcta (`GOODMDC`)                                                                                                                       | —                                                                                       |
+| 4. Restauración efectiva                 | Fuera de GitHub, con la clave privada | Las filas restauradas en una base local coinciden con el manifiesto tabla a tabla y todas las fotos se descifran en su ruta                                                                                                         | —                                                                                       |
+
+**Límite del inspector (GSB-148).** El nivel 2 no tiene la clave privada y **no puede acreditar
+garantías criptográficas**. Rechaza los bloques falsos detectados por Work (material RSA de 8 bits,
+versión SEIPD 7, contenido `PRUEBA_SIN_CIFRAR`), los truncados, los de longitud parcial
+incoherente y los que contienen texto en claro, pero solo los niveles 3 y 4 (orden `restaurar`)
+prueban que la copia está cifrada y es recuperable. Por eso la prueba trimestral es obligatoria y
+la primera copia no se da por buena hasta pasarla.
 
 Un byte alterado se detecta, también si alguien recalcula el `.sha256` (probado).
+
+### Prueba trimestral de restauración
 
 **Cada trimestre, fuera de GitHub y con la clave privada** (requisito organizativo; propuesta). Se
 necesitan GnuPG, Node.js, una copia del repositorio y PostgreSQL local:
@@ -259,39 +270,164 @@ entorno):**
 
 ## Activación (NO AUTORIZADA; requiere autorización expresa de la dirección)
 
-Orden previsto. Chrome en Android con «Versión para ordenador», salvo el paso 3. **No pegues ningún
-secreto ni la clave privada en el chat ni en el repositorio.**
+Instrucciones completas para Work (GSB-148). Chrome en Android con «Versión para ordenador», salvo
+la generación de la clave y la prueba de restauración, que necesitan un ordenador. **No pegues
+ningún secreto ni la clave privada en el chat, en el repositorio ni en una incidencia.** Comunica
+solo tablas de resultados, identificadores públicos y enlaces de ejecuciones. Los nombres de menús
+de Supabase y de Kleopatra **no están verificados**: si no coinciden, describe lo que ves y no
+improvises.
 
-1. **Migraciones en producción:** `20261207100000` con el SQL manual 10
-   (`docs/procedimiento-sql-10.md`) y, después, `20261208100000`. Esta segunda necesita **su propio
-   SQL manual**, con las mismas garantías del 10. Se preparará cuando se autorice.
-2. **Función `exportar-fotos`:**
-   - desplegarla con `verify_jwt = false`, porque se protege con su propia clave, como
-     `purgar-archivos`;
-   - en Supabase → **Edge Functions → Secrets**, crear `GSB_COPIA_FOTOS_CLAVE` con un valor
-     aleatorio de 40 caracteres o más, guardado en el gestor de contraseñas.
-3. **Clave de VXG:** generarla y custodiarla según §«La clave de VXG», en un ordenador.
-4. **Clave pública en la base de datos:** en el SQL Editor, ejecutar
-   `select gsb.establecer_clave_copias($$<pega aquí el bloque PUBLIC KEY completo>$$);`. Debe
-   devolver el identificador de la subclave.
-5. **Credencial `gsb_copias`:**
-   - ejecutar `select gsb.activar_credencial_copias();` y copiar el resultado al gestor de
-     contraseñas (no se vuelve a mostrar);
-   - pulsar **Connect → Session pooler** y montar
-     `postgresql://gsb_copias.gfijpxokvfbekuqxyjgm:<clave>@…:5432/postgres`.
-6. **GitHub** → **Settings → Environments → copias-seguridad**:
-   - secretos `GSB_COPIA_DB_URL` (la URI del paso 5) y `GSB_COPIA_FOTOS_CLAVE` (la del paso 2);
-   - **variable** `GSB_COPIA_CLAVE_ID`: el identificador del paso 4, que no es secreto.
-7. **Privacidad:** antes de la primera copia, actualizar en una PR, con autorización, el texto
-   «Por ahora no se guardan en GitHub copias de seguridad…». Debe decir que GitHub guarda copias
-   **cifradas** que no puede descifrar y que la clave la custodia VXG.
-8. **Primera copia:** **Actions → Copia de seguridad → Run workflow**, en la rama `main`. Comunicar
-   solo el enlace de la ejecución.
-9. **Primera prueba de restauración** (§«Prueba trimestral»), antes de dar las copias por buenas.
+**Condiciones:** la clave privada nunca está en GitHub ni en Supabase; no se usan claves S3; no
+se procesan datos personales en claro en GitHub; plan gratuito, sin contratar nada; retención
+inicial de **90 días**, revisando la capacidad cuando una copia se acerque a **500 MiB**.
 
-**Desactivar:** basta con borrar el secreto `GSB_COPIA_FOTOS_CLAVE` de la función, o cualquiera de
-los del entorno. Para retirar la credencial:
-`alter role gsb_copias nologin;`.
+### Paso 0. Estado y limpieza del sistema anterior
+
+1. GitHub → **Settings → Environments → copias-seguridad**: comprueba que **no existen** los
+   secretos `GSB_COPIA_FRASE`, `GSB_COPIA_S3_ID` ni `GSB_COPIA_S3_CLAVE`. Si existe alguno, bórralo.
+   El flujo falla a propósito mientras existan.
+2. Si alguna vez se crearon claves S3 en Supabase (**Storage → Settings → S3 Access Keys**),
+   **revócalas**. Son globales.
+3. En el SQL Editor, ejecuta **11** y **14**. Estado actual de producción, según Work: SQL 10 **no
+   aplicada** y `gsb_copias` inexistente. Por tanto, 11 debe decir `NO APLICADA` y 14,
+   `REQUIERE SQL 10`.
+4. Ejecuta **16** (consistencia de fotos). Debe decir `COHERENTE`. Con producción tal como la
+   describió Work (4 fotos rechazadas en cuarentena y ninguna pública), la fila 2 debe ser `4 / 0`.
+   Si dice `INCOHERENTE` o `REVISAR`, **detente**: todas las copias se rechazarían o hay un archivo
+   público inesperado.
+
+### Paso 1. Migraciones (orden obligatorio)
+
+1. **SQL 10** ([procedimiento-sql-10.md](procedimiento-sql-10.md)). Deja `gsb_copias` **sin
+   inicio de sesión**. **No** ejecutes `gsb.activar_credencial_copias()` en este punto.
+2. **SQL 13** ([procedimiento-sql-13.md](procedimiento-sql-13.md)) inmediatamente después.
+   `gsb_copias` deja de leer las tablas.
+3. Comprobación: 11 → `APLICADA + CIFRADO EN ORIGEN (20261208100000)`; 14 → `APLICADA`, con la
+   fila 11 en «sin establecer».
+
+### Paso 2. Clave RSA 4096 de VXG (en un ordenador; segura)
+
+Sigue §«La clave de VXG». En resumen, con GnuPG:
+
+1. `gpg --full-generate-key` → «(1) RSA and RSA» → **4096** → caducidad según VXG → nombre «VXG
+   copias Guadarrama sin barreras» → frase de paso **larga** (6 palabras o más), escrita solo en el
+   gestor de contraseñas.
+2. Comprueba la estructura: `gpg --list-keys --keyid-format long "VXG copias"` debe mostrar
+   `pub rsa4096/…` y `sub rsa4096/XXXXXXXXXXXXXXXX [E]`. El `XXXXXXXXXXXXXXXX` de la línea `sub … [E]`
+   es el **identificador de la subclave de cifrado**.
+3. Exporta la clave pública: `gpg --armor --export "VXG copias" > clave-publica-copias-vxg.asc`.
+4. Exporta la clave privada **dos veces**, a dos memorias USB distintas:
+   `gpg --armor --export-secret-keys "VXG copias" > privada-copias-vxg.asc`. Guarda con el primer
+   ejemplar el certificado de revocación (carpeta `openpgp-revocs.d` de GnuPG).
+5. **Prueba de recuperación de la clave, antes de seguir:** en otro ordenador, o tras borrar la
+   clave del primero, importa un ejemplar (`gpg --import privada-copias-vxg.asc`), cifra y descifra
+   un texto de prueba:
+   `echo PRUEBA | gpg -e -r XXXXXXXXXXXXXXXX | gpg -d`. Debe pedir la frase y mostrar `PRUEBA`.
+   Repite con el segundo ejemplar.
+6. Borra la clave privada del ordenador de trabajo (`gpg --delete-secret-keys "VXG copias"`), salvo
+   que VXG decida que ese ordenador forma parte de la custodia.
+
+Custodia: §«Custodia». Quién guarda cada ejemplar y la frase lo decide VXG; no se inventan nombres.
+
+### Paso 3. Clave pública en la base de datos
+
+En el SQL Editor, pega **solo** el bloque `-----BEGIN PGP PUBLIC KEY BLOCK----- … END …`:
+
+```sql
+select gsb.establecer_clave_copias($$-----BEGIN PGP PUBLIC KEY BLOCK-----
+…
+-----END PGP PUBLIC KEY BLOCK-----$$);
+```
+
+Debe devolver el identificador de la subclave del paso 2.5. Si devuelve «ABORTADO…», la clave no
+es «RSA y RSA» o no es pública: no sigas. Comprueba con 14: fila 11 «establecida: XXXXXXXXXXXXXXXX
+(…)».
+
+### Paso 4. Función `exportar-fotos` y su secreto
+
+1. Genera una clave aleatoria de 40 caracteres o más **en el gestor de contraseñas** (generador de
+   contraseñas, sin símbolos raros). Es `GSB_COPIA_FOTOS_CLAVE`.
+2. Supabase → **Edge Functions → Secrets**: crea `GSB_COPIA_FOTOS_CLAVE` con ese valor.
+3. Despliega la función `supabase/functions/exportar-fotos/index.ts` con **verificación de JWT
+   desactivada** (se protege con su propia clave, como `purgar-archivos`). Desde el teléfono, el
+   panel permite crear una función pegando el código (**Edge Functions → Deploy a new function →
+   Via Editor**; NO VERIFICADO): nombre exacto `exportar-fotos`, contenido del archivo **Raw** de
+   `main`, y en su configuración, desactivar **Verify JWT**. Desde un ordenador, con la CLI:
+   `supabase functions deploy exportar-fotos --project-ref gfijpxokvfbekuqxyjgm --no-verify-jwt`.
+4. Comprobación sin datos: la función solo responde a `POST` con la cabecera correcta y una huella
+   existente. Una petición `GET` a `https://gfijpxokvfbekuqxyjgm.supabase.co/functions/v1/exportar-fotos`
+   debe responder **405** (con «Verify JWT» activado respondería 401: revisa el ajuste). No hagas
+   pruebas con fotos reales fuera del flujo.
+
+### Paso 5. Credencial `gsb_copias` (solo ahora)
+
+1. En el SQL Editor: `select gsb.activar_credencial_copias();`. Solo funciona con la clave pública
+   establecida y sin lectura de tablas; si no, «ABORTADO…». Copia el resultado **directamente al
+   gestor de contraseñas**: no se vuelve a mostrar.
+2. Supabase → **Connect → Session pooler**: copia la URI y sustituye el usuario por
+   `gsb_copias.gfijpxokvfbekuqxyjgm` y la contraseña por la del punto anterior:
+   `postgresql://gsb_copias.gfijpxokvfbekuqxyjgm:<clave>@<host-del-pooler>:5432/postgres`.
+   Guárdala en el gestor. (NO VERIFICADO: que el pooler acepte el rol; si falla, la primera copia lo
+   dirá y no se habrá guardado nada.)
+3. Comprueba con 14: fila 10 «ACTIVADO»; fila 99 sigue en `APLICADA`.
+
+### Paso 6. GitHub: secretos y variable
+
+GitHub → **Settings → Environments → copias-seguridad** (restringido a `main`):
+
+- secreto `GSB_COPIA_DB_URL`: la URI del paso 5;
+- secreto `GSB_COPIA_FOTOS_CLAVE`: el mismo valor del paso 4;
+- **variable** (no secreto) `GSB_COPIA_CLAVE_ID`: el identificador de la subclave.
+
+Ningún otro secreto. Nunca la clave privada ni su frase.
+
+### Paso 7. Privacidad
+
+Antes de la primera copia, en una PR autorizada, actualizar en Privacidad el texto «Por ahora no se
+guardan en GitHub copias de seguridad…»: GitHub guarda copias **cifradas** en origen, que no puede
+descifrar, durante 90 días; la clave la custodia VXG.
+
+### Paso 8. Primera copia real
+
+1. **Actions → Copia de seguridad → Run workflow**, rama `main`.
+2. Resultado esperado en el registro, sin datos personales:
+   - «Credencial: sin lectura de tablas (solo exportación cifrada)»;
+   - número de tablas, partes y filas, y número de fotos (con los datos actuales, 4);
+   - «Copia completa»; «Comprobación estructural: forma OpenPGP (RSA 4096, SEIPD v1)»;
+   - «Validación criptográfica y restauración: NO realizadas aquí»;
+   - tamaño de la copia y duración (anótalos: son los **límites efectivos** medidos).
+3. Si termina en rojo con «INCOMPLETA», ejecuta 16 y comunica su tabla. Si falla por otra causa,
+   comunica solo el mensaje de error.
+4. Comunica el enlace de la ejecución.
+
+### Paso 9. Validación criptográfica y restauración (obligatoria antes de dar las copias por buenas)
+
+En un ordenador, con un ejemplar de la clave privada: §«Prueba trimestral de restauración».
+Resultado esperado: GOODMDC en cada archivo, «Copia RECUPERABLE», filas iguales tabla a tabla y las
+4 fotos descifradas. Después, borra la carpeta restaurada, la base local y la clave privada del
+ordenador. Hasta superar este paso, **las copias no se consideran verificadas**.
+
+### Límites efectivos a comprobar
+
+| Límite                                                   | Cómo se comprueba                                                      | Estado        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- | ------------- |
+| Tamaño máximo de foto (6 MiB)                            | Consulta 16, fila 7                                                    | Paso 0        |
+| Memoria y tiempo de `exportar-fotos` en el plan gratuito | Primera copia (duración por foto); documentación de Supabase           | NO VERIFICADO |
+| Petición a PostgREST con una foto de 5 MiB (≈10 MiB hex) | Primera copia con la foto más grande                                   | NO VERIFICADO |
+| Duración total (límite del trabajo: 60 min)              | Registro de la primera copia                                           | NO VERIFICADO |
+| Almacenamiento de artefactos (90 copias)                 | Tamaño de la primera copia × 90; revisar a partir de 500 MiB por copia | NO VERIFICADO |
+
+### Desactivar
+
+Borrar el secreto `GSB_COPIA_FOTOS_CLAVE` de la función o cualquiera de los del entorno basta para
+que la copia no lea nada. Para retirar la credencial: `alter role gsb_copias nologin;`. Para
+deshacer la migración: SQL 15.
+
+### pg_net (no afecta a las copias)
+
+Work confirmó que **pg_net no está instalado** en producción. Las copias no lo necesitan (las
+ejecuta GitHub). Sí lo necesitaría una activación futura de la purga de archivos (`purgar-archivos`
+llamada desde pg_cron); eso es otra autorización.
 
 ## Recuperación (solo ante una pérdida real y con autorización expresa)
 
@@ -350,6 +486,11 @@ proyectos de Supabase sin ella.
 - **`tests/unit/copias.test.ts`:**
   - lectura de cabeceras OpenPGP, en los dos formatos, con los rechazos de cifrado simétrico,
     curva elíptica, sin integridad y truncado;
+  - **regresión GSB-148:** el bloque falso de Work (RSA de 8 bits, SEIPD v7, `PRUEBA_SIN_CIFRAR`)
+    se rechaza; también versiones, algoritmos y tamaños RSA incorrectos, longitudes incoherentes,
+    longitudes parciales truncadas o con un primer tramo menor de 512 bytes, datos de más, paquetes
+    adicionales, longitud indeterminada y texto en claro;
+  - el flujo falla si existen secretos del sistema anterior;
   - validación de la estructura, rutas seguras, manifiesto y `sanear`;
   - flujo de GitHub: sin S3, sin frase y sin restauración en claro; secretos solo en «Crear»;
     copias incompletas sin artefacto.
@@ -360,6 +501,10 @@ proyectos de Supabase sin ella.
   - 404 y 502 sin rutas;
   - rechazo de buckets y rutas inesperados, como `../`.
 - **`tests/db/conservacion-copias.test.ts`:** `gsb_copias` ya no lee las tablas.
+- **GSB-148:** `activar_credencial_copias` no activa sin clave ni con lectura de tablas; el script
+  rechaza una credencial que pueda leer en claro (código 1, ningún archivo); la prueba de principio
+  a fin usa un rol de inicio de sesión que hereda `gsb_copias`, como en producción.
+- **`tests/db/sql-manual-13.test.ts`:** SQL 13, 14, 15 y 16 ([procedimiento-sql-13.md](procedimiento-sql-13.md)).
 
 ## Historial
 
@@ -368,3 +513,6 @@ proyectos de Supabase sin ella.
 - **GSB-131:** **suspendido** por las claves S3 globales y los datos en claro en GitHub (GSB-129).
   El flujo solo se ejecutó una vez (06/12/2026), sin configurar: **nunca copió datos**.
 - **GSB-139:** propuesta D desarrollada (ADR-0022), sin activar.
+- **GSB-148:** corregido el inspector estructural (aceptaba bloques falsos); separados los cuatro
+  niveles de comprobación; protecciones contra la activación del sistema anterior; SQL manual 13,
+  14, 15 y 16; instrucciones completas de activación.

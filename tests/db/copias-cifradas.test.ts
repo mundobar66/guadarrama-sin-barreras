@@ -131,6 +131,32 @@ describe('establecer la clave pública (gsb.establecer_clave_copias)', () => {
 });
 
 describe('gsb_copias solo recibe texto cifrado', () => {
+  it('GSB-148: la credencial solo se activa con clave pública y sin lectura de tablas (nunca el sistema anterior)', async () => {
+    await enTransaccion(async (c) => {
+      const activar = `select gsb.activar_credencial_copias() as clave`;
+      const login = async () =>
+        (
+          await admin<{ l: boolean }>(
+            c,
+            `select rolcanlogin as l from pg_roles where rolname = 'gsb_copias'`,
+          )
+        )[0]!.l;
+      await c.query('savepoint s');
+      await expect(c.query(activar)).rejects.toThrow(/falta la clave pública/);
+      await c.query('rollback to savepoint s');
+      await admin(c, `select gsb.establecer_clave_copias($1)`, [claves.rsa]);
+      // Si alguien devolviera la lectura en claro (sistema anterior), no se activa.
+      await c.query('savepoint s');
+      await c.query('grant select on gsb.contactos to gsb_copias');
+      await expect(c.query(activar)).rejects.toThrow(/puede leer 1 tablas en claro/);
+      await c.query('rollback to savepoint s');
+      expect(await login()).toBe(false);
+      const [{ clave }] = (await admin<{ clave: string }>(c, activar)) as [{ clave: string }];
+      expect(clave).toMatch(/^[A-Za-z0-9]{40}$/);
+      expect(await login()).toBe(true);
+    });
+  });
+
   it('no lee ninguna tabla ni vista, ni ejecuta nada más que las tres funciones de exportación', async () => {
     await enTransaccion(async (c) => {
       const tablas = await admin<{ t: string }>(
@@ -273,6 +299,13 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
   let URL_FOTOS = '';
   const faltar = new Set<string>();
   const pool = new pg.Pool({ connectionString: urlParaBd(BD), max: 3 });
+  const ROL = `copias_e2e_${process.pid}`;
+  const urlRol = () => {
+    const u = new URL(urlParaBd(BD));
+    u.username = ROL;
+    u.password = 'prueba-local';
+    return u.toString();
+  };
 
   beforeAll(async () => {
     await prepararBd(BD);
@@ -290,6 +323,9 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
       ]);
       await c.query(`select gsb.establecer_clave_copias($1)`, [claves.rsa]);
       await c.query('commit');
+      // Credencial realista: un rol con inicio de sesión que solo hereda los permisos de gsb_copias.
+      await c.query(`drop role if exists ${ROL}`);
+      await c.query(`create role ${ROL} login password 'prueba-local' inherit in role gsb_copias`);
       // «Storage» local con un archivo sintético por foto esperada.
       for (const f of (await c.query(`select bucket, ruta from gsb.copias_fotos_esperadas`)).rows) {
         const ruta = join(ALMACEN, f.bucket, f.ruta);
@@ -322,6 +358,7 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
 
   afterAll(async () => {
     servidor?.close();
+    await pool.query(`drop role if exists ${ROL}`).catch(() => undefined);
     await pool.end();
   });
 
@@ -332,7 +369,7 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
         env: {
           ...process.env,
           GNUPGHOME,
-          GSB_COPIA_DB_URL: urlParaBd(BD),
+          GSB_COPIA_DB_URL: urlRol(),
           GSB_COPIA_FOTOS_URL: URL_FOTOS,
           GSB_COPIA_FOTOS_CLAVE: CLAVE_FOTOS,
           GSB_COPIA_CLAVE_ID: claves.id,
@@ -439,6 +476,14 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
     expect(r2.codigo).toBe(1);
     expect(r2.salida).toMatch(/no coincide con su manifiesto/);
   }, 120_000);
+
+  it('GSB-148: rechaza una credencial que puede leer en claro (sistema anterior), sin generar archivo', async () => {
+    const dir = nuevoDir();
+    const r = await script(['crear', dir], { GSB_COPIA_DB_URL: urlParaBd(BD) });
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toMatch(/puede leer datos en claro/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
 
   it('rechaza la copia si la base de datos cifra para otra clave (sin generar archivo)', async () => {
     const dir = nuevoDir();

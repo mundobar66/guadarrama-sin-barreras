@@ -353,15 +353,10 @@ describe('P-41 · credencial de copias gsb_copias', () => {
         const r = await como(c, quien, `select gsb.activar_credencial_copias()`);
         expect(r.error?.message).toMatch(/permission denied/);
       }
-      const { clave } = (
-        await admin<{ clave: string }>(c, `select gsb.activar_credencial_copias() as clave`)
-      )[0]!;
-      expect(clave).toMatch(/^[A-Za-z0-9]{40}$/);
-      const [rol] = await admin<{ rolcanlogin: boolean }>(
-        c,
-        `select rolcanlogin from pg_roles where rolname = 'gsb_copias'`,
+      // GSB-148: sin clave pública no se activa (el caso con clave, en copias-cifradas.test.ts).
+      await expect(admin(c, `select gsb.activar_credencial_copias()`)).rejects.toThrow(
+        /ABORTADO: falta la clave pública/,
       );
-      expect(rol!.rolcanlogin).toBe(true);
     });
   });
 });

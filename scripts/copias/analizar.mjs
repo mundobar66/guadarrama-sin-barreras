@@ -17,48 +17,125 @@ export const nombreFoto = (bucket, id) => `fotos/${bucket}/${id}.pgp`;
 /** Entero de 32 bits sin signo, big-endian (sin desbordar a negativo). */
 const u32 = (b, i) => b[i] * 2 ** 24 + b[i + 1] * 2 ** 16 + b[i + 2] * 2 ** 8 + b[i + 3];
 
-/** Cabecera de un paquete OpenPGP (RFC 4880 §4.2): etiqueta y cuerpo, formatos antiguo y nuevo. */
-function paquete(b, i) {
+/** Tamaño de la clave RSA de VXG (docs/copias-de-seguridad.md). */
+export const RSA_BITS = 4096;
+/** Margen inferior del entero RSA cifrado: es aleatorio módulo n (probabilidad de quedar fuera ≈ 2^-64). */
+const RSA_BITS_MIN = RSA_BITS - 63;
+/** SEIPD v1 mínimo: versión + prefijo AES (16 + 2) + un paquete interior mínimo (2) + MDC (22). */
+const SEIPD_MIN = 1 + 18 + 2 + 22;
+/** Tramo de texto imprimible que delata contenido en claro (en datos aleatorios ≈ (95/256)^24). */
+const TRAMO_EN_CLARO = 24;
+
+/**
+ * Lee un paquete OpenPGP completo (RFC 4880 §4.2), formatos antiguo y nuevo, incluidas las cadenas
+ * de longitudes PARCIALES (que pgcrypto usa en los mensajes grandes). Devuelve la etiqueta, el
+ * cuerpo (concatenado) y la posición siguiente. Rechaza longitudes indeterminadas, primeros tramos
+ * parciales de menos de 512 bytes y cualquier truncamiento.
+ */
+function leerPaquete(b, i) {
   const ctb = b[i];
   if (ctb === undefined || (ctb & 0x80) === 0) throw new Error('no es un mensaje OpenPGP');
-  if (ctb & 0x40) {
-    const etiqueta = ctb & 0x3f;
-    const l1 = b[i + 1];
-    if (l1 === undefined) throw new Error('mensaje OpenPGP truncado');
-    if (l1 < 192) return { etiqueta, inicio: i + 2, largo: l1 };
-    if (l1 < 224) return { etiqueta, inicio: i + 3, largo: ((l1 - 192) << 8) + b[i + 2] + 192 };
-    if (l1 === 255) return { etiqueta, inicio: i + 6, largo: u32(b, i + 2) };
-    return { etiqueta, inicio: i + 2, largo: 1 << (l1 & 0x1f), parcial: true };
+  const exigir = (n) => {
+    if (n > b.length) throw new Error('mensaje OpenPGP truncado');
+  };
+  if ((ctb & 0x40) === 0) {
+    const etiqueta = (ctb >> 2) & 0x0f;
+    const tipo = ctb & 3;
+    if (tipo === 3) throw new Error('longitud indeterminada no admitida');
+    const tam = [1, 2, 4][tipo];
+    exigir(i + 1 + tam);
+    const largo = tam === 1 ? b[i + 1] : tam === 2 ? (b[i + 1] << 8) | b[i + 2] : u32(b, i + 1);
+    const inicio = i + 1 + tam;
+    exigir(inicio + largo);
+    return { etiqueta, cuerpo: b.subarray(inicio, inicio + largo), fin: inicio + largo };
   }
-  const etiqueta = (ctb >> 2) & 0x0f;
-  const tipo = ctb & 3;
-  if (tipo === 0) return { etiqueta, inicio: i + 2, largo: b[i + 1] };
-  if (tipo === 1) return { etiqueta, inicio: i + 3, largo: (b[i + 1] << 8) | b[i + 2] };
-  if (tipo === 2) return { etiqueta, inicio: i + 5, largo: u32(b, i + 1) };
-  return { etiqueta, inicio: i + 1, largo: b.length - i - 1 };
+  const etiqueta = ctb & 0x3f;
+  const tramos = [];
+  let pos = i + 1;
+  let primero = true;
+  for (;;) {
+    exigir(pos + 1);
+    const l1 = b[pos];
+    let largo;
+    let parcial = false;
+    if (l1 < 192) {
+      largo = l1;
+      pos += 1;
+    } else if (l1 < 224) {
+      exigir(pos + 2);
+      largo = ((l1 - 192) << 8) + b[pos + 1] + 192;
+      pos += 2;
+    } else if (l1 === 255) {
+      exigir(pos + 5);
+      largo = u32(b, pos + 1);
+      pos += 5;
+    } else {
+      largo = 1 << (l1 & 0x1f);
+      parcial = true;
+      if (primero && largo < 512) throw new Error('primer tramo parcial de menos de 512 bytes');
+      pos += 1;
+    }
+    exigir(pos + largo);
+    tramos.push(b.subarray(pos, pos + largo));
+    pos += largo;
+    primero = false;
+    if (!parcial) break;
+  }
+  const cuerpo = tramos.length === 1 ? tramos[0] : new Uint8Array(Buffer.concat(tramos));
+  return { etiqueta, cuerpo, fin: pos };
+}
+
+/** Longitud del tramo más largo de bytes ASCII imprimibles. */
+function tramoImprimible(b) {
+  let max = 0;
+  let actual = 0;
+  for (const x of b) {
+    actual = x >= 0x20 && x <= 0x7e ? actual + 1 : 0;
+    if (actual > max) max = actual;
+  }
+  return max;
 }
 
 /**
- * Comprueba, SIN la clave privada, que un archivo es un mensaje OpenPGP cifrado con clave pública
- * RSA y protegido contra manipulación: un paquete PKESK v3 (etiqueta 1) seguido del paquete de datos
- * cifrados con verificación de integridad (SEIPD, etiqueta 18). Devuelve el identificador de la
- * (sub)clave de destino, en mayúsculas.
+ * Comprobación ESTRUCTURAL, sin la clave privada, de que un archivo tiene la FORMA de un mensaje
+ * OpenPGP cifrado con la clave pública RSA de VXG y protegido contra manipulación:
+ *   · exactamente dos paquetes: PKESK v3 (etiqueta 1) y SEIPD v1 (etiqueta 18), sin datos de más;
+ *   · PKESK: algoritmo RSA (1 o 2) y un entero cifrado de RSA_BITS bits (−63), con su longitud
+ *     exacta y sin ceros a la izquierda;
+ *   · SEIPD: versión 1 y longitud mínima; longitudes parciales válidas;
+ *   · el supuesto cifrado no contiene tramos largos de texto imprimible (contenido en claro).
+ *
+ * LÍMITE (GSB-148): NO es una validación criptográfica. Sin la clave privada nadie puede demostrar
+ * que el contenido esté realmente cifrado para esa clave: un bloque fabricado con bytes aleatorios
+ * y la forma correcta pasaría esta comprobación. La garantía criptográfica solo la da el
+ * descifrado con integridad (GOODMDC) de `restaurar`, con la clave privada.
  */
 export function inspeccionarPgp(datos) {
   const b = datos instanceof Uint8Array ? datos : new Uint8Array(datos);
-  const p1 = paquete(b, 0);
+  const p1 = leerPaquete(b, 0);
   if (p1.etiqueta !== 1) throw new Error('el mensaje no está cifrado con clave pública');
-  const cuerpo = b.subarray(p1.inicio, p1.inicio + p1.largo);
-  if (cuerpo.length < 10 || cuerpo[0] !== 3)
-    throw new Error('paquete de clave de sesión no admitido');
-  const claveId = Buffer.from(cuerpo.subarray(1, 9)).toString('hex').toUpperCase();
-  const algoritmo = cuerpo[9];
+  const c = p1.cuerpo;
+  if (c.length < 12 || c[0] !== 3) throw new Error('paquete de clave de sesión no admitido');
+  const claveId = Buffer.from(c.subarray(1, 9)).toString('hex').toUpperCase();
+  const algoritmo = c[9];
   if (algoritmo !== 1 && algoritmo !== 2) throw new Error('algoritmo de clave pública no RSA');
-  const p2 = paquete(b, p1.inicio + p1.largo);
+  const bits = (c[10] << 8) | c[11];
+  const bytes = Math.ceil(bits / 8);
+  if (bits < RSA_BITS_MIN || bits > RSA_BITS)
+    throw new Error(`material RSA no válido (${bits} bits; se esperan ${RSA_BITS})`);
+  if (c.length !== 12 + bytes) throw new Error('longitud del material RSA incoherente');
+  const alto = c[12];
+  if (alto === 0 || 32 - Math.clz32(alto) !== bits - (bytes - 1) * 8)
+    throw new Error('material RSA con longitud en bits incoherente');
+
+  const p2 = leerPaquete(b, p1.fin);
   if (p2.etiqueta !== 18) throw new Error('el mensaje no tiene protección de integridad (SEIPD)');
-  if (!p2.parcial && p2.inicio + p2.largo !== b.length)
-    throw new Error('mensaje OpenPGP truncado o con datos de más');
-  return { claveId, algoritmo };
+  if (p2.cuerpo[0] !== 1) throw new Error(`versión SEIPD no admitida (${p2.cuerpo[0]})`);
+  if (p2.cuerpo.length < SEIPD_MIN) throw new Error('datos cifrados demasiado cortos');
+  if (p2.fin !== b.length) throw new Error('mensaje OpenPGP con datos de más');
+  if (tramoImprimible(p2.cuerpo.subarray(1)) >= TRAMO_EN_CLARO)
+    throw new Error('el supuesto contenido cifrado contiene texto en claro');
+  return { claveId, algoritmo, bitsRsa: bits };
 }
 
 const RUTA = /^[A-Za-z0-9/_.-]+$/;

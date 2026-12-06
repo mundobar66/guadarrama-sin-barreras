@@ -190,9 +190,15 @@ declara conformidad con WCAG 2.2 AA**.
   - copias incompletas rechazadas;
   - ADR-0022.
 
+  **GSB-148:** corregido el inspector estructural, que aceptaba bloques falsos (regresión
+  incluida); cuatro niveles de comprobación separados (resúmenes, estructura, descifrado y
+  restauración); protecciones contra la activación del sistema anterior; **SQL manual 13/14/15**
+  de `20261208100000` y consulta 16 de consistencia (`docs/procedimiento-sql-13.md`); SQL 10/11/12
+  distinguen el estado posterior al cifrado; instrucciones completas de activación.
+
   Para activar falta:
   - autorización;
-  - SQL manual propio de `20261208100000`;
+  - aplicar SQL 10 y SQL 13 en producción;
   - clave de VXG con custodia independiente;
   - despliegue de la función y secretos;
   - actualizar Privacidad;

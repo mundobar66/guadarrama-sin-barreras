@@ -25,6 +25,12 @@ const lf = (s) => s.replace(/\r\n/g, '\n');
 
 export const VERSION = '20261207100000';
 export const MIGRACION = `supabase/migrations/${VERSION}_conservacion_y_copias.sql`;
+/** Migración posterior de cifrado en origen (GSB-139/148): SQL 13/14/15 (generar-13.mjs). */
+export const MIGRACION_CIFRADO = 'supabase/migrations/20261208100000_copias_cifrado_en_origen.sql';
+export const ESTADO_CIFRADO = 'APLICADA + CIFRADO EN ORIGEN (20261208100000)';
+/** Funciones de la ejecución de copias que gsb_copias puede ejecutar tras el cifrado en origen. */
+export const FUNCIONES_COPIAS_CIFRADO =
+  'gsb.copias_clave_id, gsb.exportar_copia_cifrada, gsb.exportar_copia_fotos_esperadas';
 export const SALIDAS = {
   aplicar: 'supabase/manual/10-conservacion-y-copias.sql',
   estado: 'supabase/manual/11-estado-migracion-10.sql',
@@ -58,7 +64,7 @@ function previa(cabecera) {
   return encontrada;
 }
 
-export function generar() {
+export function construir() {
   const mig = leer(MIGRACION);
   const huellaMigracion = md5(lf(mig));
   const cab = {
@@ -77,6 +83,8 @@ export function generar() {
     impedir: md5(cuerpo(prevImpedir.sql, cab.impedir)),
     purgar: md5(cuerpo(prevPurgar.sql, cab.purgar)),
   };
+  // Cuerpo de activar_credencial_copias tras la migración de cifrado en origen (GSB-148).
+  const hActivarCifrado = md5(cuerpo(leer(MIGRACION_CIFRADO), cab.activar));
 
   const consulta = `with
 dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
@@ -88,20 +96,22 @@ huella as (
 ),
 copias as (select oid from pg_roles where rolname = 'gsb_copias'),
 -- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
-funciones (orden, firma, md5_aplicada, md5_previa, secdef, concedidas) as (
-  values (1, 'gsb.impedir_modificacion()', '${h.impedir}', '${hPrev.impedir}', false, '{}'::text[]),
-         (2, 'gsb.purgar_datos_caducados()', '${h.purgar}', '${hPrev.purgar}', true, '{service_role}'::text[]),
-         (3, 'gsb.fotos_rechazadas_caducadas()', '${h.caducadas}', null, true, '{}'::text[]),
-         (4, 'api.servidor_fotos_para_borrar(integer)', '${h.listar}', null, true, '{service_role}'::text[]),
-         (5, 'api.servidor_confirmar_borrado_foto(uuid)', '${h.confirmar}', null, true, '{service_role}'::text[]),
-         (6, 'gsb.copias_tablas_sin_politica()', '${h.sinPolitica}', null, true, '{gsb_copias}'::text[]),
-         (7, 'gsb.activar_credencial_copias()', '${h.activar}', null, false, '{}'::text[])
+-- md5_cifrado: cuerpo tras la migración 20261208100000 (cifrado en origen, GSB-148).
+funciones (orden, firma, md5_aplicada, md5_previa, md5_cifrado, secdef, concedidas) as (
+  values (1, 'gsb.impedir_modificacion()', '${h.impedir}', '${hPrev.impedir}', null, false, '{}'::text[]),
+         (2, 'gsb.purgar_datos_caducados()', '${h.purgar}', '${hPrev.purgar}', null, true, '{service_role}'::text[]),
+         (3, 'gsb.fotos_rechazadas_caducadas()', '${h.caducadas}', null, null, true, '{}'::text[]),
+         (4, 'api.servidor_fotos_para_borrar(integer)', '${h.listar}', null, null, true, '{service_role}'::text[]),
+         (5, 'api.servidor_confirmar_borrado_foto(uuid)', '${h.confirmar}', null, null, true, '{service_role}'::text[]),
+         (6, 'gsb.copias_tablas_sin_politica()', '${h.sinPolitica}', null, null, true, '{gsb_copias}'::text[]),
+         (7, 'gsb.activar_credencial_copias()', '${h.activar}', null, '${hActivarCifrado}', false, '{}'::text[])
 ),
 ef as (
   select f.*, p.oid,
          p.oid is not null as existe,
          p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_aplicada as cuerpo_aplicado,
          p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) is not distinct from f.md5_previa as cuerpo_previo,
+         p.oid is not null and md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) = f.md5_cifrado as cuerpo_cifrado,
          p.oid is not null and p.prosecdef = f.secdef and p.proconfig = array['search_path=""']
            and p.proowner = (select oid from dueno) as seguridad_ok
   from funciones f left join pg_proc p on p.oid = to_regprocedure(f.firma)
@@ -142,6 +152,8 @@ rol as (
     not exists (select 1 from pg_auth_members m where m.roleid = r.oid and m.member <> (select oid from dueno)) as miembros_ok,
     has_schema_privilege(r.oid, 'gsb', 'usage') and not has_schema_privilege(r.oid, 'gsb', 'create') as esquema_ok,
     (select count(*) = (select count(*) from tablas) from tablas t where has_table_privilege(r.oid, t.oid, 'select')) as lee_todo_gsb,
+    exists (select 1 from pg_class c where c.relnamespace = 'gsb'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+            and has_table_privilege(r.oid, c.oid, 'select')) as lee_alguna_gsb,
     (select string_agg(n.nspname || '.' || c.relname, ', ' order by n.nspname, c.relname)
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema')
@@ -157,9 +169,11 @@ rol as (
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('gsb', 'api') and p.prosecdef and has_schema_privilege(r.oid, n.oid, 'usage')
         and has_function_privilege(r.oid, p.oid, 'execute')
-        and p.oid <> to_regprocedure('gsb.copias_tablas_sin_politica()')) as funciones_ajenas,
+        and p.oid is distinct from to_regprocedure('gsb.copias_tablas_sin_politica()')) as funciones_ajenas,
     exists (select 1 from pg_default_acl d where d.defaclnamespace = 'gsb'::regnamespace and d.defaclobjtype = 'r'
-            and exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = r.oid and a.privilege_type = 'SELECT')) as por_defecto_ok
+            and exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = r.oid and a.privilege_type = 'SELECT')) as por_defecto_ok,
+    exists (select 1 from pg_default_acl d where d.defaclnamespace = 'gsb'::regnamespace
+            and exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = r.oid)) as por_defecto_alguno
   from pg_roles r where r.rolname = 'gsb_copias'
 ),
 disparadores as (
@@ -192,6 +206,9 @@ c as (
     (select count(*) from ef where existe and orden >= 3) as funciones_nuevas,
     (select bool_and(cuerpo_aplicado) from ef) as cuerpos_aplicados,
     (select bool_and(cuerpo_previo) from ef where orden <= 2) as cuerpos_previos,
+    to_regclass('gsb.copias_clave_publica') is not null as cifrado,
+    (select bool_and(case when orden <= 5 then cuerpo_aplicado when orden = 6 then not existe else cuerpo_cifrado end)
+       from ef) as cuerpos_cifrado,
     (select bool_and(seguridad_ok) from ef where existe) as seguridad_ok,
     (select string_agg(detalle, '; ' order by detalle) from indebidos) as indebidos,
     (select oid from copias) is not null as hay_rol,
@@ -206,6 +223,17 @@ c as (
        case when not lee_todo_gsb then 'no lee todas las tablas de gsb' end, 'escritura: ' || escritura,
        'lectura ajena: ' || lectura_ajena, 'funciones: ' || funciones_ajenas,
        case when not por_defecto_ok then 'privilegios por defecto' end) from rol) as rol_detalle,
+    coalesce((select atributos_ok and sin_pertenencias and miembros_ok and esquema_ok and not lee_alguna_gsb
+                     and escritura is null and lectura_ajena is null and not por_defecto_alguno
+                     and funciones_ajenas is not distinct from '${FUNCIONES_COPIAS_CIFRADO}'
+              from rol), false) as rol_ok_cifrado,
+    (select concat_ws('; ',
+       case when not atributos_ok then 'atributos' end, case when not sin_pertenencias then 'pertenece a otro rol' end,
+       case when not miembros_ok then 'miembros inesperados' end, case when not esquema_ok then 'esquema gsb' end,
+       case when lee_alguna_gsb then 'lee tablas de gsb en claro' end, 'escritura: ' || escritura,
+       'lectura ajena: ' || lectura_ajena, case when por_defecto_alguno then 'privilegios por defecto' end,
+       case when funciones_ajenas is distinct from '${FUNCIONES_COPIAS_CIFRADO}' then 'funciones: ' || coalesce(funciones_ajenas, 'ninguna') end)
+     from rol) as rol_detalle_cifrado,
     (select rolcanlogin from rol) as rol_login,
     (select activos from disparadores) = 6 as disparadores_ok,
     pl.nuevas as plazos_nuevos, pl.aprobados, pl.lista as plazos,
@@ -223,6 +251,11 @@ e as (
       when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
            and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
            then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
+      -- Migración 10 aplicada y, DESPUÉS, la de cifrado en origen (SQL 13): estado válido y
+      -- distinto; 10 y 12 no deben ejecutarse en él (GSB-148). Su detalle lo comprueba SQL 14.
+      when cifrado and funciones_nuevas = 4 and cuerpos_cifrado and seguridad_ok and indebidos is null
+           and plazos_nuevos = 2 and hay_rol and rol_ok_cifrado and pol_total = 0 and pol_otras = 0
+           and disparadores_ok and aplicar > revertir then '${ESTADO_CIFRADO}'
       else 'INESPERADO'
     end as estado
   from c
@@ -233,11 +266,14 @@ from e cross join lateral (values
   (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
   (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
   (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
-      case when cuerpos_aplicados then 'OK (aplicadas)' when funciones_nuevas = 0 and cuerpos_previos then 'OK (estado previo)' else 'FALLO' end),
+      case when cuerpos_aplicados then 'OK (aplicadas)' when funciones_nuevas = 0 and cuerpos_previos then 'OK (estado previo)'
+           when cifrado and cuerpos_cifrado then 'OK (cifrado en origen: copias_tablas_sin_politica retirada)' else 'FALLO' end),
   (5, 'SECURITY DEFINER/INVOKER, search_path vacío y propietario correcto', case when seguridad_ok then 'OK' else 'FALLO' end),
   (6, 'Permisos efectivos: ningún rol (incluidos heredados y PUBLIC) con EXECUTE indebido', coalesce('FALLO: ' || indebidos, 'OK')),
   (7, 'Rol gsb_copias: privilegios y pertenencias (solo lectura de gsb)',
-      case when not hay_rol then 'AUSENTE' when rol_ok then 'OK' else 'FALLO: ' || rol_detalle end),
+      case when not hay_rol then 'AUSENTE' when rol_ok then 'OK'
+           when cifrado and rol_ok_cifrado then 'OK (cifrado en origen: sin lectura de tablas, solo exportación cifrada)'
+           when cifrado then 'FALLO (cifrado en origen): ' || rol_detalle_cifrado else 'FALLO: ' || rol_detalle end),
   (8, 'Rol gsb_copias: inicio de sesión', case when not hay_rol then 'AUSENTE' when rol_login then 'ACTIVADO' else 'sin activar (nologin)' end),
   (9, 'Políticas copias_lectura (exactas / tablas de gsb / otras con gsb_copias)', pol_exactas || ' / ' || n_tablas || ' / ' || pol_otras),
   (10, 'Historial y auditoría: 6 disparadores de solo inserción activos', case when disparadores_ok then 'OK' else 'FALLO' end),
@@ -255,6 +291,8 @@ from e cross join lateral (values
   (16, 'Marcas en la auditoría (aplicar / revertir)', n_aplicar || ' / ' || n_revertir),
   (17, 'Huella de la migración registrada en la última marca',
       case when huella_marca is null then 'sin marca' when huella_marca = '${huellaMigracion}' then 'OK ${huellaMigracion}' else 'FALLO: ' || huella_marca end),
+  (18, 'Migración posterior 20261208100000 (cifrado en origen) presente (informativo; detalle en SQL 14)',
+      case when cifrado then 'sí' else 'no' end),
   (99, 'ESTADO', estado)
 ) as v (orden, comprobacion, resultado)
 order by v.orden`;
@@ -282,7 +320,10 @@ lock table gsb.incidencias, gsb.fotos, gsb.contactos, gsb.historial_estados, gsb
 
   // Huellas de todo lo que la migración NO debe cambiar. Los datos solo se resumen (MD5), nunca
   // se muestran.
-  const huellas = (excluirClaves) => `select
+  const FUNCIONES_10 = `'impedir_modificacion', 'purgar_datos_caducados', 'fotos_rechazadas_caducadas',
+                            'servidor_fotos_para_borrar', 'servidor_confirmar_borrado_foto',
+                            'copias_tablas_sin_politica', 'activar_credencial_copias'`;
+  const huellas = (excluirClaves, excluirFunciones = FUNCIONES_10) => `select
   (select md5(coalesce(string_agg(i::text, '|' order by i.id), '')) from gsb.incidencias i) as incidencias,
   (select md5(coalesce(string_agg(f::text, '|' order by f.id), '')) from gsb.fotos f) as fotos,
   (select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) from gsb.contactos x) as contactos,
@@ -291,7 +332,7 @@ lock table gsb.incidencias, gsb.fotos, gsb.contactos, gsb.historial_estados, gsb
   (select md5(coalesce(string_agg(f.id::text || f.status::text || f.factor_type::text, '|' order by f.id), ''))
      from auth.mfa_factors f) as factores,
   (select md5(coalesce(string_agg(x::text, '|' order by x.clave), '')) from gsb.configuracion x
-    where x.clave not in (${excluirClaves})) as configuracion,
+    ${excluirClaves ? `where x.clave not in (${excluirClaves})` : ''}) as configuracion,
   (select coalesce(max(id), 0) from gsb.auditoria) as auditoria_max,
   (select md5(coalesce(string_agg(a::text, '|' order by a.id), '')) from gsb.auditoria a) as auditoria,
   (select md5(coalesce(string_agg(x.l, '|' order by x.l), '')) from (
@@ -309,9 +350,7 @@ lock table gsb.incidencias, gsb.fotos, gsb.contactos, gsb.historial_estados, gsb
   (select md5(coalesce(string_agg(p.oid::regprocedure::text || ' ' || coalesce(p.proacl::text, '') || ' ' || p.prosrc,
                                   '|' order by p.oid::regprocedure::text), ''))
      from pg_proc p where p.pronamespace in ('gsb'::regnamespace, 'api'::regnamespace)
-      and p.proname not in ('impedir_modificacion', 'purgar_datos_caducados', 'fotos_rechazadas_caducadas',
-                            'servidor_fotos_para_borrar', 'servidor_confirmar_borrado_foto',
-                            'copias_tablas_sin_politica', 'activar_credencial_copias')) as otras_funciones,
+      and p.proname not in (${excluirFunciones})) as otras_funciones,
   (case when to_regclass('cron.job') is null then 'sin pg_cron'
         else md5(coalesce((xpath('/row/x/text()', query_to_xml(
           'select string_agg(jobid || '' '' || jobname || '' '' || schedule || '' '' || command || '' '' || active::text, ''|'' order by jobid) as x from cron.job',
@@ -357,7 +396,7 @@ select 100 + orden, 'Estado posterior · ' || comprobacion,
        resultado not like 'FALLO%' and resultado <> 'INESPERADO',
        resultado
 from gsb_estado_final where orden <> 99;`;
-  const N_ESTADO = 17; // filas de la consulta 11 sin contar la 99
+  const N_ESTADO = 18; // filas de la consulta 11 sin contar la 99
 
   const fecha = '-- (Archivo GENERADO por scripts/sql-manual/generar-10.mjs: no editar a mano.)';
 
@@ -373,10 +412,13 @@ ${fecha}
 --   NO APLICADA              base correcta, migración ausente y sin restos: se puede ejecutar 10.
 --   NO APLICADA (revertida)  igual, tras una reversión con 12.
 --   APLICADA                 todo presente y correcto, con su marca única: NO repetir 10.
+--   ${ESTADO_CIFRADO}
+--                            10 aplicada y DESPUÉS la migración de cifrado en origen (SQL 13):
+--                            NO ejecutar 10 ni 12. Su detalle se consulta con 14.
 --   INESPERADO               restos parciales, permisos o rol distintos de lo esperado: NO
 --                            ejecutar nada; copiar la tabla.
 --   BASE INCORRECTA          no es el proyecto gfijpxokvfbekuqxyjgm: NO ejecutar nada.
--- Las filas 11 a 15 son informativas: plazos, pg_cron, pg_net/Vault y P-37. La fila 12 debe decir
+-- Las filas 11 a 15 y 18 son informativas: plazos, pg_cron, pg_net/Vault, P-37 y cifrado en origen. La fila 12 debe decir
 -- NINGUNO mientras VXG no apruebe los plazos.
 -- =============================================================================
 ${consulta};
@@ -437,6 +479,9 @@ declare
 begin
   if v_estado = 'APLICADA' then
     raise exception 'ABORTADO (ROLLBACK completo): la migración ya está APLICADA; no se repite (aplicación única)';
+  end if;
+  if v_estado = '${ESTADO_CIFRADO}' then
+    raise exception 'ABORTADO (ROLLBACK completo): la migración ya está APLICADA y también la de cifrado en origen; no se repite (aplicación única)';
   end if;
   if v_estado not in ('NO APLICADA', 'NO APLICADA (revertida)') then
     raise exception 'ABORTADO (ROLLBACK completo): el estado previo es % (ejecutar 11 y copiar la tabla)', v_estado;
@@ -545,6 +590,9 @@ do $$
 declare
   v_estado text := (select resultado from gsb_estado_previo where orden = 99);
 begin
+  if v_estado = '${ESTADO_CIFRADO}' then
+    raise exception 'ABORTADO (ROLLBACK completo): está aplicada la migración de cifrado en origen; revertirla antes con 15-reversion-13.sql';
+  end if;
   if v_estado <> 'APLICADA' then
     raise exception 'ABORTADO (ROLLBACK completo): solo se revierte desde el estado APLICADA y el actual es %', v_estado;
   end if;
@@ -626,8 +674,26 @@ select orden, comprobacion, case when ok then 'OK' else 'FALLO' end as resultado
 from gsb_verificacion order by orden;
 `;
 
-  return { [SALIDAS.aplicar]: sql10, [SALIDAS.estado]: sql11, [SALIDAS.revertir]: sql12 };
+  return {
+    salidas: { [SALIDAS.aplicar]: sql10, [SALIDAS.estado]: sql11, [SALIDAS.revertir]: sql12 },
+    // Piezas reutilizadas por generar-13.mjs (mismas garantías, GSB-148).
+    piezas: {
+      consulta,
+      identidad,
+      bloqueo,
+      huellas,
+      abortarSi,
+      cab,
+      mig,
+      cuerpo,
+      sentencia,
+      md5,
+      lf,
+    },
+  };
 }
+
+export const generar = () => construir().salidas;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const comprobar = process.argv.includes('--comprobar');
