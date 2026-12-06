@@ -166,3 +166,10 @@ En todos los abortos se comprueba que **no cambia nada**.
 **NO VERIFICADO en producción:** los privilegios reales de los roles de la plataforma Supabase sobre
 tablas nuevas (si alguno diera acceso a la clave o a la vista, 13 **abortaría con ROLLBACK** y diría
 cuál), y `pgcrypto` en el PostgreSQL 17.12 de producción (en el CI se prueba con la 15 y la 17).
+
+## 7. Aplicación en producción (GSB-164)
+
+Ejecutado el 06/12/2026 por la segunda sesión de Claude (conector oficial de Supabase, MCP) tras
+SQL 10, con los archivos de `23ecb69`: **23/23 comprobaciones «OK»**, datos existentes intactos,
+clave pública sin establecer y `gsb_copias` sin inicio de sesión, según su informe GSB-164. Las
+copias siguen **sin activar**. **No repetir 13.**

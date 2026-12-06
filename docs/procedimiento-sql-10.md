@@ -204,3 +204,10 @@ GSB-148 cambia los archivos 10, 11 y 12 (no la migración, cuya MD5 sigue siendo
 
 Las huellas de GSB-140 (`97a64364…`, `b051175e…`, `7c5c058d…`) quedan **sustituidas**. Se toman siempre
 de la rama `main` una vez fusionada la PR; si no coinciden, no ejecutar.
+
+## 6. Aplicación en producción (GSB-164)
+
+Ejecutado el 06/12/2026 por la segunda sesión de Claude, conectada al proyecto por el conector
+oficial de Supabase (MCP, OAuth, `project_ref=gfijpxokvfbekuqxyjgm`), con los archivos de `23ecb69`:
+**28/28 «OK»** («INTERVENCIÓN COMPLETADA») y datos existentes intactos, según su informe GSB-164.
+Las purgas nuevas siguen **sin activar** (plazos con `aprobado_por_vxg = false`). **No repetir 10.**

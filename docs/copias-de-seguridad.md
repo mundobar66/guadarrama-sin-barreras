@@ -3,8 +3,9 @@
 > **DESARROLLADAS Y SIN ACTIVAR (GSB-139, GSB-148).** La dirección autorizó desarrollar la propuesta
 > D, pero **no activarla en producción**. Hasta una autorización expresa:
 >
-> - no se aplica en producción la migración `20261208100000` (SQL 13,
->   [procedimiento-sql-13.md](procedimiento-sql-13.md));
+> - ~~no se aplica en producción la migración `20261208100000`~~ **aplicada y verificada en
+>   producción (SQL 10 y SQL 13, GSB-164, 06/12/2026)**: `gsb_copias` no lee ninguna tabla y sigue
+>   sin poder iniciar sesión;
 > - no se despliega la función `exportar-fotos`;
 > - no se establece la clave pública;
 > - no se activa la credencial `gsb_copias`;
@@ -288,15 +289,14 @@ inicial de **90 días**, revisando la capacidad cuando una copia se acerque a **
    El flujo falla a propósito mientras existan.
 2. Si alguna vez se crearon claves S3 en Supabase (**Storage → Settings → S3 Access Keys**),
    **revócalas**. Son globales.
-3. En el SQL Editor, ejecuta **11** y **14**. Estado actual de producción, según Work: SQL 10 **no
-   aplicada** y `gsb_copias` inexistente. Por tanto, 11 debe decir `NO APLICADA` y 14,
-   `REQUIERE SQL 10`.
+3. Ejecuta **11** y **14**. Tras GSB-164 deben decir `APLICADA + CIFRADO EN ORIGEN
+(20261208100000)` y `APLICADA`, con la fila 11 de 14 en «sin establecer».
 4. Ejecuta **16** (consistencia de fotos). Debe decir `COHERENTE`. Con producción tal como la
    describió Work (4 fotos rechazadas en cuarentena y ninguna pública), la fila 2 debe ser `4 / 0`.
    Si dice `INCOHERENTE` o `REVISAR`, **detente**: todas las copias se rechazarían o hay un archivo
    público inesperado.
 
-### Paso 1. Migraciones (orden obligatorio)
+### Paso 1. Migraciones (orden obligatorio) · **HECHO (GSB-164)**
 
 1. **SQL 10** ([procedimiento-sql-10.md](procedimiento-sql-10.md)). Deja `gsb_copias` **sin
    inicio de sesión**. **No** ejecutes `gsb.activar_credencial_copias()` en este punto.

@@ -61,6 +61,9 @@ export const test = base.extend<{ datos: ModoDatos; llamadasApi: string[] }>({
       await page.route('https://tile.openstreetmap.org/**', (route) =>
         route.fulfill({ contentType: 'image/png', body: PNG_VACIO }),
       );
+      // Salvaguarda (GSB-118): ninguna prueba puede crear incidencias en producción. Contra la web
+      // publicada se aborta cualquier llamada a la función de envío.
+      if (EN_REMOTO) await page.route('**/functions/v1/enviar-incidencia**', (r) => r.abort());
       await use(await interceptarDatos(page, datos));
     },
     { auto: true },

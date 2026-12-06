@@ -1,9 +1,9 @@
-import { EN_REMOTO, expect, test } from './fixtures';
+import { expect, test } from './fixtures';
 
 /**
  * Textos públicos (F5, GSB-083, GSB-089 y GSB-106): no se afirma la conformidad con WCAG, no se
  * inventan datos legales (el único NIF admitido es el facilitado por la dirección en GSB-106) y los
- * plazos de conservación se presentan como provisionales.
+ * plazos de conservación se presentan como aprobados por VXG (VXG-GSB-001), sin borrado automático.
  */
 const PAGINAS = [
   './',
@@ -84,14 +84,19 @@ test('privacidad: región de los datos y separación de la actividad política',
   await expect(separacion).toContainText('no supone afiliación');
 });
 
-test('privacidad: plazos provisionales, sin borrado automático de contactos y supresión por correo', async ({
+test('privacidad: plazos aprobados por VXG, sin borrado automático y supresión por correo', async ({
   page,
 }) => {
   await page.goto('privacidad/');
   const plazos = page.getByRole('region', { name: 'Cuánto tiempo se conservan' });
-  await expect(plazos).toContainText('provisionales');
   await expect(plazos).toContainText(
-    'El borrado automático de los datos de contacto y de las fotos rechazadas aún no está activo',
+    /Los plazos de conservación los aprobó .+ el 6 de diciembre de 2026/,
+  );
+  await expect(plazos).toContainText('hasta 365 días después de cerrar la incidencia');
+  await expect(plazos).toContainText('Registro de acciones del equipo de moderación: 3 años');
+  await expect(plazos).not.toContainText('provisional');
+  await expect(plazos).toContainText(
+    'El borrado automático de los datos de contacto, las fotos rechazadas y las incidencias no publicadas aún no está activo',
   );
   // GSB-148: la limpieza técnica diaria (huellas e intentos de seguimiento) sí está activa.
   await expect(plazos).toContainText(
@@ -107,15 +112,11 @@ test('privacidad: plazos provisionales, sin borrado automático de contactos y s
 });
 
 test('el formulario no promete un borrado a plazo fijo', async ({ page }) => {
-  // En la web publicada el formulario no se carga mientras falten las bases jurídicas (P-42); ese
-  // cierre lo comprueba «web publicada: recepción cerrada…» en navegacion.spec.ts.
-  test.skip(
-    EN_REMOTO,
-    'recepción cerrada en producción hasta confirmar las bases jurídicas (P-42)',
-  );
   await page.goto('comunicar/');
   const ayuda = page.locator('#ayuda-consentimiento');
-  await expect(ayuda).toContainText('pendiente de aprobación');
+  await expect(ayuda).toContainText(
+    /Plazo de conservación aprobado por .+: 365 días después de cerrar la incidencia/,
+  );
   await expect(ayuda).toContainText('el borrado automático de tu correo aún no está activo');
   await expect(ayuda).toContainText('pedir que se borre tu correo');
   await expect(page.locator('form')).not.toContainText(/se borrará/);

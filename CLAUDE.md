@@ -18,21 +18,24 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   publicada (PR #8, GSB-075); la migración `20261205100000` está **aplicada en producción** (SQL 07 v3, GSB-094;
   no volver a ejecutar 07). **P-36 cerrada (GSB-103)**: borrado real de fotos verificado en producción con
   GSB-2026-000004, rechazada y nunca publicada. **Puesta en servicio (GSB-106)**: web pública v1.0.0 (`sitio.enDesarrollo = false`); recepción de
-  incidencias **cerrada** hasta que VXG confirme las bases jurídicas (P-42); sección «Equipo» retirada hasta P-40;
+  incidencias cerrada hasta que VXG confirmó las bases jurídicas (P-42; abierta en GSB-118); sección «Equipo» retirada hasta P-40;
   copias cifradas preparadas (P-41). **Dominio institucional definitivo y activo (GSB-115):**
   `https://barreras.vecinosporguadarrama.es` (`GSB_BASE_PATH=/`; las direcciones de github.io redirigen; ver
   `docs/dominio-propio.md`). Apertura de la recepción preparada (GSB-116): ponderación en
   `docs/ponderacion-interes-legitimo.md` y bases propuestas en `src/config/legal.ts`, **sin abrir**. **GSB-118**: cierre
   también en el servidor (`enviar-incidencia` exige el secreto `GSB_RECEPCION=abierta`; cerrada por
-  defecto), compromiso del equipo y ficha del RAT; PR de apertura pendiente de autorización expresa. **GSB-124**: cierre del
-  servidor desplegado y verificado (503); copias P-41 endurecidas con el rol `gsb_copias`; P-44/P-45
+  defecto), compromiso del equipo y ficha del RAT; **recepción ABIERTA** con la PR de
+  apertura (bases en `src/config/legal.ts`). **GSB-124**: copias P-41 endurecidas con el rol `gsb_copias`; P-44/P-45
   resueltos en el código (migración `20261207100000` y función `purgar-archivos`, **sin activar**; ver
-  `docs/conservacion-y-purgas.md`); apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`. **GSB-131**: SQL manual 10/11/12 para
+  `docs/conservacion-y-purgas.md`); apertura y cierre de emergencia en `docs/procedimiento-apertura-cierre.md`
+  (para cerrar, borrar el secreto `GSB_RECEPCION` en Supabase). **GSB-131**: SQL manual 10/11/12 para
   aplicar `20261207100000` (aplicación única; `docs/procedimiento-sql-10.md`); copias **suspendidas** (claves S3 globales y
   datos en claro en GitHub Actions). **GSB-139**: PR #21 y #22 fusionadas; cifrado en origen (propuesta D: migración
   `20261208100000`, función `exportar-fotos`, ADR-0022) desarrollado y **sin activar**. **GSB-148**: inspector de copias corregido (no acredita cifrado:
   solo `restaurar` lo hace); SQL manual 13/14/15 de `20261208100000` (`generar-13.mjs`,
-  `docs/procedimiento-sql-13.md`) y 16 (consistencia de fotos), **sin ejecutar**. **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
+  `docs/procedimiento-sql-13.md`) y 16 (consistencia de fotos). **GSB-164**: SQL 10 (28/28) y SQL 13 (23/23)
+  **aplicados en producción** por la segunda sesión (MCP de Supabase); **no repetir**; copias y purgas sin activar.
+  **GSB-168**: esta sesión solo desarrollo, GitHub, documentación y despliegue; Supabase lo opera la segunda sesión. **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
   externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
