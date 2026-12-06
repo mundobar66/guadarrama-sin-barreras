@@ -1,104 +1,173 @@
-# Copias de seguridad cifradas (GSB-106)
+# Copias de seguridad cifradas (GSB-106, revisadas en GSB-124)
 
 El plan gratuito de Supabase **no ofrece copias de seguridad gestionadas**. Esta solución no tiene
 coste: GitHub Actions y sus artefactos son gratuitos en repositorios públicos.
 
 ## Qué hace
 
-Flujo `.github/workflows/copia-seguridad.yml`, que se ejecuta cada día a las 02:23 UTC y también a
-mano. Usa `scripts/copias/copia-seguridad.mjs`:
+Flujo `.github/workflows/copia-seguridad.yml` (cada día a las 02:23 UTC y a mano), con
+`scripts/copias/copia-seguridad.mjs` en dos pasos separados:
 
-1. **Copia los datos** del esquema `gsb` con `pg_dump` 17, solo datos. La estructura ya está en
-   `supabase/migrations/`. También descarga las **fotos publicadas** por su URL pública.
-2. **Empaqueta** con un manifiesto (filas por tabla y SHA-256) y **cifra** con AES-256 (GnuPG,
-   cifrado simétrico) usando una frase de paso que custodia VXG.
-3. **Comprueba que se puede recuperar**, en cada ejecución:
-   - descifra el archivo cifrado;
-   - lo restaura en un PostgreSQL efímero con las migraciones del repositorio;
-   - compara las filas tabla a tabla.
+1. **Crear** (paso «Crear la copia cifrada»):
+   - **datos** del esquema `gsb` con `pg_dump` 17, solo datos y con RLS activa. La estructura está
+     en `supabase/migrations/`;
+   - **fotografías** de los **dos** buckets, `fotos-cuarentena` (originales, privados) y
+     `fotos-publicas`, con las claves S3 de Storage. Sin ellas, solo las públicas;
+   - comprueba que están **todas** las fotos que espera `gsb.fotos`;
+   - manifiesto con el **SHA-256 de cada archivo**, cifrado **AES-256** (GnuPG, simétrico, con la
+     frase de paso de VXG) y archivo `.sha256` del resultado cifrado.
+2. **Verificar** (paso «Verificar la copia»):
+   - comprueba el SHA-256 del archivo cifrado;
+   - lo descifra exigiendo la **verificación de integridad de GnuPG** (un solo byte alterado se
+     detecta);
+   - comprueba el SHA-256 de cada archivo con el manifiesto (ni falta ni sobra ninguno);
+   - restaura los datos en un PostgreSQL **efímero** con las migraciones y compara las filas tabla
+     a tabla.
+3. **Guarda solo lo cifrado** (`.tar.gpg` y `.tar.gpg.sha256`) como artefacto, **90 días**. Lo que
+   no está cifrado se borra siempre, también si algo falla.
 
-   Si algo no coincide, el flujo falla y no guarda la copia.
+| Resultado                                      | Flujo                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| Copia completa y recuperable                   | Verde                                                                   |
+| Faltan fotografías                             | **Rojo**: el archivo cifrado se guarda igualmente, para no perder datos |
+| Error al volcar, cifrar, descifrar o restaurar | **Rojo**                                                                |
+| Faltan los secretos obligatorios               | Verde con aviso «Copias sin activar»: no hace nada                      |
 
-4. Guarda **solo el archivo cifrado** como artefacto durante **90 días** y borra siempre todo lo
-   que no está cifrado, también si algo falla.
+**No incluye las cuentas del equipo** (esquema `auth`): ni contraseñas ni **secretos TOTP**, que
+nunca se exportan. Ver «Recuperación de las cuentas de administración».
 
-Verificado en local (GSB-107):
+### Verificado en local (GSB-124)
 
-- copia, cifrado, descifrado y restauración con 15 tablas, con las filas coincidentes;
-- una frase de paso incorrecta no descifra;
-- no quedan temporales en claro.
+Con una base de datos sintética («PRUEBA») y la credencial `gsb_copias`:
 
-Pruebas: `tests/unit/copias.test.ts`.
+- copia, cifrado, descifrado, comprobación de resúmenes y restauración de 15 tablas, con las
+  filas coincidentes;
+- sin las fotos de la cuarentena: salida «incompleta» (2) y archivo cifrado conservado;
+- con un `aws` simulado (claves solo por variables de entorno): copia completa (0);
+- un byte alterado: detectado por el SHA-256 y, con el `.sha256` también alterado, por GnuPG
+  («encrypted message has been manipulated»); una frase incorrecta no descifra;
+- una tabla nueva sin política de copia: error antes de volcar, sin archivo.
 
-**No incluye**:
+**NO VERIFICADO:** la ejecución en GitHub contra producción, la CLI `aws` contra el S3 de Supabase
+Storage y la conexión de `gsb_copias` a través del pooler de Supabase.
 
-- las cuentas del equipo (`auth`), que se vuelven a invitar;
-- las fotos todavía no aprobadas, que están en cuarentena privada y solo se podrían copiar con la
-  clave `service_role`, que no se usa aquí.
+Pruebas: `tests/unit/copias.test.ts` y `tests/db/conservacion-copias.test.ts`.
 
 ## Seguridad
 
-- Los secretos están en el **entorno de GitHub `copias-seguridad`**, restringido a la rama
-  `main`. Ningún flujo de otra rama puede leerlos.
-- Los artefactos de un repositorio público los puede descargar cualquier persona con cuenta de
-  GitHub. Por eso **solo se guarda el archivo cifrado**, y la frase de paso debe ser **aleatoria y
-  de 32 caracteres como mínimo**. El script se niega a funcionar con menos.
-- Sin la frase de paso **no hay forma de recuperar las copias**. VXG debe guardarla en su gestor
-  de contraseñas, fuera de GitHub.
-- La conexión a la base de datos es una credencial con acceso completo. Mejora posterior (P-41):
-  usar un rol de solo lectura exclusivo para las copias.
+- **Entorno `copias-seguridad`**, restringido a `main`: ningún flujo de otra rama lee sus secretos.
+- **Cada secreto solo en su paso**:
+  - «Crear» recibe la conexión, la frase y las claves S3;
+  - «Verificar» recibe solo la frase;
+  - la comprobación inicial solo sabe si existen.
 
-## Activación (Work, con autorización; unos 10 minutos, desde el teléfono)
+  Ni `npm ci` (que además se ejecuta con `--ignore-scripts`), ni `checkout` (sin credenciales
+  persistidas), ni `setup-node`, ni la subida del artefacto los reciben.
 
-Requisito: conocer la contraseña de la base de datos de Supabase, la que se fijó al crear el
-proyecto. **Si no se conoce, restablecerla es un cambio de credenciales y necesita autorización
-expresa.** No afecta a la web ni a las funciones del servidor, que usan claves de API, no esa
-contraseña.
+- **Registros sin datos personales.** Solo recuentos. Los errores se limpian antes de mostrarse
+  (`sanear`): se eliminan las líneas `DETAIL`, `CONTEXT` y `QUERY` (que pueden contener filas
+  completas), los valores entre comillas, los correos y las URL.
+- **Artefactos públicos.** En un repositorio público, cualquiera con cuenta de GitHub puede
+  descargarlos. Por eso solo se guarda lo cifrado, y la frase debe ser aleatoria y tener 32
+  caracteres como mínimo (el script se niega con menos).
+- **Sin la frase no hay recuperación.** VXG la guarda en su gestor de contraseñas, fuera de GitHub.
 
-1. **Frase de paso.** Genera en tu gestor de contraseñas una contraseña aleatoria de 32 caracteres
-   o más y guárdala allí con el nombre «GSB copias de seguridad».
-2. **Cadena de conexión.**
-   - En Chrome, «Sitio de escritorio», entra en <https://supabase.com/dashboard>, proyecto
-     `gfijpxokvfbekuqxyjgm`, y pulsa **Connect**.
-   - Elige **Session pooler** y copia la URI. Empieza por `postgresql://postgres.gfijpxokvfbekuqxyjgm:`
-     y termina en `:5432/postgres`.
-   - Sustituye `[YOUR-PASSWORD]` por la contraseña de la base de datos.
-3. **Entorno protegido en GitHub.**
-   - En Chrome, «Versión para ordenador», abre el repositorio → **Settings → Environments**.
-   - Si ya existe `copias-seguridad`, ábrelo. Si no, **New environment** con ese nombre exacto.
-   - En **Deployment branches and tags**, elige **Selected branches and tags** → **Add deployment
-     branch or tag rule** → `main`.
-4. **Secretos del entorno**, en la misma pantalla → **Add environment secret**:
-   - `GSB_COPIA_DB_URL`: la URI del paso 2;
-   - `GSB_COPIA_FRASE`: la frase del paso 1.
-5. **Primera copia.** **Actions → Copia de seguridad → Run workflow** (rama `main`). Debe terminar
-   en verde, con el artefacto `copia-gsb-N`. El resumen muestra solo recuentos, nunca datos.
-6. **Comprobación.** Comunica solo el enlace de la ejecución. Claude revisa el registro: la
-   restauración en el PostgreSQL efímero debe coincidir, tabla a tabla, con los recuentos del
-   volcado. Si la ejecución termina en verde **con el aviso «faltan secretos»**, los secretos no
-   están en el entorno correcto.
+### Credencial de mínimos privilegios: `gsb_copias` (migración `20261207100000`)
 
-No pegues la URI ni la frase de paso en el chat ni en ningún archivo del repositorio.
+En lugar de la contraseña de la base de datos, que Work no tiene y **no se restablece**:
+
+- solo **lectura** del esquema `gsb`. Sin acceso a `auth` (cuentas, MFA), a `storage` ni a las
+  funciones `api`;
+- sus transacciones son de **solo lectura** por defecto, y admite como máximo **2 conexiones**;
+- no puede iniciar sesión hasta que se activa;
+- lee con **RLS activa** mediante una política propia en cada tabla. Si una tabla nueva no la
+  tuviera, la copia falla antes de volcar (`gsb.copias_tablas_sin_politica()`), y una prueba de
+  base de datos lo detecta en el CI;
+- la contraseña la genera la base de datos y se muestra **una sola vez**
+  (`gsb.activar_credencial_copias()`). No se escribe ninguna clave en el editor SQL, que guarda el
+  historial de consultas. Se puede renovar volviendo a ejecutarla.
+
+**Fotografías:** las claves S3 de Supabase Storage dan acceso a **todo Storage** (no a la base de
+datos ni a las cuentas). Es el mínimo disponible para leer el bucket privado sin usar la clave
+`service_role`. Se pueden revocar en cualquier momento en Storage → Settings → S3 Access Keys.
+
+## Activación (Work, con autorización)
+
+**Requisito previo:** aplicar en producción la migración `20261207100000_conservacion_y_copias.sql`,
+que es una operación SQL manual y autorizada. **No activa ninguna purga.**
+
+Chrome en Android con «Versión para ordenador». **No pegues ningún secreto en el chat ni en el
+repositorio.**
+
+1. **Frase de paso.** Genera en el gestor de contraseñas una contraseña aleatoria de 32 caracteres
+   o más y guárdala como «GSB copias de seguridad».
+2. **Credencial de la base de datos.** En supabase.com/dashboard, proyecto `gfijpxokvfbekuqxyjgm`
+   → **SQL Editor**:
+   - ejecuta `select gsb.activar_credencial_copias();`;
+   - copia el resultado (40 caracteres) al gestor de contraseñas. No se vuelve a mostrar;
+   - cierra la pestaña sin guardar la consulta.
+3. **Cadena de conexión.** Pulsa **Connect** → **Session pooler** y copia la URI. Cambia el usuario
+   `postgres.gfijpxokvfbekuqxyjgm` por `gsb_copias.gfijpxokvfbekuqxyjgm`, y `[YOUR-PASSWORD]` por la
+   clave del paso 2. Queda `postgresql://gsb_copias.gfijpxokvfbekuqxyjgm:<clave>@…:5432/postgres`.
+4. **Claves S3 de Storage** (para copiar la cuarentena): **Storage → Settings → S3 Access Keys →
+   New access key**, con la descripción «GSB copias». Anota el _Access key ID_ y el _Secret access
+   key_ (este último solo se muestra una vez).
+5. **Secretos del entorno** en GitHub: repositorio → **Settings → Environments → copias-seguridad →
+   Add environment secret**:
+   - `GSB_COPIA_DB_URL`: la URI del paso 3;
+   - `GSB_COPIA_FRASE`: la frase del paso 1;
+   - `GSB_COPIA_S3_ID` y `GSB_COPIA_S3_CLAVE`: las claves del paso 4.
+6. **Primera copia:** **Actions → Copia de seguridad → Run workflow** (rama `main`). Comunica solo el
+   enlace de la ejecución. Claude revisa el registro, que solo contiene recuentos.
+
+Si el pooler rechaza `gsb_copias` (NO VERIFICADO que lo admita), Claude dará la alternativa sin
+cambiar credenciales.
 
 ## Recuperación (solo ante una pérdida real y con autorización expresa)
 
 En un ordenador con GnuPG y PostgreSQL 17:
 
 ```bash
-# 1. Descargar el artefacto desde Actions (archivo .zip que contiene copia-gsb-<fecha>.tar.gpg)
-gpg --decrypt --output copia.tar copia-gsb-<fecha>.tar.gpg   # pide la frase de paso
+# 1. Descargar el artefacto de Actions (.zip con copia-gsb-<fecha>.tar.gpg y su .sha256)
+sha256sum -c copia-gsb-<fecha>.tar.gpg.sha256                  # integridad del archivo cifrado
+gpg --decrypt --output copia.tar copia-gsb-<fecha>.tar.gpg     # pide la frase; falla si se alteró
 mkdir copia && tar -C copia -xf copia.tar
-cat copia/manifiesto.json                                      # filas por tabla y SHA-256
-sha256sum copia/gsb.dump                                       # debe coincidir con sha256Volcado
-# 2. Generar el SQL de datos y cargarlo en una base con TODAS las migraciones ya aplicadas
+cat copia/manifiesto.json                                      # filas, fotos y SHA-256 de cada archivo
+(cd copia && sha256sum gsb.dump)                               # compárese con "archivos" del manifiesto
+# 2. Datos: cargarlos en una base con TODAS las migraciones aplicadas y las tablas de gsb vacías
 pg_restore --data-only --file datos.sql copia/gsb.dump
 psql "<conexión de destino>" -v ON_ERROR_STOP=1 -1 \
   -c 'set session_replication_role = replica' -f datos.sql
 ```
 
-- Antes de cargar en una base que ya tenga datos, hay que vaciar las tablas de `gsb`. Es lo que
-  hace el script en su restauración de prueba.
-- Las fotos están en `copia/fotos/`, con la misma ruta que tenían en `fotos-publicas`.
-- `session_replication_role` necesita privilegios de administración de la base de datos.
-- Restaurar en producción o en otro proyecto **requiere autorización expresa**. No se crean
-  proyectos de Supabase sin ella.
+### Fotografías
+
+En `copia/fotos/fotos-cuarentena/` y `copia/fotos/fotos-publicas/`, con la **misma ruta** que en
+Storage (la de `gsb.fotos.ruta_cuarentena` y `ruta_publica`). Se suben a los buckets del mismo
+nombre conservando la ruta:
+
+- con la CLI de AWS y las claves S3:
+  `aws s3 sync copia/fotos/fotos-cuarentena s3://fotos-cuarentena --endpoint-url https://<ref>.storage.supabase.co/storage/v1/s3`
+  (y lo mismo para `fotos-publicas`);
+- o a mano, desde Storage en el panel, si son pocas.
+
+### Cuentas de administración (sin exportar secretos TOTP)
+
+Las cuentas, las contraseñas y los factores TOTP están en `auth` y **no se copian nunca**. Un
+secreto TOTP exportado permitiría suplantar el segundo factor. Para recuperar el acceso:
+
+1. **Si se conserva el proyecto de Supabase**, las cuentas no se pierden con una restauración de
+   `gsb`. Si una persona pierde su TOTP, la administración técnica borra ese factor con la API de
+   administración de Supabase Auth (o desde Authentication → Users, si el panel lo ofrece; NO
+   VERIFICADO), y la persona configura uno nuevo al entrar.
+2. **Si hay que recuperar en un proyecto nuevo** (con autorización):
+   - VXG invita de nuevo a cada persona (Authentication → Users → Invite). La persona activa su
+     cuenta en `/gestion/activar/` y configura un **TOTP nuevo**;
+   - la administración técnica asigna los roles en el editor SQL, sustituyendo los antiguos de
+     `gsb.miembros_equipo`, que apuntan a cuentas que ya no existen;
+   - la auditoría conserva los identificadores antiguos como registro histórico.
+3. **Requisito organizativo:** VXG mantiene fuera de GitHub una lista del equipo (nombre, correo y
+   rol). Es lo único necesario para volver a invitar a cada persona.
+
+Restaurar en producción o en otro proyecto **requiere autorización expresa**. No se crean
+proyectos de Supabase sin ella.

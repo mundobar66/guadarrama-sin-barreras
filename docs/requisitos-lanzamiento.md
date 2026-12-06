@@ -26,7 +26,7 @@ nuevas.
 | Recepción de incidencias nuevas cerrada | Bases jurídicas sin confirmar (art. 13 RGPD); el responsable es un partido político (P-42) | Pasos de «Apertura de la recepción», más abajo |
 | Sección «Equipo» retirada del panel     | P-40 (revocación cruzada simultánea)                                                       | Migración con bloqueo + autorización           |
 | Purga automática desactivada            | Plazos sin aprobar por VXG                                                                 | Aprobación expresa de los plazos               |
-| Copias de seguridad sin activar         | Faltan los secretos del entorno `copias-seguridad` (P-41)                                  | Pasos de `docs/copias-de-seguridad.md`         |
+| Copias de seguridad sin activar         | Faltan la migración `20261207100000`, `gsb_copias` y los secretos (P-41)                   | Pasos de `docs/copias-de-seguridad.md`         |
 
 ### Cierre también en el servidor (GSB-118)
 
@@ -38,9 +38,9 @@ cualquier envío válido hecho directamente, sin la web. **Revisado y corregido 
   cerrada temporalmente…»), sin leer el envío ni tocar la base de datos.
 - Está **cerrada por defecto**: abrir o volver a cerrar (por ejemplo, ante un abuso) solo exige
   cambiar el secreto, sin desplegar.
-- **Para que tenga efecto, Work debe desplegar la nueva versión de la función.** Las funciones no
-  se despliegan con GitHub Actions. Hasta entonces, el servidor sigue aceptando envíos directos,
-  que quedan en moderación y no se publican sin revisión.
+- **Desplegado por Work y verificado desde fuera el 06/12/2026 (GSB-124):** responde **503** con el
+  mensaje de cierre, también a un envío multipart, antes de validarlo. Procedimiento de apertura,
+  cierre de emergencia y comprobación en `docs/procedimiento-apertura-cierre.md`.
 
 #### Despliegue de la función (Work; Chrome en Android con «Versión para ordenador»)
 
@@ -67,7 +67,7 @@ Lo técnico está listo:
 - la cuarentena;
 - la moderación con TOTP;
 - el borrado real de fotos (P-36);
-- el cierre en el servidor, a falta de que se despliegue.
+- el cierre en el servidor, desplegado y verificado (503).
 
 Faltan estas decisiones y actuaciones:
 
@@ -77,7 +77,7 @@ Faltan estas decisiones y actuaciones:
 | 2   | Confirmar que se ha aceptado el DPA de Supabase (art. 28)                                                                | Work                    | **Sí**           |
 | 3   | Aprobar el compromiso del equipo (`docs/compromiso-equipo-moderacion.md`) y que lo firme cada persona con cuenta         | VXG                     | **Sí**           |
 | 4   | Incorporar la ficha al Registro de Actividades (`docs/registro-actividades-tratamiento.md`)                              | VXG                     | **Sí** (art. 30) |
-| 5   | Desplegar la versión de `enviar-incidencia` con el cierre en el servidor (queda cerrada)                                 | Work                    | **Sí**           |
+| 5   | ~~Desplegar `enviar-incidencia` con el cierre en el servidor~~ **Hecho y verificado (503, 06/12/2026)**                  | Work                    | **Sí**           |
 | 6   | Activar las copias de seguridad (P-41) y comprobar la primera restauración                                               | Work, con instrucciones | Muy recomendable |
 | 7   | Aprobar los plazos de conservación (§3 de la ficha)                                                                      | VXG                     | Recomendable     |
 | 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)       | Work y Claude           | Último paso      |
