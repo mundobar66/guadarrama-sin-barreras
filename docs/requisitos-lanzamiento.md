@@ -33,14 +33,23 @@ sigue activa, y alguien que la llame directamente, sin la web, podría enviar da
 también en el servidor habría que desactivarla en Supabase, lo que exige autorización. Todo lo que
 llegue se modera y no se publica sin revisión.
 
-## Pendiente para abrir la recepción
+## Apertura de la recepción (preparada en GSB-116)
 
-1. **VXG:** confirmar las dos bases jurídicas, de gestión y publicación y de prevención de abusos
-   (P-42). Si su servicio de protección de datos lo indica, también el DPD y la aplicación del DPA
-   de Supabase.
-2. **Claude:** incorporarlas en una PR (dos campos de `src/config/legal.ts`). El formulario se
-   activa solo cuando están las dos.
-3. **Recomendado antes de recibir datos reales:** activar las copias de seguridad (P-41).
+Todo lo técnico está listo: el dominio institucional, el CORS, la cuarentena, la moderación con
+TOTP y el borrado real de fotos (P-36). Faltan solo estas decisiones y actuaciones:
+
+| #   | Decisión o actuación                                                                                                     | Quién                    | Imprescindible   |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ---------------- |
+| 1   | Aprobar las dos bases jurídicas (`docs/ponderacion-interes-legitimo.md` §1 y §2; textos en `BASES_JURIDICAS_PROPUESTAS`) | VXG                      | **Sí**           |
+| 2   | Confirmar que se ha aceptado el DPA de Supabase (art. 28)                                                                | VXG / Work               | **Sí**           |
+| 3   | Asumir las medidas organizativas de separación (§4 de la ponderación)                                                    | VXG                      | **Sí**           |
+| 4   | Activar las copias de seguridad (P-41) y comprobar la primera restauración                                               | Work, con instrucciones  | Muy recomendable |
+| 5   | Aprobar los plazos de conservación (365 / 30 días)                                                                       | VXG                      | Recomendable     |
+| 6   | Abrir: en `src/config/legal.ts`, sustituir los dos `null` por los textos aprobados; PR, CI y despliegue                  | Claude, con autorización | Último paso      |
+
+La recepción se abre solo con el paso 6. La verificación posterior al despliegue comprueba que la
+web publicada responde. La prueba remota «recepción cerrada» se sustituirá en esa misma PR por la
+de «formulario disponible».
 
 ## Mejoras posteriores
 

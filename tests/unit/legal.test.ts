@@ -28,3 +28,23 @@ describe('datos legales (GSB-106)', () => {
     expect(legalConfirmado({ ...completo, correoPrivacidad: null })).toBe(false);
   });
 });
+
+describe('bases jurídicas propuestas (GSB-116): preparadas, NO en vigor', () => {
+  it('los textos citan el artículo 6.1.f y abrirían la recepción si VXG los aprueba', async () => {
+    const { BASES_JURIDICAS_PROPUESTAS } = await import('@/config/legal');
+    expect(BASES_JURIDICAS_PROPUESTAS.gestion).toMatch(/6\.1\.f/);
+    expect(BASES_JURIDICAS_PROPUESTAS.gestion).toMatch(/oponerte/);
+    expect(BASES_JURIDICAS_PROPUESTAS.abusos).toMatch(/considerando 49/);
+    expect(
+      legalConfirmado({
+        ...datosLegales,
+        baseJuridicaGestion: BASES_JURIDICAS_PROPUESTAS.gestion,
+        baseJuridicaAbusos: BASES_JURIDICAS_PROPUESTAS.abusos,
+      }),
+    ).toBe(true);
+  });
+
+  it('la recepción sigue cerrada en esta versión', () => {
+    expect(legalConfirmado()).toBe(false);
+  });
+});

@@ -38,6 +38,22 @@ export type DatosLegales = {
  * (migración 20261203100000_fundamentos.sql), sin aprobación acreditada de VXG. No se cambian
  * ni se marcan como aprobados sin confirmación expresa de la dirección.
  */
+/**
+ * Textos PROPUESTOS de las bases jurídicas (GSB-116; ponderación en
+ * docs/ponderacion-interes-legitimo.md). NO están en vigor: la recepción sigue cerrada mientras
+ * `baseJuridicaGestion` y `baseJuridicaAbusos` sean `null`.
+ *
+ * Para abrir la recepción, SOLO tras la decisión expresa de VXG, se sustituyen esos dos `null` por
+ * `BASES_JURIDICAS_PROPUESTAS.gestion` y `BASES_JURIDICAS_PROPUESTAS.abusos` (o por el texto que
+ * VXG apruebe) en una PR revisada.
+ */
+export const BASES_JURIDICAS_PROPUESTAS = {
+  gestion:
+    'interés legítimo de Vecinos por Guadarrama en detectar, documentar y dar a conocer las barreras de accesibilidad del municipio (artículo 6.1.f del RGPD). Puedes oponerte en cualquier momento escribiendo al correo de privacidad',
+  abusos:
+    'interés legítimo en proteger la plataforma frente a envíos abusivos y garantizar su seguridad (artículo 6.1.f y considerando 49 del RGPD)',
+} as const;
+
 const PENDIENTES: DatosLegales = {
   responsable: 'Vecinos por Guadarrama',
   formaJuridica: 'Partido político',

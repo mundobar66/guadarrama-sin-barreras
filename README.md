@@ -7,7 +7,7 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Una iniciativa de **Vecinos
 > ⚠️ **Versión en desarrollo (0.2.0-dev).** La web todavía no recoge incidencias. Los
 > contenidos son provisionales.
 
-- Web publicada (versión en desarrollo): <https://mundobar66.github.io/guadarrama-sin-barreras/>
+- Web publicada: <https://barreras.vecinosporguadarrama.es/> (la dirección anterior de GitHub Pages redirige aquí)
 - Estado: F0 y F1 cerradas; **F2 — Mapa público** en revisión (ver [`docs/hoja-de-ruta.md`](docs/hoja-de-ruta.md))
 
 ## Tecnología

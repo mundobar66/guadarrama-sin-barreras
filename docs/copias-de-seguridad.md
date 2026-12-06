@@ -48,7 +48,7 @@ Pruebas: `tests/unit/copias.test.ts`.
 - La conexión a la base de datos es una credencial con acceso completo. Mejora posterior (P-41):
   usar un rol de solo lectura exclusivo para las copias.
 
-## Activación (persona titular; unos 10 minutos, desde el teléfono)
+## Activación (Work, con autorización; unos 10 minutos, desde el teléfono)
 
 Requisito: conocer la contraseña de la base de datos de Supabase, la que se fijó al crear el
 proyecto. **Si no se conoce, restablecerla es un cambio de credenciales y necesita autorización
@@ -64,8 +64,8 @@ contraseña.
      y termina en `:5432/postgres`.
    - Sustituye `[YOUR-PASSWORD]` por la contraseña de la base de datos.
 3. **Entorno protegido en GitHub.**
-   - En Chrome, «Versión para ordenador», abre el repositorio → **Settings → Environments → New
-     environment**, con el nombre `copias-seguridad`.
+   - En Chrome, «Versión para ordenador», abre el repositorio → **Settings → Environments**.
+   - Si ya existe `copias-seguridad`, ábrelo. Si no, **New environment** con ese nombre exacto.
    - En **Deployment branches and tags**, elige **Selected branches and tags** → **Add deployment
      branch or tag rule** → `main`.
 4. **Secretos del entorno**, en la misma pantalla → **Add environment secret**:
@@ -73,6 +73,10 @@ contraseña.
    - `GSB_COPIA_FRASE`: la frase del paso 1.
 5. **Primera copia.** **Actions → Copia de seguridad → Run workflow** (rama `main`). Debe terminar
    en verde, con el artefacto `copia-gsb-N`. El resumen muestra solo recuentos, nunca datos.
+6. **Comprobación.** Comunica solo el enlace de la ejecución. Claude revisa el registro: la
+   restauración en el PostgreSQL efímero debe coincidir, tabla a tabla, con los recuentos del
+   volcado. Si la ejecución termina en verde **con el aviso «faltan secretos»**, los secretos no
+   están en el entorno correcto.
 
 No pegues la URI ni la frase de paso en el chat ni en ningún archivo del repositorio.
 
