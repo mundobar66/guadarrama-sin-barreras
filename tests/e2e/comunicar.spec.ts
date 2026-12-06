@@ -200,11 +200,16 @@ test('GSB-182: el buscador del callejero centra el mapa en el portal y guarda su
     `${portal[1].toFixed(5)}, ${portal[2].toFixed(5)}`,
   );
   await expect(page.getByTestId('portal-cercano')).toContainText('Calle Alfonso Senra, 12');
-  // El mapa se ha centrado en el portal: el marcador está bajo la cruz central.
-  const cruz = (await page.locator('.cruz-centro').boundingBox())!;
-  const marca = (await page.locator('.marcador-eleccion').boundingBox())!;
-  expect(Math.abs(marca.x + marca.width / 2 - (cruz.x + cruz.width / 2))).toBeLessThanOrEqual(2);
-  expect(Math.abs(marca.y + marca.height / 2 - (cruz.y + cruz.height / 2))).toBeLessThanOrEqual(2);
+  // El mapa se ha centrado en el portal: el marcador está bajo la cruz central (se espera a que
+  // termine la animación del zoom).
+  await expect(async () => {
+    const cruz = (await page.locator('.cruz-centro').boundingBox())!;
+    const marca = (await page.locator('.marcador-eleccion').boundingBox())!;
+    expect(Math.abs(marca.x + marca.width / 2 - (cruz.x + cruz.width / 2))).toBeLessThanOrEqual(2);
+    expect(Math.abs(marca.y + marca.height / 2 - (cruz.y + cruz.height / 2))).toBeLessThanOrEqual(
+      2,
+    );
+  }).toPass({ timeout: 5000 });
   // La referencia textual NO se rellena sola: es un dato distinto de las coordenadas.
   await expect(page.getByLabel('Referencia del lugar (opcional)')).toHaveValue('');
 

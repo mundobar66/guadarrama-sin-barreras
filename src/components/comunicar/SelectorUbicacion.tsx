@@ -47,9 +47,13 @@ export default function SelectorUbicacion({
   // La función de elección cambia en cada render del formulario: se guarda en una referencia
   // para no volver a crear el mapa.
   const elegirRef = useRef(alElegir);
+  // Ubicación ya elegida (dirección o GPS) ANTES de que el mapa termine de cargarse: el mapa
+  // nace centrado en ella en lugar de en el centro del municipio (GSB-182).
+  const seleccionAlCrear = useRef(seleccion);
   useEffect(() => {
     elegirRef.current = alElegir;
-  }, [alElegir]);
+    seleccionAlCrear.current = seleccion;
+  }, [alElegir, seleccion]);
 
   useEffect(() => {
     alListo({
@@ -58,7 +62,10 @@ export default function SelectorUbicacion({
         return c ? { lat: c.lat, lng: c.lng } : null;
       },
       irA(lat, lng, zoom = 17) {
-        mapa.current?.setView([lat, lng], Math.max(mapa.current.getZoom(), zoom));
+        // Salto directo, sin animación: menos movimiento en pantalla y respuesta inmediata.
+        mapa.current?.setView([lat, lng], Math.max(mapa.current.getZoom(), zoom), {
+          animate: false,
+        });
       },
     });
     return () => alListo(null);
@@ -67,9 +74,10 @@ export default function SelectorUbicacion({
   useEffect(() => {
     if (!contenedor.current || mapa.current) return;
     const sinMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const inicial = seleccionAlCrear.current;
     const m = L.map(contenedor.current, {
-      center: CENTRO_MAPA,
-      zoom: 14,
+      center: inicial ? [inicial.lat, inicial.lng] : CENTRO_MAPA,
+      zoom: inicial ? 17 : 14,
       minZoom: 12,
       maxZoom: 19,
       maxBounds: L.latLngBounds(

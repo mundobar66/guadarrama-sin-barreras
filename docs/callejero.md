@@ -12,6 +12,28 @@ propia web: `public/datos/callejero.json`. La decisión y sus motivos están en
 - La web **no consulta CartoCiudad**: lo que escribe el vecino no sale de su navegador. No hay que
   cambiar el texto de Privacidad.
 
+## Contenido actual (06/12/2026)
+
+- **Volumen:** 325 vías, 263 con portales, y 4.103 portales (~121 KB).
+
+  | Núcleo                | Vías | Portales |
+  | --------------------- | ---- | -------- |
+  | Guadarrama            | 199  | 2.253    |
+  | Las Cabezuelas        | 83   | 1.251    |
+  | Vallefresnos-El Peñón | 20   | 366      |
+  | Los Negrales          | 8    | 100      |
+  | La Serranilla         | 6    | 68       |
+  | Tablada               | 6    | 45       |
+  | Alderete              | 1    | 20       |
+  | Canto de la Pata      | 2    | 0        |
+
+- **Descartados:**
+  - 5 portales a más de 150 m de su vía (Cerro Minguete 6 y 7, Alameda Segunda 29, Chopera 2 y
+    Camino de Pradovera 21);
+  - 7 registros repetidos del mismo portal.
+- **Contraste:** 40 portales elegidos al azar, consultados uno a uno en CartoCiudad; los 40
+  coinciden a menos de 1 m.
+
 ## Formato
 
 ```jsonc
@@ -33,7 +55,7 @@ Hace falta un equipo con acceso a `www.cartociudad.es`. Las consultas se hacen d
 para no saturar el servicio público.
 
 ```bash
-# 1) Descarga en bruto (vías → portales por muestreo → huecos). Tarda unos 45 minutos.
+# 1) Descarga en bruto (vías → portales por muestreo → huecos). Tarda cerca de una hora.
 NODE_USE_ENV_PROXY=1 node scripts/callejero/descargar-cartociudad.mjs /tmp/callejero
 # 2) Construcción del archivo publicado (muestra lo descartado y por qué).
 node scripts/callejero/construir.mjs /tmp/callejero public/datos/callejero.json

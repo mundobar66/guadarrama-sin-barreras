@@ -25,7 +25,7 @@
 
 ## Decisión
 
-1. **Callejero estático alojado en la propia web** (`public/datos/callejero.json`, ~85 KB):
+1. **Callejero estático alojado en la propia web** (`public/datos/callejero.json`, ~121 KB):
    - se descarga de nuestro dominio la primera vez que se usa el buscador;
    - la búsqueda se hace **entera en el navegador**: lo escrito no sale del dispositivo;
    - no hay terceros nuevos, ni cambios en Privacidad, ni dependencias de servicios externos en
@@ -71,8 +71,9 @@
   - todas las vías y portales del archivo son del municipio 28068 y están dentro de ese rectángulo
     (prueba unitaria);
   - el **polígono** exacto del término no está disponible en las fuentes accesibles.
-- **Cobertura:**
-  - es la de CartoCiudad en la fecha de generación (325 vías);
+- **Cobertura** (la de CartoCiudad el 06/12/2026):
+  - 325 vías, 263 con portales, y 4.103 portales;
+  - un contraste con CartoCiudad de 40 portales al azar coincidió a menos de 1 m en los 40;
   - los portales cubren la mayoría de las calles; las vías sin portales en la fuente se ofrecen
     como calle;
   - si se busca un número que no figura, se indica y se sitúa la calle.
