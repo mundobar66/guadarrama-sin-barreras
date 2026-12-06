@@ -53,7 +53,8 @@ export function dentroDeGuadarrama(lat: number, lng: number): boolean {
 export function validarBorrador(b: Borrador, numFotos: number): Errores {
   const e: Errores = {};
   if (b.lat === null || b.lng === null) {
-    e.ubicacion = 'Indica dónde está la barrera: usa tu ubicación o el centro del mapa.';
+    e.ubicacion =
+      'Indica dónde está la barrera: busca la calle, toca el punto en el mapa o usa tu ubicación.';
   } else if (!dentroDeGuadarrama(b.lat, b.lng)) {
     e.ubicacion = 'La ubicación elegida está fuera del término municipal de Guadarrama.';
   }

@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { datosLegales } from '@/config/legal';
 import {
   BORRADOR_VACIO,
@@ -17,6 +17,13 @@ import {
 } from '@/lib/comunicar/envio';
 import { CATEGORIAS, NOMBRES_PERFILES } from '@/lib/incidencias/catalogos';
 import { PERFILES, type Perfil } from '@/lib/incidencias/tipos';
+import {
+  cargarCallejero,
+  portalCercano,
+  type Callejero,
+  type Sugerencia,
+} from '@/lib/comunicar/callejero';
+import { BuscadorDireccion, URL_CALLEJERO } from './BuscadorDireccion';
 import type { ControlSelector } from './SelectorUbicacion';
 
 const SelectorUbicacion = dynamic(() => import('./SelectorUbicacion'), {
@@ -49,7 +56,7 @@ const ORDEN: (keyof Errores)[] = [
   'aceptaPrivacidad',
 ];
 const ID_CAMPO: Record<keyof Errores, string> = {
-  ubicacion: 'boton-gps',
+  ubicacion: 'campo-direccion',
   referenciaLugar: 'campo-referencia',
   categoria: 'campo-categoria',
   titulo: 'campo-titulo',
@@ -85,8 +92,9 @@ function Ayuda({ id, children }: { id: string; children: ReactNode }) {
 export function FormularioIncidencia() {
   const [b, setB] = useState<Borrador>(BORRADOR_VACIO);
   const [fotos, setFotos] = useState<Foto[]>([]);
-  const [errores, setErrores] = useState<Errores>({});
   const [intentado, setIntentado] = useState(false);
+  // Tras el primer intento de envío, los errores se recalculan con cada cambio.
+  const errores: Errores = intentado ? validarBorrador(b, fotos.length) : {};
   const [estadoUbicacion, setEstadoUbicacion] = useState('');
   const [estadoFotos, setEstadoFotos] = useState('');
   const [procesandoFotos, setProcesandoFotos] = useState(false);
@@ -100,15 +108,14 @@ export function FormularioIncidencia() {
   const control = useRef<ControlSelector | null>(null);
   const contador = useRef(0);
   const [mapaListo, setMapaListo] = useState(false);
+  const [callejero, setCallejero] = useState<Callejero | null>(null);
   const registrarControl = useCallback((c: ControlSelector | null) => {
     control.current = c;
     setMapaListo(c !== null);
   }, []);
 
   const actualizar = <K extends keyof Borrador>(campo: K, valor: Borrador[K]) => {
-    const nuevo = { ...b, [campo]: valor };
-    setB(nuevo);
-    if (intentado) setErrores(validarBorrador(nuevo, fotos.length));
+    setB((prev) => ({ ...prev, [campo]: valor }));
   };
 
   // Libera las vistas previas al desmontar.
@@ -120,11 +127,35 @@ export function FormularioIncidencia() {
     if (recibo) tituloRecibo.current?.focus();
   }, [recibo]);
 
-  function elegir(lat: number, lng: number, origen: string) {
-    const nuevo = { ...b, lat, lng };
-    setB(nuevo);
-    if (intentado) setErrores(validarBorrador(nuevo, fotos.length));
-    setEstadoUbicacion(`Ubicación elegida ${origen}: ${lat.toFixed(5)}, ${lng.toFixed(5)}.`);
+  // Portal oficial más cercano al punto elegido, para que el vecino compruebe dónde lo ha puesto.
+  const cercano = useMemo(
+    () =>
+      callejero && b.lat !== null && b.lng !== null ? portalCercano(callejero, b.lat, b.lng) : null,
+    [callejero, b.lat, b.lng],
+  );
+
+  // Actualización funcional: la respuesta del GPS llega tarde y no debe pisar lo escrito mientras.
+  const elegir = useCallback((lat: number, lng: number, origen: string, extra = '') => {
+    setB((prev) => ({ ...prev, lat, lng }));
+    // El callejero (archivo de esta misma web) se carga para mostrar el portal más cercano.
+    cargarCallejero(URL_CALLEJERO)
+      .then(setCallejero)
+      .catch(() => setCallejero(null));
+    setEstadoUbicacion(
+      `Ubicación elegida ${origen}: ${lat.toFixed(5)}, ${lng.toFixed(5)}.${extra ? ` ${extra}` : ''}`,
+    );
+  }, []);
+
+  function elegirDireccion(s: Sugerencia) {
+    control.current?.irA(s.lat, s.lng, s.precision === 'portal' ? 18 : 17);
+    elegir(
+      s.lat,
+      s.lng,
+      `en ${s.etiqueta} (${s.poblacion})`,
+      s.numeroNoEncontrado
+        ? `El número ${s.numeroNoEncontrado} no figura en el callejero: el marcador está en la calle. Toca en el mapa el punto exacto de la barrera.`
+        : 'Comprueba el marcador y, si hace falta, toca en el mapa el punto exacto de la barrera.',
+    );
   }
 
   function usarGps() {
@@ -199,7 +230,6 @@ export function FormularioIncidencia() {
     setIntentado(true);
     setErrorEnvio('');
     const v = validarBorrador(b, fotos.length);
-    setErrores(v);
     if (Object.keys(v).length > 0) {
       requestAnimationFrame(() => resumen.current?.focus());
       return;
@@ -346,37 +376,71 @@ export function FormularioIncidencia() {
       <fieldset className="space-y-4">
         <legend className={claseLeyenda}>1. ¿Dónde está la barrera? *</legend>
         <p id="ayuda-ubicacion" className="text-tinta-suave">
-          Usa tu ubicación actual, o mueve el mapa (con el dedo, o con las flechas del teclado tras
-          seleccionarlo) hasta que la cruz quede sobre la barrera y pulsa «Usar el centro del mapa».
+          Puedes hacerlo de tres maneras: buscar la calle; tocar en el mapa el punto exacto (acerca
+          con los botones + y −; el marcador se puede arrastrar para afinar), o mover el mapa hasta
+          que la cruz quede sobre la barrera y pulsar «Usar el centro del mapa»; o usar la ubicación
+          de tu teléfono, solo si das permiso.
         </p>
+        <BuscadorDireccion
+          alElegir={elegirDireccion}
+          idDescripcionExtra={errores.ubicacion ? 'error-ubicacion' : undefined}
+        />
+        <SelectorUbicacion
+          alListo={registrarControl}
+          alElegir={elegir}
+          seleccion={b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null}
+          etiqueta="Mapa para elegir la ubicación de la barrera: toca el punto exacto"
+          idDescripcion="ayuda-ubicacion"
+        />
         <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="boton boton-secundario"
+            onClick={usarCentro}
+            disabled={!mapaListo}
+          >
+            {mapaListo ? 'Usar el centro del mapa como ubicación' : 'Cargando el mapa…'}
+          </button>
           <button
             id="boton-gps"
             type="button"
-            className="boton boton-primario"
+            className="boton boton-secundario"
             onClick={usarGps}
             aria-describedby={describe(errores.ubicacion && 'error-ubicacion')}
           >
             Usar mi ubicación actual
           </button>
         </div>
-        <SelectorUbicacion
-          alListo={registrarControl}
-          seleccion={b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null}
-          etiqueta="Mapa para elegir la ubicación de la barrera"
-          idDescripcion="ayuda-ubicacion"
-        />
-        <button
-          type="button"
-          className="boton boton-secundario"
-          onClick={usarCentro}
-          disabled={!mapaListo}
-        >
-          {mapaListo ? 'Usar el centro del mapa como ubicación' : 'Cargando el mapa…'}
-        </button>
         <p role="status" className="font-semibold" data-testid="estado-ubicacion">
           {estadoUbicacion}
         </p>
+        {b.lat !== null && b.lng !== null ? (
+          <div
+            className="rounded-md border-2 border-verde-700 bg-verde-50 p-4"
+            data-testid="ubicacion-elegida"
+          >
+            <p className="font-bold">Ubicación elegida (marcador redondo del mapa)</p>
+            <p className="mt-1">
+              Coordenadas:{' '}
+              <span data-testid="coordenadas">
+                {b.lat.toFixed(5)}, {b.lng.toFixed(5)}
+              </span>
+            </p>
+            {cercano ? (
+              <p className="mt-1" data-testid="portal-cercano">
+                Portal más cercano según el callejero: {cercano.etiqueta} (a unos{' '}
+                {Math.max(1, Math.round(cercano.metros))} m).
+              </p>
+            ) : null}
+            <p className="mt-1 text-sm">
+              Si no está sobre la barrera, toca el punto exacto en el mapa o arrastra el marcador.
+            </p>
+          </div>
+        ) : (
+          <p className="text-tinta-suave" data-testid="ubicacion-pendiente">
+            Todavía no has elegido la ubicación.
+          </p>
+        )}
         <MensajeError id="error-ubicacion" texto={errores.ubicacion} />
         <div>
           <label htmlFor="campo-referencia" className="font-semibold">

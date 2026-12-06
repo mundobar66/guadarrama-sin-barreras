@@ -254,6 +254,15 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-47** (GSB-124) **Cuenta de GitHub personal.** El repositorio y las copias están en la cuenta
   `mundobar66`, no en una de VXG, y el DPA de GitHub no menciona las cuentas gratuitas. Decisión
   de VXG (RAT §2).
+- **P-48** (GSB-182) **Callejero y selección de la ubicación.** Desarrollado en la rama
+  `claude/guadarrama-sin-barreras-vjpfmz`, **pendiente de revisión, fusión y despliegue**
+  (ADR-0023, `docs/callejero.md`). Mejoras sin hacer:
+  - límite por polígono exacto del término municipal; ahora es un rectángulo;
+  - contrastar la cobertura de portales con OpenStreetMap o con el Catastro cuando sean accesibles;
+  - regenerar el archivo cuando cambie el callejero oficial.
+
+  **No requiere ningún cambio en Supabase.**
+
 - **GSB-121** (Work, resultados contractuales): no recibido como tal. Sus resultados llegaron en
   **GSB-129** y están incorporados al RAT:
   - el DPA de Supabase está incorporado a sus condiciones de servicio; faltan la entidad contractual

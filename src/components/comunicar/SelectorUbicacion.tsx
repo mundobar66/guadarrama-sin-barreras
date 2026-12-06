@@ -8,8 +8,8 @@ import { CENTRO_MAPA, LIMITES_MUNICIPIO } from '@/lib/incidencias/catalogos';
 export type ControlSelector = {
   /** Coordenadas del centro visible del mapa (donde apunta la cruz). */
   centro(): { lat: number; lng: number } | null;
-  /** Centra el mapa en un punto (por ejemplo, tras usar el GPS). */
-  irA(lat: number, lng: number): void;
+  /** Centra el mapa en un punto (por ejemplo, tras usar el GPS o elegir una dirección). */
+  irA(lat: number, lng: number, zoom?: number): void;
 };
 
 type Props = {
@@ -18,20 +18,38 @@ type Props = {
   idDescripcion: string;
   /** Recibe el control del mapa cuando está listo (y `null` al desmontarse). */
   alListo: (control: ControlSelector | null) => void;
+  /** Se llama al tocar (o pulsar) un punto del mapa o al soltar el marcador tras arrastrarlo. */
+  alElegir: (lat: number, lng: number, origen: string) => void;
 };
 
 const ATRIBUCION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>';
 
 /**
- * Mapa para elegir la ubicación SIN ARRASTRAR (WCAG 2.5.7): el mapa se mueve con las flechas
- * del teclado, el zoom con los botones o las teclas + y −, y una cruz fija marca el centro.
- * El formulario ofrece además «Usar mi ubicación» y una referencia textual del lugar.
+ * Mapa para elegir la ubicación (GSB-182):
+ *  · tocar o pulsar un punto del mapa lo elige y coloca allí el marcador;
+ *  · el marcador se puede arrastrar para afinar, pero NUNCA hace falta arrastrar (WCAG 2.5.7):
+ *    el mapa se mueve con las flechas del teclado, el zoom con los botones o las teclas + y −,
+ *    y una cruz fija marca el centro para «Usar el centro del mapa».
+ * El formulario ofrece además el buscador de direcciones, «Usar mi ubicación» y una referencia
+ * textual del lugar (que no sustituye a las coordenadas).
  */
-export default function SelectorUbicacion({ seleccion, etiqueta, idDescripcion, alListo }: Props) {
+export default function SelectorUbicacion({
+  seleccion,
+  etiqueta,
+  idDescripcion,
+  alListo,
+  alElegir,
+}: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const marcador = useRef<L.Marker | null>(null);
+  // La función de elección cambia en cada render del formulario: se guarda en una referencia
+  // para no volver a crear el mapa.
+  const elegirRef = useRef(alElegir);
+  useEffect(() => {
+    elegirRef.current = alElegir;
+  }, [alElegir]);
 
   useEffect(() => {
     alListo({
@@ -39,8 +57,8 @@ export default function SelectorUbicacion({ seleccion, etiqueta, idDescripcion, 
         const c = mapa.current?.getCenter();
         return c ? { lat: c.lat, lng: c.lng } : null;
       },
-      irA(lat, lng) {
-        mapa.current?.setView([lat, lng], Math.max(mapa.current.getZoom(), 17));
+      irA(lat, lng, zoom = 17) {
+        mapa.current?.setView([lat, lng], Math.max(mapa.current.getZoom(), zoom));
       },
     });
     return () => alListo(null);
@@ -80,6 +98,11 @@ export default function SelectorUbicacion({ seleccion, etiqueta, idDescripcion, 
     el.setAttribute('aria-label', etiqueta);
     el.setAttribute('aria-describedby', idDescripcion);
     el.querySelectorAll('.leaflet-control-zoom a').forEach((a) => a.setAttribute('role', 'button'));
+    // Tocar (móvil) o pulsar (ratón) un punto lo elige. Leaflet no emite «click» al terminar un
+    // desplazamiento con el dedo, así que mover el mapa no elige nada por accidente.
+    m.on('click', (e: L.LeafletMouseEvent) =>
+      elegirRef.current(e.latlng.lat, e.latlng.lng, 'tocando el mapa'),
+    );
     mapa.current = m;
     return () => {
       m.remove();
@@ -88,24 +111,37 @@ export default function SelectorUbicacion({ seleccion, etiqueta, idDescripcion, 
     };
   }, [etiqueta, idDescripcion]);
 
-  // Marcador de la ubicación elegida.
+  // Marcador de la ubicación elegida: se crea una vez y después solo se mueve.
   useEffect(() => {
     const m = mapa.current;
     if (!m) return;
-    marcador.current?.remove();
-    marcador.current = null;
-    if (seleccion) {
-      marcador.current = L.marker([seleccion.lat, seleccion.lng], {
-        icon: L.divIcon({
-          html: '<span class="marcador-eleccion" aria-hidden="true"></span>',
-          className: 'contenedor-marcador',
-          iconSize: L.point(28, 28),
-          iconAnchor: L.point(14, 14),
-        }),
-        keyboard: false,
-        interactive: false,
-      }).addTo(m);
+    if (!seleccion) {
+      marcador.current?.remove();
+      marcador.current = null;
+      return;
     }
+    if (marcador.current) {
+      marcador.current.setLatLng([seleccion.lat, seleccion.lng]);
+      return;
+    }
+    const nuevo = L.marker([seleccion.lat, seleccion.lng], {
+      icon: L.divIcon({
+        html: '<span class="marcador-eleccion" aria-hidden="true"></span>',
+        className: 'contenedor-marcador',
+        iconSize: L.point(36, 36),
+        iconAnchor: L.point(18, 18),
+      }),
+      draggable: true,
+      autoPan: true,
+      // Fuera del orden de tabulación: con teclado se usa «Usar el centro del mapa».
+      keyboard: false,
+      title: 'Ubicación elegida (puedes arrastrarla para afinar)',
+    }).addTo(m);
+    nuevo.on('dragend', () => {
+      const p = nuevo.getLatLng();
+      elegirRef.current(p.lat, p.lng, 'moviendo el marcador');
+    });
+    marcador.current = nuevo;
   }, [seleccion]);
 
   return (
