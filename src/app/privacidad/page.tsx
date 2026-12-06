@@ -197,31 +197,68 @@ export default function Privacidad() {
         </Seccion>
 
         <Seccion id="p-plazos" titulo="Cuánto tiempo se conservan">
-          <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
-            Los plazos de conservación son <strong>provisionales</strong> y están pendientes de
-            aprobación por Vecinos por Guadarrama.{' '}
-            <strong>
-              El borrado automático de los datos de contacto y de las fotos rechazadas aún no está
-              activo
-            </strong>
-            : mientras tanto, se conservan hasta que pidas su supresión o se apruebe el plazo. La
-            limpieza diaria de los registros técnicos de seguridad sí está activa.
-          </p>
+          {d.plazosAprobadosEn ? (
+            <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
+              Los plazos de conservación los aprobó {d.responsable ?? 'el responsable'} el{' '}
+              {d.plazosAprobadosEn} y se revisan al menos una vez al año.{' '}
+              {d.borradoAutomaticoActivo ? null : (
+                <>
+                  <strong>
+                    El borrado automático de los datos de contacto, las fotos rechazadas y las
+                    incidencias no publicadas aún no está activo
+                  </strong>
+                  : hasta que se active, puedes pedir en cualquier momento que se supriman tus
+                  datos. La limpieza diaria de los registros técnicos de seguridad sí está activa.
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
+              Los plazos de conservación son <strong>provisionales</strong> y están pendientes de
+              aprobación por Vecinos por Guadarrama.{' '}
+              <strong>
+                El borrado automático de los datos de contacto y de las fotos rechazadas aún no está
+                activo
+              </strong>
+              : mientras tanto, se conservan hasta que pidas su supresión o se apruebe el plazo. La
+              limpieza diaria de los registros técnicos de seguridad sí está activa.
+            </p>
+          )}
           <ul className="list-disc space-y-2 pl-6">
             <li>
               Nombre y correo:{' '}
               {d.conservacionContactosDias
-                ? `propuesta provisional de ${d.conservacionContactosDias} días después de cerrar la incidencia`
-                : 'plazo'}{' '}
-              (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
+                ? `${d.plazosAprobadosEn ? 'hasta' : 'propuesta provisional de'} ${d.conservacionContactosDias} días después de cerrar la incidencia`
+                : 'plazo'}
+              {d.plazosAprobadosEn ? (
+                ', o antes si retiras tu consentimiento o pides que se borren.'
+              ) : (
+                <>
+                  {' '}
+                  (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
+                </>
+              )}
             </li>
             <li>
               Fotografías rechazadas:{' '}
               {d.conservacionFotosRechazadasDias
-                ? `propuesta provisional de ${d.conservacionFotosRechazadasDias} días después del rechazo`
-                : 'plazo'}{' '}
-              (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
+                ? `${d.plazosAprobadosEn ? 'hasta' : 'propuesta provisional de'} ${d.conservacionFotosRechazadasDias} días después del rechazo`
+                : 'plazo'}
+              {d.plazosAprobadosEn ? (
+                '.'
+              ) : (
+                <>
+                  {' '}
+                  (<PendienteVXG>pendiente de aprobación por VXG</PendienteVXG>).
+                </>
+              )}
             </li>
+            {d.plazosAprobadosEn && d.conservacionIncidenciasNoPublicadasDias ? (
+              <li>
+                Incidencias rechazadas o duplicadas, con su historial: hasta{' '}
+                {d.conservacionIncidenciasNoPublicadasDias} días después de cerrarlas.
+              </li>
+            ) : null}
             <li>
               Huella seudonimizada de los envíos: un día como máximo; se borra automáticamente cada
               día.
@@ -230,10 +267,26 @@ export default function Privacidad() {
               Registro de intentos fallidos de seguimiento: 7 días; se borra automáticamente cada
               día.
             </li>
-            <li>
-              Incidencias publicadas, su historial y el registro de acciones del equipo: plazo{' '}
-              <PendienteVXG />.
-            </li>
+            {d.plazosAprobadosEn ? (
+              <>
+                <li>
+                  Incidencias publicadas, sus fotografías y su historial: mientras estén publicadas,
+                  como registro público de la accesibilidad del municipio. No contienen datos
+                  personales, porque se retiran al moderar.
+                </li>
+                {d.conservacionAuditoriaDias ? (
+                  <li>
+                    Registro de acciones del equipo de moderación:{' '}
+                    {Math.round(d.conservacionAuditoriaDias / 365)} años.
+                  </li>
+                ) : null}
+              </>
+            ) : (
+              <li>
+                Incidencias publicadas, su historial y el registro de acciones del equipo: plazo{' '}
+                <PendienteVXG />.
+              </li>
+            )}
           </ul>
           <p>
             Puedes pedir en cualquier momento que se borren tu nombre, tu correo o tus fotografías

@@ -64,15 +64,23 @@ describe('la Edge Function de recepción usa los mismos catálogos', () => {
 });
 
 describe('la información de privacidad coincide con la configuración de la base de datos', () => {
-  it('plazos de legal.ts = valores iniciales de la BD, y provisionales (sin aprobación de VXG)', async () => {
+  it('plazos de legal.ts = valores de la BD; aprobados por VXG (VXG-GSB-001) y sin borrado automático', async () => {
     const { datosLegales } = await import('@/config/legal');
-    const m = sql('20261203100000_fundamentos.sql');
-    const valor = (clave: string) => Number(new RegExp(`\\('${clave}', '(\\d+)'`).exec(m)![1]);
-    // Ninguna migración aprueba los plazos: la web debe presentarlos como provisionales.
-    expect(datosLegales.plazosProvisionales).toBe(true);
+    const m =
+      sql('20261203100000_fundamentos.sql') + sql('20261207100000_conservacion_y_copias.sql');
+    const valor = (clave: string) => Number(new RegExp(`\\('${clave}',\\s*'(\\d+)'`).exec(m)![1]);
+    // VXG aprobó los plazos (06/12/2026), pero ninguna migración activa la purga
+    // (aprobado_por_vxg sigue en false): la web no puede decir que el borrado está activo.
+    expect(datosLegales.plazosAprobadosEn).toBe('6 de diciembre de 2026');
+    expect(datosLegales.borradoAutomaticoActivo).toBe(false);
+    expect(m.replace(/--.*$/gm, '')).not.toMatch(/aprobado_por_vxg\s*=\s*true/);
     expect(datosLegales.conservacionContactosDias).toBe(valor('conservacion_contactos_dias'));
     expect(datosLegales.conservacionFotosRechazadasDias).toBe(
       valor('conservacion_fotos_rechazadas_dias'),
     );
+    expect(datosLegales.conservacionIncidenciasNoPublicadasDias).toBe(
+      valor('conservacion_incidencias_no_publicadas_dias'),
+    );
+    expect(datosLegales.conservacionAuditoriaDias).toBe(valor('conservacion_auditoria_dias'));
   });
 });

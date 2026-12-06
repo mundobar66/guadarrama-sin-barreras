@@ -243,9 +243,12 @@ declara conformidad con WCAG 2.2 AA**.
   duplicadas caducadas, con su historial, y la auditoría caducada; el historial y la auditoría solo
   admiten borrar filas dentro de la purga. Plazos propuestos: 365 días y 3 años, **sin aprobar**.
   Nada se borra hasta que VXG los apruebe.
-- **P-46** (GSB-124) **Comprobar si la purga diaria (pg_cron) está activa en producción.** Si lo
-  está, la página de Privacidad debe corregirse: dice que el borrado de intentos de seguimiento
-  aún no está activo. Consultas de solo lectura en `docs/conservacion-y-purgas.md` §2 (Work).
+- **P-46** (GSB-124) ~~Comprobar si la purga diaria (pg_cron) está activa en producción~~
+  **Cerrada (GSB-148).** Work confirmó la tarea `gsb-purga-diaria` activa a las 03:17 UTC
+  (PostgreSQL 17.12; pg_cron y Vault instalados; **pg_net no instalado**). Borra a diario las
+  huellas de envíos (1 día) y los intentos de seguimiento (7 días); contactos y fotos rechazadas
+  siguen sin borrarse hasta activar los plazos. Privacidad, corregida en GSB-148. pg_net hará
+  falta para programar `purgar-archivos` desde pg_cron (activación de purgas, autorización aparte).
 - **P-47** (GSB-124) **Cuenta de GitHub personal.** El repositorio y las copias están en la cuenta
   `mundobar66`, no en una de VXG, y el DPA de GitHub no menciona las cuentas gratuitas. Decisión
   de VXG (RAT §2).
