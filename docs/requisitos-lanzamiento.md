@@ -24,11 +24,11 @@ nuevas.
 
 ## Restricciones activas
 
-| Restricción                         | Motivo                                                                   | Cómo se levanta                        |
-| ----------------------------------- | ------------------------------------------------------------------------ | -------------------------------------- |
-| Sección «Equipo» retirada del panel | P-40 (revocación cruzada simultánea)                                     | Migración con bloqueo + autorización   |
-| Purga automática desactivada        | Plazos aprobados por VXG (VXG-GSB-001), purgas sin activar               | Autorización expresa de activación     |
-| Copias de seguridad sin activar     | Faltan la migración `20261207100000`, `gsb_copias` y los secretos (P-41) | Pasos de `docs/copias-de-seguridad.md` |
+| Restricción                         | Motivo                                                                        | Cómo se levanta                        |
+| ----------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------- |
+| Sección «Equipo» retirada del panel | P-40 (revocación cruzada simultánea)                                          | Migración con bloqueo + autorización   |
+| Purga automática desactivada        | Plazos aprobados por VXG (VXG-GSB-001), purgas sin activar                    | Autorización expresa de activación     |
+| Copias de seguridad sin activar     | SQL 10 y 13 aplicados (GSB-164); faltan la clave de VXG y los secretos (P-41) | Pasos de `docs/copias-de-seguridad.md` |
 
 ### Cierre también en el servidor (GSB-118)
 
@@ -94,16 +94,16 @@ Lo técnico está listo:
 
 Faltan estas decisiones y actuaciones:
 
-| #   | Decisión o actuación                                                                                                            | Quién            | Imprescindible   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------- |
-| 1   | ~~Aprobar las dos bases jurídicas~~ **Aprobadas el 06/12/2026 (VXG-GSB-001)**                                                   | VXG              | **Sí**           |
-| 2   | DPA de Supabase (art. 28): **incorporado a sus condiciones de servicio (GSB-129)**. Falta anotar la entidad y la versión        | Work             | **Sí** (anotar)  |
-| 3   | Compromiso **aprobado (VXG-GSB-001)**; falta que lo firme cada persona con cuenta (`docs/acuerdos-vxg/`)                        | VXG              | **Sí**           |
-| 4   | Incorporación al RAT **aprobada (VXG-GSB-001)**; falta la constancia de que se ha incorporado                                   | VXG              | **Sí** (art. 30) |
-| 5   | ~~Desplegar `enviar-incidencia` con el cierre en el servidor~~ **Hecho y verificado (503, 06/12/2026)**                         | Work             | **Sí**           |
-| 6   | Copias (P-41): cifrado en origen fusionado (GSB-148, SQL 13 preparado), **sin activar**; activación en `copias-de-seguridad.md` | Dirección y Work | No (provisional) |
-| 7   | ~~Aprobar los plazos de conservación~~ **Aprobados (VXG-GSB-001)**; activar las purgas, con autorización aparte                 | Dirección y Work | Recomendable     |
-| 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)              | Work y Claude    | Último paso      |
+| #   | Decisión o actuación                                                                                                     | Quién            | Imprescindible   |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- | ---------------- |
+| 1   | ~~Aprobar las dos bases jurídicas~~ **Aprobadas el 06/12/2026 (VXG-GSB-001)**                                            | VXG              | **Sí**           |
+| 2   | DPA de Supabase (art. 28): **incorporado a sus condiciones de servicio (GSB-129)**. Falta anotar la entidad y la versión | Work             | **Sí** (anotar)  |
+| 3   | Compromiso **aprobado (VXG-GSB-001)**; falta que lo firme cada persona con cuenta (`docs/acuerdos-vxg/`)                 | VXG              | **Sí**           |
+| 4   | Incorporación al RAT **aprobada (VXG-GSB-001)**; falta la constancia de que se ha incorporado                            | VXG              | **Sí** (art. 30) |
+| 5   | ~~Desplegar `enviar-incidencia` con el cierre en el servidor~~ **Hecho y verificado (503, 06/12/2026)**                  | Work             | **Sí**           |
+| 6   | Copias (P-41): SQL 10 y 13 **aplicados (GSB-164)**, **sin activar**; faltan la clave de VXG y los secretos               | Dirección y VXG  | No (provisional) |
+| 7   | ~~Aprobar los plazos de conservación~~ **Aprobados (VXG-GSB-001)**; activar las purgas, con autorización aparte          | Dirección y Work | Recomendable     |
+| 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)       | Work y Claude    | Último paso      |
 
 **Orden del paso 8:**
 

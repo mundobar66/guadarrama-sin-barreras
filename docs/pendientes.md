@@ -196,16 +196,18 @@ declara conformidad con WCAG 2.2 AA**.
   de `20261208100000` y consulta 16 de consistencia (`docs/procedimiento-sql-13.md`); SQL 10/11/12
   distinguen el estado posterior al cifrado; instrucciones completas de activación.
 
+  **GSB-164 (segunda sesión de Claude, conectada a Supabase por MCP):** SQL 10 aplicado y verificado
+  (28/28) y SQL 13 aplicado y verificado (23/23); datos existentes intactos; copias y purgas nuevas
+  sin activar.
+
   Para activar falta:
   - autorización;
-  - aplicar SQL 10 y SQL 13 en producción;
   - clave de VXG con custodia independiente;
   - despliegue de la función y secretos;
   - actualizar Privacidad;
   - decisión de VXG sobre GitHub (P-47).
 
-  La migración `20261207100000` se puede aplicar igualmente con SQL 10
-  (`docs/procedimiento-sql-10.md`): `gsb_copias` queda sin poder iniciar sesión.
+  `gsb_copias` existe sin poder iniciar sesión y sin lectura de tablas (SQL 13).
 
 - **P-42** (GSB-106) **Bases jurídicas: aprobadas por VXG el 06/12/2026 (VXG-GSB-001,
   `docs/acuerdos-vxg/VXG-GSB-001.md`).** Es una aprobación interna de VXG, no una validación

@@ -65,7 +65,7 @@ Para interpretar el resultado:
 ## 3. Activación (solo con la decisión de VXG y autorización expresa)
 
 **Requisitos:** la migración `20261207100000` aplicada en producción (con SQL 10:
-`docs/procedimiento-sql-10.md`) y la decisión de VXG sobre los
+`docs/procedimiento-sql-10.md`; **hecho en GSB-164**) y la decisión de VXG sobre los
 plazos (`docs/registro-actividades-tratamiento.md` §3).
 
 1. **Aprobar los plazos.** Solo los que VXG haya aprobado, con su valor. Lo hace la administración
