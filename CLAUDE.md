@@ -22,7 +22,9 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   copias cifradas preparadas (P-41). **Dominio institucional definitivo y activo (GSB-115):**
   `https://barreras.vecinosporguadarrama.es` (`GSB_BASE_PATH=/`; las direcciones de github.io redirigen; ver
   `docs/dominio-propio.md`). Apertura de la recepción preparada (GSB-116): ponderación en
-  `docs/ponderacion-interes-legitimo.md` y bases propuestas en `src/config/legal.ts`, **sin abrir**. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
+  `docs/ponderacion-interes-legitimo.md` y bases propuestas en `src/config/legal.ts`, **sin abrir**. **GSB-118**: cierre
+  también en el servidor (`enviar-incidencia` exige el secreto `GSB_RECEPCION=abierta`; cerrada por
+  defecto), compromiso del equipo y ficha del RAT; PR de apertura pendiente de autorización expresa. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
   declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
   **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`

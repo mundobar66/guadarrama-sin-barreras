@@ -120,7 +120,8 @@ Los plazos son provisionales y la purga está desactivada:
 
 La web informa del **criterio** («hasta que pidas su supresión o se apruebe el plazo»), lo que es
 admisible para empezar (art. 13.2.a). **Se recomienda que VXG apruebe los plazos en la misma
-decisión de apertura.** Después, la activación de la purga (`aprobado_por_vxg`) es una operación
+decisión de apertura.** La propuesta completa (fotos, contactos, incidencias, historial y
+auditoría) está en `docs/registro-actividades-tratamiento.md` §3 (GSB-118). Después, la activación de la purga (`aprobado_por_vxg`) es una operación
 aparte y autorizada.
 
 ### 5.2 Encargados del tratamiento
@@ -147,4 +148,5 @@ pedirse se minimizan al moderar.
 
 ### 5.4 Registro de actividades (art. 30)
 
-VXG debe añadir este tratamiento a su registro de actividades. Puede usar este documento como base.
+Ficha preparada en `docs/registro-actividades-tratamiento.md` (GSB-118). El compromiso del equipo
+de moderación (medidas del §4) está en `docs/compromiso-equipo-moderacion.md`.

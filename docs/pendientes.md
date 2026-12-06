@@ -165,19 +165,42 @@ declara conformidad con WCAG 2.2 AA**.
   `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
   autorización. Detalle en `docs/revision-seguridad-equipo.md`.
 - **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
-  El flujo y el script están listos y verificados en local. Falta que la persona titular cree el
-  entorno `copias-seguridad`, con sus dos secretos. Si no se conoce la contraseña de la base de
+  El flujo y el script están listos y verificados en local. Falta que Work cree el entorno
+  `copias-seguridad`, con sus dos secretos (GSB-118, en curso). Si no se conoce la contraseña de la base de
   datos, restablecerla necesita autorización. Mejora posterior: rol de solo lectura exclusivo
   para las copias.
 - **P-42** (GSB-106) **Bases jurídicas sin confirmar**: la recepción de incidencias está cerrada
   hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
   bases de gestión y publicación y de prevención de abusos. Se abre rellenando
   `baseJuridicaGestion` y `baseJuridicaAbusos` en `src/config/legal.ts`.
+  **Preparada (GSB-116, GSB-118):**
+  - ponderación;
+  - compromiso del equipo;
+  - ficha del Registro de Actividades;
+  - cierre en el servidor (`GSB_RECEPCION`);
+  - PR de apertura.
+
+  Secuencia en `docs/requisitos-lanzamiento.md`.
+
 - **P-43** (GSB-106) **Dominio propio `barreras.vecinosporguadarrama.es`**. Preparado, no activado
   (`docs/dominio-propio.md`). La activación requiere autorización:
   - DNS en SiteGround: CNAME y TXT de verificación;
   - `GSB_ORIGENES` y las URL de redirección de Supabase;
   - la variable `GSB_BASE_PATH = /`;
   - el dominio en _Settings → Pages_.
+    **Activado y definitivo (GSB-115).**
+- **P-44** (GSB-118) **Borrado de los archivos de fotos rechazadas.** `gsb.purgar_datos_caducados`
+  borra la fila de `gsb.fotos`, pero ningún código borra el archivo de `fotos-cuarentena`.
+  - Verificado en el código; no en producción.
+  - Debe corregirse antes de activar la purga de fotos rechazadas: borrar con la API de Storage
+    desde un entorno de confianza. Migración o función nueva, con autorización.
+  - Hasta entonces, se borra a mano cuando alguien lo pide.
+- **P-45** (GSB-118) **Conservación de incidencias no publicadas y de la auditoría.** No hay ningún
+  mecanismo de borrado. El historial y la auditoría son de solo inserción y referencian la
+  incidencia.
+  - Plazos propuestos: 365 días tras el cierre y 3 años
+    (`docs/registro-actividades-tratamiento.md` §3).
+  - Requiere una decisión técnica posterior, por ejemplo anonimizar la descripción en lugar de
+    borrar la fila.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.

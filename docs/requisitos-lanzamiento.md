@@ -21,35 +21,79 @@ nuevas.
 
 ## Restricciones activas
 
-| Restricción                             | Motivo                                                                                     | Cómo se levanta                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Recepción de incidencias nuevas cerrada | Bases jurídicas sin confirmar (art. 13 RGPD); el responsable es un partido político (P-42) | VXG las confirma con su servicio de protección de datos → se rellenan en `src/config/legal.ts` |
-| Sección «Equipo» retirada del panel     | P-40 (revocación cruzada simultánea)                                                       | Migración con bloqueo + autorización                                                           |
-| Purga automática desactivada            | Plazos sin aprobar por VXG                                                                 | Aprobación expresa de los plazos                                                               |
-| Copias de seguridad sin activar         | Faltan los secretos del entorno `copias-seguridad` (P-41)                                  | Pasos de `docs/copias-de-seguridad.md`                                                         |
+| Restricción                             | Motivo                                                                                     | Cómo se levanta                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| Recepción de incidencias nuevas cerrada | Bases jurídicas sin confirmar (art. 13 RGPD); el responsable es un partido político (P-42) | Pasos de «Apertura de la recepción», más abajo |
+| Sección «Equipo» retirada del panel     | P-40 (revocación cruzada simultánea)                                                       | Migración con bloqueo + autorización           |
+| Purga automática desactivada            | Plazos sin aprobar por VXG                                                                 | Aprobación expresa de los plazos               |
+| Copias de seguridad sin activar         | Faltan los secretos del entorno `copias-seguridad` (P-41)                                  | Pasos de `docs/copias-de-seguridad.md`         |
 
-El cierre de la recepción es de la **interfaz**. La función del servidor `enviar-incidencia`
-sigue activa, y alguien que la llame directamente, sin la web, podría enviar datos. Para cerrarla
-también en el servidor habría que desactivarla en Supabase, lo que exige autorización. Todo lo que
-llegue se modera y no se publica sin revisión.
+### Cierre también en el servidor (GSB-118)
+
+Hasta GSB-118 el cierre era solo de la **interfaz**: la función `enviar-incidencia` aceptaba
+cualquier envío válido hecho directamente, sin la web. **Revisado y corregido en el código:**
+
+- La función solo acepta envíos si el secreto de Supabase `GSB_RECEPCION` vale exactamente
+  `abierta`. Sin ese secreto, o con otro valor, responde 503 («La recepción de incidencias está
+  cerrada temporalmente…»), sin leer el envío ni tocar la base de datos.
+- Está **cerrada por defecto**: abrir o volver a cerrar (por ejemplo, ante un abuso) solo exige
+  cambiar el secreto, sin desplegar.
+- **Para que tenga efecto, Work debe desplegar la nueva versión de la función.** Las funciones no
+  se despliegan con GitHub Actions. Hasta entonces, el servidor sigue aceptando envíos directos,
+  que quedan en moderación y no se publican sin revisión.
+
+#### Despliegue de la función (Work; Chrome en Android con «Versión para ordenador»)
+
+1. En GitHub, abre `supabase/functions/enviar-incidencia/index.ts` en el commit que indique el
+   informe y pulsa **Raw**. Mantén pulsado el texto → **Seleccionar todo** → **Copiar**.
+2. En supabase.com/dashboard, abre el proyecto `gfijpxokvfbekuqxyjgm` → **Edge Functions** →
+   `enviar-incidencia` → pestaña **Code**.
+3. Sustituye todo el contenido de `index.ts` por el texto copiado y pulsa **Deploy updates**.
+   - **No** cambies «Verify JWT» ni ningún otro ajuste.
+   - **No** crees todavía el secreto `GSB_RECEPCION`.
+4. Si el editor no aparece, despliega desde un ordenador con la CLI de Supabase:
+   `supabase functions deploy enviar-incidencia --project-ref gfijpxokvfbekuqxyjgm`. Conserva el
+   mismo ajuste de «Verify JWT» que tenga ahora.
+5. Avisa. Claude lo comprueba desde fuera con un POST de cuerpo no válido, que no registra nada:
+   - antes del despliegue responde 400 «Formato de envío no válido» (comprobado el 06/12/2026);
+   - después debe responder **503** «La recepción de incidencias está cerrada temporalmente».
 
 ## Apertura de la recepción (preparada en GSB-116)
 
-Todo lo técnico está listo: el dominio institucional, el CORS, la cuarentena, la moderación con
-TOTP y el borrado real de fotos (P-36). Faltan solo estas decisiones y actuaciones:
+Lo técnico está listo:
 
-| #   | Decisión o actuación                                                                                                     | Quién                    | Imprescindible   |
-| --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ---------------- |
-| 1   | Aprobar las dos bases jurídicas (`docs/ponderacion-interes-legitimo.md` §1 y §2; textos en `BASES_JURIDICAS_PROPUESTAS`) | VXG                      | **Sí**           |
-| 2   | Confirmar que se ha aceptado el DPA de Supabase (art. 28)                                                                | VXG / Work               | **Sí**           |
-| 3   | Asumir las medidas organizativas de separación (§4 de la ponderación)                                                    | VXG                      | **Sí**           |
-| 4   | Activar las copias de seguridad (P-41) y comprobar la primera restauración                                               | Work, con instrucciones  | Muy recomendable |
-| 5   | Aprobar los plazos de conservación (365 / 30 días)                                                                       | VXG                      | Recomendable     |
-| 6   | Abrir: en `src/config/legal.ts`, sustituir los dos `null` por los textos aprobados; PR, CI y despliegue                  | Claude, con autorización | Último paso      |
+- el dominio institucional;
+- el CORS;
+- la cuarentena;
+- la moderación con TOTP;
+- el borrado real de fotos (P-36);
+- el cierre en el servidor, a falta de que se despliegue.
 
-La recepción se abre solo con el paso 6. La verificación posterior al despliegue comprueba que la
-web publicada responde. La prueba remota «recepción cerrada» se sustituirá en esa misma PR por la
-de «formulario disponible».
+Faltan estas decisiones y actuaciones:
+
+| #   | Decisión o actuación                                                                                                     | Quién                   | Imprescindible   |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ---------------- |
+| 1   | Aprobar las dos bases jurídicas (`docs/ponderacion-interes-legitimo.md` §1 y §2; textos en `BASES_JURIDICAS_PROPUESTAS`) | VXG                     | **Sí**           |
+| 2   | Confirmar que se ha aceptado el DPA de Supabase (art. 28)                                                                | Work                    | **Sí**           |
+| 3   | Aprobar el compromiso del equipo (`docs/compromiso-equipo-moderacion.md`) y que lo firme cada persona con cuenta         | VXG                     | **Sí**           |
+| 4   | Incorporar la ficha al Registro de Actividades (`docs/registro-actividades-tratamiento.md`)                              | VXG                     | **Sí** (art. 30) |
+| 5   | Desplegar la versión de `enviar-incidencia` con el cierre en el servidor (queda cerrada)                                 | Work                    | **Sí**           |
+| 6   | Activar las copias de seguridad (P-41) y comprobar la primera restauración                                               | Work, con instrucciones | Muy recomendable |
+| 7   | Aprobar los plazos de conservación (§3 de la ficha)                                                                      | VXG                     | Recomendable     |
+| 8   | Abrir, con autorización expresa: secreto `GSB_RECEPCION` = `abierta` (Work) y fusión de la PR de apertura (Claude)       | Work y Claude           | Último paso      |
+
+**Orden del paso 8:**
+
+1. Work crea el secreto en Supabase → _Edge Functions → Secrets_.
+2. Claude fusiona la PR de apertura, que cambia `src/config/legal.ts` y muestra el formulario.
+3. El despliegue y su verificación posterior comprueban que `/comunicar/` muestra el formulario.
+   No se envía ninguna incidencia de prueba.
+
+**Para volver a cerrar en caso de urgencia:** se borra el secreto `GSB_RECEPCION`.
+
+- La función lo consulta en cada petición, y Supabase aplica los secretos sin volver a desplegar
+  (según su documentación; NO VERIFICADO en este proyecto).
+- El formulario mostrará el mensaje de recepción cerrada al enviar.
 
 ## Mejoras posteriores
 

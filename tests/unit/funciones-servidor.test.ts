@@ -42,17 +42,23 @@ describe('enviar-incidencia', () => {
   let llamadas: { url: string; init: RequestInit }[];
   let modulo: typeof import('../../supabase/functions/enviar-incidencia/index');
 
-  beforeEach(async () => {
-    vi.resetModules();
+  /** Simula el entorno de la función; `recepcion` es el valor del secreto GSB_RECEPCION. */
+  function simularEntorno(recepcion: string | undefined) {
     vi.stubGlobal('Deno', {
       env: {
         get: (n: string) =>
           ({
             SUPABASE_URL: 'https://prueba.invalid',
             SUPABASE_SERVICE_ROLE_KEY: 'eyJ.servicio.prueba',
+            GSB_RECEPCION: recepcion,
           })[n],
       },
     });
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    simularEntorno('abierta');
     llamadas = [];
     vi.stubGlobal(
       'fetch',
@@ -184,6 +190,43 @@ describe('enviar-incidencia', () => {
     grande.set(JPEG);
     const r = await modulo.atender(peticion(DATOS_OK, [grande]));
     expect(r.status).toBe(413);
+  });
+
+  describe('cierre de la recepción en el servidor (GSB-118)', () => {
+    for (const valor of [undefined, '', 'cerrada', 'si', 'true', 'ABIERTA', ' abierta']) {
+      it(`con GSB_RECEPCION=${JSON.stringify(valor)} responde 503 sin tocar la base de datos`, async () => {
+        vi.resetModules();
+        simularEntorno(valor);
+        const cerrado = await import('../../supabase/functions/enviar-incidencia/index');
+        const r = await cerrado.atender(peticion(DATOS_OK, [JPEG]));
+        expect(r.status).toBe(503);
+        expect(await r.json()).toEqual({ error: cerrado.MENSAJE_RECEPCION_CERRADA });
+        expect(r.headers.get('access-control-allow-origin')).toBe(ORIGEN);
+        expect(llamadas).toEqual([]);
+      });
+    }
+
+    it('cerrada, sigue respondiendo a OPTIONS para que el navegador lea el mensaje', async () => {
+      vi.resetModules();
+      simularEntorno(undefined);
+      const cerrado = await import('../../supabase/functions/enviar-incidencia/index');
+      const pre = await cerrado.atender(
+        new Request('https://x.invalid', { method: 'OPTIONS', headers: { origin: ORIGEN } }),
+      );
+      expect(pre.status).toBe(204);
+    });
+
+    it('solo el valor exacto «abierta» admite envíos', async () => {
+      const r = await modulo.atender(peticion(DATOS_OK));
+      expect(r.status).toBe(201);
+    });
+
+    it('el cierre surte efecto en la siguiente petición, sin recargar la función', async () => {
+      simularEntorno(undefined);
+      const r = await modulo.atender(peticion(DATOS_OK));
+      expect(r.status).toBe(503);
+      expect(llamadas).toEqual([]);
+    });
   });
 
   it('responde a OPTIONS (CORS) y no admite GET', async () => {
