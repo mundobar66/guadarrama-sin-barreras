@@ -7,6 +7,7 @@ import { FiltrosIncidencias } from '@/components/incidencias/FiltrosIncidencias'
 import { EtiquetaEstado, htmlMarcador } from '@/components/incidencias/IconoEstado';
 import { Leyenda } from '@/components/incidencias/Leyenda';
 import { ListadoIncidencias } from '@/components/incidencias/ListadoIncidencias';
+import { basePath } from '@/config/base-path';
 import { sitio } from '@/config/site';
 import { validarIncidencia } from '@/lib/incidencias/api';
 import { FILTROS_VACIOS } from '@/lib/incidencias/filtros';
@@ -19,8 +20,9 @@ describe('identidad corporativa', () => {
   it('el logotipo oficial tiene texto alternativo y se sirve bajo la ruta base', () => {
     render(<LogoVXG />);
     const logo = screen.getByRole('img', { name: 'Vecinos por Guadarrama' });
-    expect(logo.getAttribute('src')).toBe('/guadarrama-sin-barreras/marca/logo-vxg-160.jpg');
-    expect(logo.getAttribute('srcset')).toContain('logo-vxg-320.jpg 320w');
+    // Ruta base de la compilación: "/guadarrama-sin-barreras" (GitHub Pages) o "" (dominio propio).
+    expect(logo.getAttribute('src')).toBe(`${basePath}/marca/logo-vxg-160.jpg`);
+    expect(logo.getAttribute('srcset')).toContain(`${basePath}/marca/logo-vxg-320.jpg 320w`);
   });
 
   it('puesta en servicio (GSB-106): sin franja de «versión en desarrollo»', () => {
