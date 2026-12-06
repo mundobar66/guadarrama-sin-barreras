@@ -15,6 +15,10 @@
   - la cruz central daba a entender que el punto ya estaba elegido.
 - **Fallo adicional:** la respuesta del GPS, que llega con retraso, se aplicaba sobre una copia
   antigua del formulario, así que podía **borrar lo escrito** mientras se esperaba la ubicación.
+- **Carrera de carga (encontrada en las pruebas de GSB-182):**
+  - si se elegía una dirección, o respondía el GPS, antes de que el mapa diferido terminara de
+    cargarse, el mapa aparecía en el centro inicial y no en el punto elegido;
+  - corregido: el mapa nace centrado en la ubicación ya elegida.
 - **Petición:** buscar por calle y número, limitado al término municipal, sin exigir nunca el GPS.
 - **Restricciones de privacidad:**
   - La página de Privacidad enumera de forma cerrada los terceros: Supabase, GitHub Pages y las
