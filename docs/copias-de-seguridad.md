@@ -1,4 +1,16 @@
-# Copias de seguridad cifradas (GSB-106, revisadas en GSB-124)
+# Copias de seguridad cifradas (GSB-106, revisadas en GSB-124 y GSB-131)
+
+> **ACTIVACIÓN SUSPENDIDA (GSB-131).** Work comprobó dos cosas en GSB-129:
+>
+> - las claves S3 de Storage permiten **leer, escribir y borrar en todos los buckets, saltándose
+>   RLS**;
+> - el ejecutor de GitHub trata los datos **en claro** mientras crea y restaura la copia.
+>
+> Hasta que la dirección decida la alternativa (§«Alternativa propuesta»):
+>
+> - **no se crean claves S3**; si se crearon para la comprobación, se revocan;
+> - **no se añaden secretos** al entorno `copias-seguridad`. Sin ellos, el flujo termina en verde
+>   con el aviso «Copias sin activar» y no lee ningún dato.
 
 El plan gratuito de Supabase **no ofrece copias de seguridad gestionadas**. Esta solución no tiene
 coste: GitHub Actions y sus artefactos son gratuitos en repositorios públicos.
@@ -87,14 +99,17 @@ En lugar de la contraseña de la base de datos, que Work no tiene y **no se rest
   (`gsb.activar_credencial_copias()`). No se escribe ninguna clave en el editor SQL, que guarda el
   historial de consultas. Se puede renovar volviendo a ejecutarla.
 
-**Fotografías:** las claves S3 de Supabase Storage dan acceso a **todo Storage** (no a la base de
-datos ni a las cuentas). Es el mínimo disponible para leer el bucket privado sin usar la clave
-`service_role`. Se pueden revocar en cualquier momento en Storage → Settings → S3 Access Keys.
+**Fotografías:** las claves S3 de Supabase Storage dan acceso a **todo Storage**, con escritura y
+borrado y saltándose RLS (comprobado por Work en GSB-129). **No se deben usar** (GSB-131). Se
+revocan en Storage → Settings → S3 Access Keys.
 
-## Activación (Work, con autorización)
+## Activación (Work, con autorización) — SUSPENDIDA (GSB-131)
 
-**Requisito previo:** aplicar en producción la migración `20261207100000_conservacion_y_copias.sql`,
-que es una operación SQL manual y autorizada. **No activa ninguna purga.**
+Los pasos siguientes son los de GSB-124. **No se ejecutan** hasta que se decida la alternativa
+propuesta más abajo. En particular, el paso 4 (claves S3) queda **descartado**.
+
+**Requisito previo:** aplicar en producción la migración `20261207100000_conservacion_y_copias.sql`
+con el SQL manual 10 (`docs/procedimiento-sql-10.md`), con autorización. **No activa ninguna purga.**
 
 Chrome en Android con «Versión para ordenador». **No pegues ningún secreto en el chat ni en el
 repositorio.**
@@ -171,3 +186,73 @@ secreto TOTP exportado permitiría suplantar el segundo factor. Para recuperar e
 
 Restaurar en producción o en otro proyecto **requiere autorización expresa**. No se crean
 proyectos de Supabase sin ella.
+
+## Revisión GSB-131: alternativas evaluadas
+
+### Problemas (GSB-129)
+
+1. **Claves S3:** son credenciales globales de lectura, escritura y borrado sobre todos los
+   buckets, que se saltan RLS. Guardadas en GitHub, su filtración permitiría borrar o alterar las
+   fotos.
+2. **Datos en claro en el ejecutor de GitHub:** `pg_dump`, las fotos y la restauración de prueba
+   pasan en claro por una máquina de GitHub. Esto es un tratamiento por GitHub, y su DPA no está
+   acreditado para la cuenta personal `mundobar66`. Además, la credencial `gsb_copias` guardada en
+   GitHub permitiría **leer** la base de datos si se filtrara.
+
+### Opciones
+
+| Opción                                                                                                                         | Claves S3 | Datos en claro en GitHub             | Coste y desarrollo                                            |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------ | ------------------------------------------------------------- |
+| A. Diseño actual (GSB-124)                                                                                                     | Sí        | Sí (BD y fotos)                      | Ninguno                                                       |
+| B. Cifrado con **clave pública** en el ejecutor (`gpg --encrypt -r`), sin restauración allí                                    | Sí        | Sí, en memoria y de paso             | Mínimo                                                        |
+| C. Solo base de datos, sin fotos de la cuarentena                                                                              | No        | Sí (BD)                              | Mínimo; se pierden las fotos pendientes ante un desastre      |
+| **D. Cifrado en origen** (recomendada): la BD y una función de Supabase devuelven la copia **ya cifrada** con la clave pública | **No**    | **No**: GitHub solo ve texto cifrado | Una migración, una función y cambios en el script. Gratuito   |
+| E. Ordenador de VXG o servidor propio                                                                                          | No        | No                                   | Depende de un equipo encendido, o tiene coste: **descartada** |
+
+### Recomendación: D, cifrado en origen con clave pública
+
+- **Base de datos:**
+  - una función nueva, `gsb.exportar_copia_cifrada()`, ejecutable **solo** por `gsb_copias`,
+    devuelve cada tabla de `gsb` cifrada con `pgcrypto.pgp_pub_encrypt_bytea` (OpenPGP, clave
+    **RSA** de VXG; pgcrypto no admite claves ECC), junto con el número de filas, que no es un dato
+    personal;
+  - `gsb_copias` **pierde la lectura directa** de las tablas (se retiran el `SELECT` y las
+    políticas `copias_lectura`);
+  - **una credencial filtrada solo daría acceso a texto cifrado.**
+- **Fotos:**
+  - una función de Supabase, `exportar-fotos`, protegida con su propia clave como
+    `purgar-archivos`, lee los dos buckets **dentro de Supabase** y devuelve cada foto cifrada con
+    la misma clave pública;
+  - no hace falta ninguna clave S3 ni sacar la clave `service_role` de Supabase.
+- **GitHub** solo recibe, guarda y comprueba texto cifrado: el resumen SHA-256 y los recuentos. **No
+  puede descifrar**: la clave privada la tiene solo VXG, fuera de GitHub.
+- **Restauración:**
+  - ya no se prueba cada día en el ejecutor, porque haría falta la clave privada;
+  - se sustituye por una **prueba de restauración trimestral** con la clave privada, en un
+    ordenador de VXG o en una sesión de Claude que la reciba solo para esa prueba;
+  - la copia diaria **no depende de ningún ordenador encendido**.
+- **Por qué hace falta desarrollar algo:**
+  - las opciones A y B no resuelven el problema 2;
+  - la C pierde fotos y deja la base de datos en claro;
+  - la E incumple el requisito de no depender de un equipo encendido, o cuesta dinero;
+  - D es el **mínimo** que resuelve los dos problemas sin coste.
+- **NO VERIFICADO:**
+  - que pgcrypto, en el Postgres de Supabase, cifre con clave pública RSA de 4096 bits sin
+    limitaciones de tamaño para estos volúmenes;
+  - el límite de memoria de las funciones de Supabase para fotos grandes, aunque las fotos ya se
+    reducen al subirlas.
+
+  Se comprobaría en local antes de proponer el código.
+
+### Mientras tanto (garantía provisional)
+
+- **No hay copias en GitHub.** Por tanto, GitHub no trata datos personales de la plataforma, salvo
+  los registros técnicos de las visitas a la web.
+- **Riesgo aceptado:** pérdida de datos ante un fallo grave de Supabase, ya que el plan gratuito no
+  tiene copias gestionadas.
+  - Mitigaciones: el volumen inicial es bajo; las incidencias publicadas se ven en la web; y la
+    migración `20261207100000` ya deja preparado el rol de solo lectura.
+  - Se recomienda **una exportación manual mensual**: Work descarga los datos desde el panel de
+    Supabase y los guarda cifrados en el almacenamiento de VXG, fuera de GitHub. **NO VERIFICADO**
+    que el panel permita exportar el esquema `gsb`; si no, Claude preparará una consulta de
+    exportación.

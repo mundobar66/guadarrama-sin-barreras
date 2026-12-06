@@ -176,8 +176,15 @@ declara conformidad con WCAG 2.2 AA**.
   - rol de solo lectura `gsb_copias` (migración `20261207100000`), que evita usar o restablecer la
     contraseña de la base de datos.
 
-  **Falta (Work, con autorización):** aplicar la migración, activar `gsb_copias`, crear las claves
-  S3 y los 4 secretos. NO VERIFICADO contra producción.
+  **Suspendida (GSB-131):**
+  - Work comprobó (GSB-129) que las claves S3 son globales (escriben y borran saltándose RLS) y que
+    el ejecutor de GitHub trata los datos en claro;
+  - no se crean claves S3 ni se añaden secretos;
+  - propuesta: **cifrado en origen con clave pública** (`docs/copias-de-seguridad.md`), pendiente
+    de autorización.
+
+  La migración `20261207100000` se puede aplicar igualmente con SQL 10
+  (`docs/procedimiento-sql-10.md`): `gsb_copias` queda sin poder iniciar sesión.
 
 - **P-42** (GSB-106) **Bases jurídicas sin confirmar**: la recepción de incidencias está cerrada
   hasta que VXG, con su servicio de protección de datos (Consulpyme/SoftwareLOPD), confirme las
@@ -214,7 +221,10 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-47** (GSB-124) **Cuenta de GitHub personal.** El repositorio y las copias están en la cuenta
   `mundobar66`, no en una de VXG, y el DPA de GitHub no menciona las cuentas gratuitas. Decisión
   de VXG (RAT §2).
-- **GSB-121** (Work, resultados contractuales): **no recibido.** Sus huecos quedan marcados en el
-  RAT.
+- **GSB-121** (Work, resultados contractuales): no recibido como tal. Sus resultados llegaron en
+  **GSB-129** y están incorporados al RAT:
+  - el DPA de Supabase está incorporado a sus condiciones de servicio; faltan la entidad contractual
+    y la versión;
+  - el DPA de GitHub no está acreditado para la cuenta personal.
 - **GSB-071 y GSB-072**: no se han recibido (no constan en el repositorio, PR ni incidencias).
   Pendiente de que la dirección facilite su contenido.
