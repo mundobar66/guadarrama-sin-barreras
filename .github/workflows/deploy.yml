@@ -44,6 +44,9 @@ jobs:
           # Variables del repositorio. Nunca la clave service_role.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://gfijpxokvfbekuqxyjgm.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Sb6G45jo4ogfdNTu3t3Ryw_is4CdzE_' }}
+          # Sección «Equipo» del panel (P-31): solo con la variable GSB_EQUIPO = "activado", y solo
+          # después de aplicar SQL 17 (P-40). Sin la variable, la sección no se publica.
+          NEXT_PUBLIC_GSB_EQUIPO: ${{ vars.GSB_EQUIPO || '' }}
 
       - uses: actions/configure-pages@v5
 

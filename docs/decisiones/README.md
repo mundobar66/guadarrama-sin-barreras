@@ -24,6 +24,7 @@
 | [0020](ADR-0020-confirmacion-retirada-y-fotos.md)      | Confirmación de publicación, fotos de incidencias cerradas y retirada       | Propuesta (GSB-073)               |
 | [0021](ADR-0021-puesta-en-servicio-y-copias.md)        | Puesta en servicio con recepción condicionada y copias cifradas             | Aceptada (GSB-106)                |
 | [0022](ADR-0022-copias-cifrado-en-origen.md)           | Copias de seguridad cifradas en origen con clave pública                    | Aceptada, sin activar (GSB-139)   |
-| [0023](ADR-0023-callejero-y-seleccion-de-ubicacion.md) | Callejero estático oficial y selección táctil de la ubicación               | Propuesta (GSB-182)               |
+| [0023](ADR-0023-callejero-y-seleccion-de-ubicacion.md) | Callejero estático oficial y selección táctil de la ubicación               | Aceptada (GSB-184/185)            |
+| [0024](ADR-0024-activaciones-expresas-y-roles.md)      | Activaciones expresas y serialización de las operaciones de equipo          | Propuesta (GSB-199/204)           |
 
 Formato: contexto → decisión → consecuencias. Las decisiones nuevas se añaden con el siguiente número.

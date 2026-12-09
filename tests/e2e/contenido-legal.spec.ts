@@ -121,3 +121,16 @@ test('el formulario no promete un borrado a plazo fijo', async ({ page }) => {
   await expect(ayuda).toContainText('pedir que se borre tu correo');
   await expect(page.locator('form')).not.toContainText(/se borrará/);
 });
+
+test('privacidad: copias cifradas en GitHub, 90 días y clave privada solo de VXG (GSB-204)', async ({
+  page,
+}) => {
+  await page.goto('privacidad/');
+  const copias = page.getByTestId('privacidad-copias');
+  // Las copias siguen SIN ACTIVAR (P-41): el texto no puede decir que ya se hacen.
+  await expect(copias).toContainText('por ahora no se hacen');
+  await expect(copias).toContainText('cifrada antes de salir de Supabase');
+  await expect(copias).toContainText('90 días');
+  await expect(copias).toContainText('exclusivamente VXG');
+  await expect(copias).not.toContainText('desde el');
+});

@@ -1,7 +1,9 @@
 'use client';
 
+import { EquipoAdministracion } from './EquipoAdministracion';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { equipoActivado } from '@/config/gestion';
 import { MENSAJE_RECUPERACION_ENVIADA } from '@/lib/gestion/acceso';
 import { clienteGestion, urlActivacion } from '@/lib/gestion/cliente';
 import {
@@ -529,6 +531,9 @@ function Bandeja({
           ))}
         </ol>
       )}
+      {esAdmin && equipoActivado ? (
+        <EquipoAdministracion ocupado={ocupado} ejecutar={ejecutar} setAviso={setAviso} />
+      ) : null}
     </div>
   );
 }

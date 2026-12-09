@@ -306,8 +306,27 @@ export default function Privacidad() {
             </li>
             <li>
               <strong>GitHub Pages</strong> (GitHub Inc., Estados Unidos): sirve las páginas de esta
-              web y registra datos técnicos de las visitas, como la dirección IP. Por ahora no se
-              guardan en GitHub copias de seguridad de la base de datos.
+              web y registra datos técnicos de las visitas, como la dirección IP.
+            </li>
+            <li data-testid="privacidad-copias">
+              <strong>Copias de seguridad en GitHub</strong> (GitHub Inc., Estados Unidos):{' '}
+              {d.copiasCifradasDesde ? (
+                <>
+                  desde el {d.copiasCifradasDesde}, cada día se guarda en GitHub una copia de la
+                  base de datos y de las fotografías,{' '}
+                </>
+              ) : (
+                <>
+                  <strong>por ahora no se hacen</strong>. Cuando VXG las active, se indicará aquí la
+                  fecha. Cada día se guardará en GitHub una copia de la base de datos y de las
+                  fotografías,{' '}
+                </>
+              )}
+              <strong>cifrada antes de salir de Supabase</strong> con la clave pública de VXG. Cada
+              copia se conserva <strong>90 días</strong> y después se borra. La clave privada, la
+              única que permite descifrarlas, la custodia <strong>exclusivamente VXG</strong>, fuera
+              de GitHub y de Supabase: ni GitHub ni nadie con acceso al repositorio puede leer su
+              contenido.
             </li>
             <li>
               <strong>OpenStreetMap</strong> (OpenStreetMap Foundation, Reino Unido): al mostrarse

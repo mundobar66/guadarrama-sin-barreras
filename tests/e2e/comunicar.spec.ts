@@ -223,6 +223,7 @@ test('GSB-182: el buscador del callejero centra el mapa en el portal y guarda su
     `${portal[1].toFixed(5)}, ${portal[2].toFixed(5)}`,
   );
   await expect(page.getByTestId('portal-cercano')).toContainText('Calle Alfonso Senra, 12');
+  await expect(page.getByTestId('portal-cercano')).toContainText('(a menos de 5 m)');
   // El mapa se ha centrado en el portal: el marcador está bajo la cruz central (se espera a que
   // termine la animación del zoom).
   await expect(async () => {

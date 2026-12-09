@@ -185,6 +185,37 @@ describe('enviar-incidencia', () => {
     expect(h({})).toBe('');
   });
 
+  it('P-27: el modo GSB_IP_CLIENTE elige la cabecera; por defecto, el comportamiento anterior', () => {
+    const cab = new Headers({
+      'x-forwarded-for': '192.0.2.123, 198.51.100.9',
+      'cf-connecting-ip': '198.51.100.9',
+      'x-real-ip': '198.51.100.10',
+    });
+    const id = (modo?: string) => modulo.identificarCliente(cab, modo);
+    expect(id(undefined)).toBe('192.0.2.123');
+    expect(id('xff-primero')).toBe('192.0.2.123');
+    expect(id('modo-desconocido')).toBe('192.0.2.123');
+    expect(id('xff-ultimo')).toBe('198.51.100.9');
+    expect(id('cf-connecting-ip')).toBe('198.51.100.9');
+    expect(id('x-real-ip')).toBe('198.51.100.10');
+    // Cabecera elegida ausente: clave vacía (solo actúa el límite global).
+    const vacia = new Headers({ 'x-forwarded-for': '192.0.2.123' });
+    expect(modulo.identificarCliente(vacia, 'cf-connecting-ip')).toBe('');
+    expect(modulo.identificarCliente(vacia, 'x-real-ip')).toBe('');
+    expect(modulo.identificarCliente(new Headers({ 'x-forwarded-for': ' , ' }), 'xff-ultimo')).toBe(
+      '',
+    );
+    expect(modulo.identificarCliente(new Headers({ 'x-forwarded-for': ' , 198.51.100.9' }))).toBe(
+      '',
+    );
+    expect(modulo.MODOS_IP_CLIENTE).toEqual([
+      'xff-primero',
+      'xff-ultimo',
+      'cf-connecting-ip',
+      'x-real-ip',
+    ]);
+  });
+
   it('rechaza fotografías de más de 5 MiB (límite del bucket público)', async () => {
     const grande = new Uint8Array(5 * 1024 * 1024 + 1);
     grande.set(JPEG);

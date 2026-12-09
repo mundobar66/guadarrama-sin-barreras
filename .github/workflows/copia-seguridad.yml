@@ -30,30 +30,23 @@ jobs:
       # Identificador PÚBLICO de la subclave de cifrado de VXG (no es un secreto).
       GSB_COPIA_CLAVE_ID: ${{ vars.GSB_COPIA_CLAVE_ID }}
     steps:
+      # Código público, sin credenciales: lo necesita la comprobación de activación.
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # GSB-204: solo copia con activación EXPRESA (GSB_COPIAS = activadas), configuración completa
+      # y Privacidad actualizada. Configuración a medias o prematura: ROJO (scripts/copias/activacion.mjs).
       - name: Comprobar que la copia está configurada
         id: config
         env:
+          GSB_COPIAS: ${{ vars.GSB_COPIAS }}
           # Solo si existen (true/false), nunca su valor.
           HAY_BD: ${{ secrets.GSB_COPIA_DB_URL != '' }}
           HAY_FOTOS: ${{ secrets.GSB_COPIA_FOTOS_CLAVE != '' }}
           # Secretos del sistema ANTERIOR (GSB-124): no deben existir (GSB-131, GSB-148).
           HAY_ANTIGUOS: ${{ secrets.GSB_COPIA_FRASE != '' || secrets.GSB_COPIA_S3_ID != '' || secrets.GSB_COPIA_S3_CLAVE != '' }}
-        run: |
-          if [ "$HAY_ANTIGUOS" = "true" ]; then
-            echo "::error::Hay secretos del sistema anterior de copias (frase o claves S3). Bórralos y revoca las claves S3 (docs/copias-de-seguridad.md)."
-            exit 1
-          fi
-          if [ "$HAY_BD" != "true" ] || [ "$HAY_FOTOS" != "true" ] || [ -z "$GSB_COPIA_CLAVE_ID" ]; then
-            echo "::notice::Copias sin activar: falta la configuración del entorno copias-seguridad (docs/copias-de-seguridad.md)."
-            echo "activa=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "activa=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/checkout@v5
-        if: steps.config.outputs.activa == 'true'
-        with:
-          persist-credentials: false
+        run: node scripts/copias/activacion.mjs
 
       - uses: actions/setup-node@v5
         if: steps.config.outputs.activa == 'true'

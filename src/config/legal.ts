@@ -37,6 +37,12 @@ export type DatosLegales = {
    * (gsb.configuracion.aprobado_por_vxg = true, con autorización expresa aparte).
    */
   borradoAutomaticoActivo: boolean;
+  /**
+   * Fecha desde la que se hacen copias de seguridad cifradas en GitHub (texto para la web).
+   * `null` = copias SIN ACTIVAR (P-41). Se rellena en la misma PR que precede a la activación:
+   * el flujo de copias se niega a copiar mientras sea null (scripts/copias/activacion.mjs, GSB-204).
+   */
+  copiasCifradasDesde: string | null;
 };
 
 /**
@@ -74,6 +80,7 @@ const PENDIENTES: DatosLegales = {
   conservacionAuditoriaDias: 1095,
   plazosAprobadosEn: '6 de diciembre de 2026',
   borradoAutomaticoActivo: false,
+  copiasCifradasDesde: null,
 };
 
 /**

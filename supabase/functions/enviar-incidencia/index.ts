@@ -252,12 +252,44 @@ function json(cuerpo: unknown, estado: number, cors: HeadersInit): Response {
 
 /**
  * Clave del cliente para el límite de envíos (la IP nunca se guarda: se seudonimiza).
- * Se usa el primer valor de `x-forwarded-for`, comprobado en producción. Ese valor puede venir
- * del propio cliente: está pendiente verificar si el proxy de Supabase entrega otra cabecera
- * fiable (P-27). Mientras tanto, el límite global por hora y la moderación previa acotan el abuso.
+ *
+ * P-27 (GSB-199): el primer valor de `x-forwarded-for` puede venir del propio cliente. El modo se
+ * elige con el secreto `GSB_IP_CLIENTE` de la función, una vez hecho el diagnóstico de
+ * `docs/procedimiento-p27-cabecera-cliente.md`:
+ *   · sin definir o `xff-primero`: primer valor de `x-forwarded-for` (comportamiento anterior);
+ *   · `xff-ultimo`: último valor de `x-forwarded-for` (el que añade el último proxy);
+ *   · `cf-connecting-ip`: cabecera que fija Cloudflare (el cliente no puede imponerla);
+ *   · `x-real-ip`: cabecera que fija el proxy de Supabase, si existe.
+ * Un modo desconocido se trata como el anterior. Si la cabecera elegida falta, la clave queda
+ * vacía y solo actúa el límite global por hora (como hasta ahora sin cabecera).
  */
-export function identificarCliente(cabeceras: Headers): string {
-  return (cabeceras.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
+export const MODOS_IP_CLIENTE = [
+  'xff-primero',
+  'xff-ultimo',
+  'cf-connecting-ip',
+  'x-real-ip',
+] as const;
+export type ModoIpCliente = (typeof MODOS_IP_CLIENTE)[number];
+
+export function identificarCliente(
+  cabeceras: Headers,
+  modo: string | undefined = entorno('GSB_IP_CLIENTE'),
+): string {
+  const xff = (cabeceras.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  switch (modo) {
+    case 'xff-ultimo':
+      return xff.at(-1) ?? '';
+    case 'cf-connecting-ip':
+      return (cabeceras.get('cf-connecting-ip') ?? '').trim();
+    case 'x-real-ip':
+      return (cabeceras.get('x-real-ip') ?? '').trim();
+    default:
+      // Idéntico al código anterior (499d446), también con valores vacíos.
+      return (cabeceras.get('x-forwarded-for') ?? '').split(',')[0]!.trim();
+  }
 }
 
 export async function atender(peticion: Request): Promise<Response> {

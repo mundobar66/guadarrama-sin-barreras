@@ -9,6 +9,7 @@ import {
   buscar,
   normalizar,
   portalCercano,
+  textoDistancia,
   type Callejero,
 } from '@/lib/comunicar/callejero';
 import { dentroDeGuadarrama } from '@/lib/comunicar/envio';
@@ -154,5 +155,17 @@ describe('integridad del callejero publicado (public/datos/callejero.json)', () 
       const claves = portales.map((p) => `${p[0]}${p[3] ?? ''}`);
       expect(new Set(claves).size, `${nombre} (${poblacion})`).toBe(claves.length);
     }
+  });
+});
+
+describe('textoDistancia (P-49, GSB-186)', () => {
+  it('por debajo de 5 m dice «a menos de 5 m»', () => {
+    expect(textoDistancia(0)).toBe('a menos de 5 m');
+    expect(textoDistancia(1.2)).toBe('a menos de 5 m');
+    expect(textoDistancia(4.99)).toBe('a menos de 5 m');
+  });
+  it('desde 5 m redondea al metro', () => {
+    expect(textoDistancia(5)).toBe('a unos 5 m');
+    expect(textoDistancia(37.6)).toBe('a unos 38 m');
   });
 });

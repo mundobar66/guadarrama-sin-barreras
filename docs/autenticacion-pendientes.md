@@ -109,33 +109,45 @@ Recomendación: **A**. La credencial se introduce solo en _Authentication → Em
 Settings_ y nunca en el repositorio ni en el chat. Después hay que probar con una recuperación de
 la propia cuenta.
 
-### 5.3 Alta del segundo administrador (solución preparada, GSB-095)
+### 5.3 Alta del segundo administrador (GSB-095; reactivación preparada en GSB-199)
 
-La sección **«Equipo (solo administración)»** del panel (commit `c5bbcef`) se **retiró de la
-interfaz en la puesta en servicio** hasta resolver P-40 (GSB-102, GSB-106).
-Usa `api.asignar_rol` y `api.revocar_rol`, que ya existen en producción y:
+La sección **«Equipo (solo administración)»** del panel se retiró en la puesta en servicio (GSB-106) por el riesgo
+de P-40. **En GSB-199 vuelve al código** (`EquipoAdministracion.tsx`), pero detrás de un interruptor (`src/config/gestion.ts`).
+**No aparece en la web publicada** mientras no exista la variable del repositorio `GSB_EQUIPO = activado`.
 
-- exigen administración con segundo factor (aal2);
-- impiden cambiar el propio rol;
-- dejan auditoría a nombre de quien actúa.
+Usa `api.asignar_rol` y `api.revocar_rol`. Con la migración `20261209100000` (P-40), además de exigir aal2, impedir
+cambiar el propio rol y auditar a quien actúa, estas funciones se serializan y nunca dejan el proyecto sin
+administración.
 
-Para confirmar hay que marcar una casilla de comprobación y escribir los 8 primeros caracteres del
-identificador. Pruebas: 4 unitarias (`tests/unit/equipo.test.ts`) y 3 e2e, en escritorio y móvil
-(`tests/e2e/gestion.spec.ts`).
+Para confirmar hay que marcar una casilla y escribir los 8 primeros caracteres del identificador. Pruebas:
 
-**Nadie crea cuentas ni asigna roles sin decisión expresa de VXG.** Cuando se autorice:
+- 4 unitarias en `tests/unit/equipo.test.ts`;
+- 2 del interruptor en `tests/unit/config-gestion.test.ts`;
+- 3 e2e en escritorio y móvil en `tests/e2e/gestion.spec.ts`.
 
-1. VXG decide quién será y con qué rol (`moderador` o `administrador`).
-2. Requisito: SMTP personalizado (§5.2, opción A). Sin él, la invitación no llega a quien no sea
-   miembro de la organización de Supabase.
-3. Work, en Supabase: _Authentication → Users → Invite user_ con el correo de esa persona.
-4. La persona abre el correo, pulsa «Continuar», elige su contraseña y da de alta su segundo
-   factor la primera vez que entra en `/gestion/`. Todavía no ve nada, porque no tiene rol.
-5. Work copia su **UID** en _Authentication → Users_ y se lo pasa a la persona titular. El UID no
-   es secreto.
-6. La persona titular, en el panel → «Equipo», pega el UID, elige el rol, marca la comprobación,
+**Nadie crea cuentas ni asigna roles sin decisión expresa de VXG.** Orden de los pasos, cada uno con su autorización:
+
+1. **SQL 17 aplicado** (`docs/procedimiento-sql-17.md`), a cargo de la segunda sesión. La consulta 18 debe decir
+   `APLICADA`.
+2. **Activar la sección.** Desde el teléfono, en Chrome, con «Versión para ordenador»:
+   - GitHub → repositorio → _Settings → Secrets and variables → Actions → Variables → New repository variable_:
+     nombre `GSB_EQUIPO`, valor `activado`;
+   - después, _Actions → Desplegar en GitHub Pages → Run workflow_.
+
+   Para retirarla: borrar la variable y volver a desplegar.
+
+3. **VXG decide** quién será la persona y con qué rol (`moderador` o `administrador`).
+4. **SMTP personalizado** (§5.2, opción A). Sin él, la invitación no llega a quien no sea miembro de la organización
+   de Supabase.
+5. **Invitación.** En Supabase: _Authentication → Users → Invite user_, con el correo de esa persona. Lo hace la
+   segunda sesión o la persona titular.
+6. **Primer acceso.** La persona abre el correo, pulsa «Continuar», elige su contraseña y da de alta su segundo factor
+   la primera vez que entra en `/gestion/`. Todavía no ve nada, porque no tiene rol.
+7. **UID.** Se copia de _Authentication → Users_ y se entrega a la persona titular. El UID no es secreto.
+8. **Asignación.** La persona titular, en el panel → «Equipo», pega el UID, elige el rol, marca la comprobación,
    escribe los 8 primeros caracteres y pulsa **Asignar el rol**.
-7. Comprobación: la nueva persona entra con su segundo factor y ve la bandeja.
+9. **Comprobación.** La nueva persona entra con su segundo factor y ve la bandeja. La auditoría registra
+   `asignar_rol`.
 
 ## 6. Decisiones que requieren autorización expresa
 

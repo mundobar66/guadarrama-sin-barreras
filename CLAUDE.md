@@ -40,7 +40,10 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   (CartoCiudad, `public/datos/callejero.json`, ADR-0023) y selección táctil en el mapa; **PR #24 fusionada y publicada (GSB-184/185)**. **GSB-196**: limpieza de producción hecha por la
   segunda sesión (seis incidencias y siete fotos de prueba eliminadas; auditoría con 30 registros, conservados los 17 anteriores;
   contador de incidencias en 6; recepción abierta y web publicada). **GSB-197**: pendientes priorizados en `docs/pendientes.md`
-  (imprescindibles y mejoras posteriores); guía de moderación al día. **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
+  (imprescindibles y mejoras posteriores); guía de moderación al día. **GSB-199/204** (PR pendiente de revisión): P-40
+  (migración `20261209100000`, SQL manual 17/18/19, **sin aplicar**), «Equipo» detrás de `GSB_EQUIPO`, P-27 configurable con
+  `GSB_IP_CLIENTE` (sin desplegar), P-49 hecho, copias con activación expresa `GSB_COPIAS` y utilidad de Windows (ADR-0024).
+  **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
   externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. `GSB-2026-000003` (PRUEBA P-33)
   está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se

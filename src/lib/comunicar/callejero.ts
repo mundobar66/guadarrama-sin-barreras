@@ -191,6 +191,14 @@ export function distanciaMetros(lat1: number, lng1: number, lat2: number, lng2: 
  * Portal del callejero más cercano a un punto (para que el vecino compruebe dónde ha puesto la
  * marca). Devuelve `null` si no hay ninguno a menos de `maximo` metros.
  */
+/**
+ * Distancia aproximada para el texto del portal más cercano (P-49, GSB-186): por debajo de 5 m se
+ * dice «a menos de 5 m» en lugar de «a unos 1 m».
+ */
+export function textoDistancia(metros: number): string {
+  return metros < 5 ? 'a menos de 5 m' : `a unos ${Math.round(metros)} m`;
+}
+
 export function portalCercano(
   c: Callejero,
   lat: number,
