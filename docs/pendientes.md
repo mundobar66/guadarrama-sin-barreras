@@ -1,7 +1,65 @@
 # Pendientes registrados
 
-Fuente: GSB-004, GSB-008 y GSB-010 (03/12/2026). Hasta que todos estén resueltos y se complete la auditoría, **no se
-declara conformidad con WCAG 2.2 AA**.
+Fuente: GSB-004, GSB-008 y GSB-010 (03/12/2026); revisión y priorización en GSB-197 (09/12/2026). Hasta que todos estén
+resueltos y se complete la auditoría, **no se declara conformidad con WCAG 2.2 AA**.
+
+## Estado de producción (GSB-196 y GSB-197, 09/12/2026)
+
+- **Web publicada** en `https://barreras.vecinosporguadarrama.es` con la PR #24 (callejero, selección de la ubicación y
+  lenguaje; GSB-182/184, fusionada y desplegada en GSB-185).
+- **Recepción abierta** (GSB-178). Para cerrarla en una emergencia: `docs/procedimiento-apertura-cierre.md`.
+- **Limpieza de producción terminada (GSB-196, hecha por la segunda sesión).** Datos comunicados por la dirección; no
+  se han comprobado desde esta sesión:
+  - se eliminaron seis incidencias y siete fotografías de prueba;
+  - la auditoría tiene 30 registros, con los 17 anteriores conservados;
+  - el contador de incidencias quedó en 6;
+  - las protecciones de seguridad siguen intactas.
+
+  El detalle por código no consta en el repositorio. Las menciones a `GSB-2026-000001` a `000004` de este documento
+  son **históricas**.
+
+- Copias de seguridad (P-41) y purgas nuevas (P-44, P-45): **sin activar**.
+
+## Prioridades (GSB-197)
+
+Esta lista ordena los pendientes **abiertos**. El detalle de cada uno está en su ficha, más abajo. El orden es una
+propuesta técnica: la dirección decide qué se autoriza y cuándo. Casi todos requieren una decisión de VXG o una
+intervención en Supabase, que corresponde a la segunda sesión (GSB-168).
+
+### A. Imprescindibles
+
+Afectan a la continuidad, la seguridad o el cumplimiento del servicio, que ya recibe comunicaciones reales.
+
+| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                         | Quién                                 |
+| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones).                               | VXG (persona) · desarrollo · Supabase |
+| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                    | VXG (clave y custodia) · Supabase     |
+| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. Primero comprobar la cabecera (P-27); después, Turnstile con las pruebas de accesibilidad.                                          | Supabase (P-27) · desarrollo (P-23)   |
+| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                       | Dirección · Supabase                  |
+| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General). | VXG                                   |
+| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                     | Persona titular o equipo              |
+
+### B. Mejoras posteriores
+
+No bloquean el servicio. Se ordenan de mayor a menor utilidad.
+
+| Orden | Pendientes                    | Contenido                                                                                                                          |
+| ----- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | P-09, P-03, P-20 y P-02       | Auditoría manual WCAG 2.2 AA completa, zoom al 400 % y lectores de pantalla (F6). Requisito para declarar cualquier conformidad.   |
+| 2     | P-29 (plantillas)             | Plantillas de correo con `token_hash`, para que los analizadores de correo no gasten el enlace, y «Secure password change».        |
+| 3     | P-38 y P-37                   | Seguimiento de las publicadas en el panel (F4) y restauración de fotos al reabrir. Requieren migración, SQL manual y autorización. |
+| 4     | P-11 y P-48                   | Polígono oficial del término municipal (ahora es un rectángulo), cobertura de portales y regeneración del callejero.               |
+| 5     | **P-49**                      | Texto «a menos de 5 m» (GSB-186): incluirlo en la próxima actualización, sin una PR propia.                                        |
+| 6     | P-19                          | Privacidad de las teselas de OpenStreetMap (decisión de VXG).                                                                      |
+| 7     | P-01, P-21, P-04 y P-14       | Pruebas e2e en Firefox y WebKit, Lighthouse CI y batería de RLS contra Supabase real, sin datos reales.                            |
+| 8     | P-06, P-07, P-18, P-08 y P-10 | Marca (colores, favicon, logotipo vectorial), licencia del repositorio y actualización de `actions/configure-pages`.               |
+
+### Cerrados o resueltos
+
+Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
+
+- **Cerrados:** P-24, P-26, P-28, P-30, P-33 (recepción y rechazo), P-34, P-35, P-36, P-39, P-43 y P-46.
+- **Resueltos:** P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
 
 | ID   | Pendiente                                                                                                                                                                                                 | Tipo                  | Fase prevista                |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------- |
@@ -18,15 +76,15 @@ declara conformidad con WCAG 2.2 AA**.
 
 ## Pendientes añadidos en la F1
 
-| ID   | Pendiente                                                                                                                                                      | Tipo                                 | Fase prevista         |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------------------- |
-| P-11 | Sustituir el rectángulo provisional de `limites_municipio` por el **polígono oficial** del término municipal (RF-02)                                           | Datos                                | F2–F6                 |
-| P-12 | **Crear el proyecto real de Supabase** (plan gratuito, región UE), exponer el esquema `api`, activar MFA TOTP y dar de alta a los dos primeros administradores | Acción humana, requiere autorización | Cuando se autorice    |
-| P-13 | **Aprobación por VXG de los plazos de conservación** (contactos 365 días, fotos rechazadas 30 días; provisionales)                                             | Decisión de VXG                      | Antes del lanzamiento |
-| P-14 | Repetir una batería mínima de pruebas de RLS **contra Supabase real** (sin datos reales)                                                                       | Pruebas                              | Tras P-12             |
-| P-15 | Límite por cliente basado en `X-Forwarded-For` falseable: añadir **Turnstile** (tras las pruebas de accesibilidad) y valorar límites en la Edge Function       | Seguridad                            | F3                    |
-| P-16 | Edge Functions: registro de incidencias, URL firmadas de subida, **recodificación de fotos** (eliminar EXIF/GPS) y purgado programado                          | Desarrollo                           | F3–F4                 |
-| P-17 | Designar a la persona responsable de la respuesta ante incidentes y de la notificación RGPD                                                                    | Decisión de VXG                      | Antes del lanzamiento |
+| ID   | Pendiente                                                                                                                                                                                          | Tipo                                 | Fase prevista         |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | --------------------- |
+| P-11 | Sustituir el rectángulo provisional de `limites_municipio` por el **polígono oficial** del término municipal (RF-02)                                                                               | Datos                                | F2–F6                 |
+| P-12 | ~~Crear el proyecto real de Supabase~~ **Resuelto (GSB-016, GSB-068; anotado en GSB-197):** proyecto `gfijpxokvfbekuqxyjgm` creado y TOTP operativo. El segundo administrador sigue abierto (P-31) | Acción humana, requiere autorización | Cuando se autorice    |
+| P-13 | **Aprobación por VXG de los plazos de conservación** (contactos 365 días, fotos rechazadas 30 días; provisionales)                                                                                 | Decisión de VXG                      | Antes del lanzamiento |
+| P-14 | Repetir una batería mínima de pruebas de RLS **contra Supabase real** (sin datos reales)                                                                                                           | Pruebas                              | Tras P-12             |
+| P-15 | Límite por cliente basado en `X-Forwarded-For` falseable: añadir **Turnstile** (tras las pruebas de accesibilidad) y valorar límites en la Edge Function                                           | Seguridad                            | F3                    |
+| P-16 | Edge Functions. **Resuelto (GSB-197)** el registro de incidencias y la **eliminación de EXIF/GPS** (en el navegador y en `enviar-incidencia`). El purgado sigue sin activar (P-44)                 | Desarrollo                           | F3–F4                 |
+| P-17 | Designar a la persona responsable de la respuesta ante incidentes y de la notificación RGPD                                                                                                        | Decisión de VXG                      | Antes del lanzamiento |
 
 ## Pendientes añadidos en la F2
 
@@ -36,7 +94,7 @@ declara conformidad con WCAG 2.2 AA**.
 | P-19 | **Privacidad del mapa:** las teselas de OpenStreetMap envían la IP del visitante a la OSM Foundation. Decidir con VXG si basta con informar (como ahora) o si hay que cargar el mapa tras una acción, y revisar la política de uso de teselas de OSM si crece el tráfico | Privacidad, decisión de VXG | F5               |
 | P-20 | Pruebas manuales del mapa con lectores de pantalla (NVDA, VoiceOver, **TalkBack**) y con zoom al 400 % (forma parte de P-02 y P-03)                                                                                                                                      | Accesibilidad               | F6               |
 | P-21 | Pruebas e2e del mapa en **Firefox** y **WebKit** (forma parte de P-01)                                                                                                                                                                                                   | Pruebas                     | Antes de F6      |
-| P-22 | Conectar la web a Supabase real (`NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` en las variables de GitHub Actions) cuando exista el proyecto (P-12)                                                                                                       | Acción humana               | Tras P-12        |
+| P-22 | ~~Conectar la web a Supabase real~~ **Resuelto (anotado en GSB-197):** la web publicada lee el mapa y envía las comunicaciones al proyecto real (GSB-062, GSB-178)                                                                                                       | Acción humana               | Tras P-12        |
 
 ## Lanzamiento F3 (GSB-012-URG)
 
@@ -254,14 +312,16 @@ declara conformidad con WCAG 2.2 AA**.
 - **P-47** (GSB-124) **Cuenta de GitHub personal.** El repositorio y las copias están en la cuenta
   `mundobar66`, no en una de VXG, y el DPA de GitHub no menciona las cuentas gratuitas. Decisión
   de VXG (RAT §2).
-- **P-48** (GSB-182) **Callejero y selección de la ubicación.** Desarrollado en la rama
-  `claude/guadarrama-sin-barreras-vjpfmz`, **pendiente de revisión, fusión y despliegue**
-  (ADR-0023, `docs/callejero.md`). Mejoras sin hacer:
+- **P-48** (GSB-182) **Callejero y selección de la ubicación.** **Publicado:** PR #24, fusionada y desplegada con
+  la autorización de GSB-184 y verificada en producción en GSB-185 (ADR-0023, `docs/callejero.md`). Mejoras sin hacer:
   - límite por polígono exacto del término municipal; ahora es un rectángulo;
   - contrastar la cobertura de portales con OpenStreetMap o con el Catastro cuando sean accesibles;
   - regenerar el archivo cuando cambie el callejero oficial.
 
   **No requiere ningún cambio en Supabase.**
+
+- **P-49** (GSB-186) **Texto «a menos de 5 m».** Mejora de redacción anotada por la dirección. Se incluirá en la
+  próxima actualización autorizada de la web, **sin abrir una PR solo para ese cambio**.
 
 - **GSB-121** (Work, resultados contractuales): no recibido como tal. Sus resultados llegaron en
   **GSB-129** y están incorporados al RAT:

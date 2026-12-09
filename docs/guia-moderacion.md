@@ -1,9 +1,21 @@
-# Guía de moderación · primer acceso y rechazo de las incidencias de prueba
+# Guía de moderación
 
 Destinataria: la cuenta de administración de VXG (`secretariageneralvxg@gmail.com`).
-Dirección del panel: <https://mundobar66.github.io/guadarrama-sin-barreras/gestion/>
+Dirección del panel: <https://barreras.vecinosporguadarrama.es/gestion/>. La antigua dirección de github.io redirige
+a esta (GSB-115).
 
-> **Estado (GSB-073, 05/12/2026):**
+> **Estado actual (GSB-197, 09/12/2026):**
+>
+> - **Recepción abierta** (GSB-178). Las comunicaciones de la ciudadanía llegan a la bandeja y **nunca** se publican
+>   sin moderación.
+> - **Limpieza de producción terminada (GSB-196, segunda sesión).** Se eliminaron seis incidencias y siete
+>   fotografías de prueba. La auditoría quedó con 30 registros y conserva los 17 anteriores. El contador de
+>   incidencias quedó en 6.
+> - Los apartados 2, 3 y 6 son **históricos**: describen incidencias de prueba que ya no están en producción.
+>   **No repetir.**
+> - La moderación diaria está en los apartados 4, 5 y 7.
+>
+> **Estado anterior (GSB-073, 05/12/2026):**
 >
 > - Pasos 0 y 1 completados en producción por la persona titular: contraseña, TOTP y acceso con
 >   rol `administrador`.
@@ -55,7 +67,7 @@ nueva funciona igual: lleva a la misma página.
 4. A partir de ahora, cada acceso pide la contraseña y el código de 6 cifras. Sin el segundo
    factor no se puede ver la bandeja, los datos de contacto ni las fotografías en cuarentena.
 
-## 2. Rechazar las dos incidencias de prueba
+## 2. Rechazar las dos incidencias de prueba (histórico)
 
 Son envíos técnicos del 3/12/2026, marcados como PRUEBA. **No se deben publicar.** (Texto
 histórico: este paso ya está hecho. Desde GSB-073 el panel pide confirmación para publicar y la
@@ -81,12 +93,12 @@ Para cada una, en «Incidencias pendientes de revisión»:
 Las fotografías rechazadas se eliminarán con la purga diaria a los 30 días **solo cuando VXG
 apruebe ese plazo** (P-25). Mientras tanto, se conservan en la cuarentena privada.
 
-## 3. Comprobación posterior
+## 3. Comprobación posterior (histórico)
 
 - Mapa y listado públicos: no aparece ninguna de las dos.
 - Seguimiento con el código privado: estado «rechazada», no visible en el mapa.
 
-## 4. Moderación habitual (desde GSB-073, cuando se fusione la PR)
+## 4. Moderación habitual (vigente desde GSB-075)
 
 1. **Fotografías primero.** Para cada foto: describir la barrera en «Texto alternativo» y
    **Aprobar**, o escribir el motivo y **Rechazar** (la foto).
@@ -120,7 +132,7 @@ Si el aviso añade «no se han podido retirar N archivo(s) del almacenamiento p�
 administración técnica: los archivos se borran a mano en Supabase → Storage → `fotos-publicas`
 (la ruta figura en la auditoría, acción `retirar_publicacion`).
 
-## 6. Prueba P-33: rechazar `GSB-2026-000003` (GSB-075)
+## 6. Prueba P-33: rechazar `GSB-2026-000003` (GSB-075, histórico)
 
 > **Hecho:** la incidencia figura como «rechazada» desde el 05/12/2026 a las 13:55 UTC
 > (verificado desde fuera). **No repetir.**
@@ -136,3 +148,22 @@ Es la incidencia de prueba de extremo a extremo enviada desde la web el 05/12/20
    el panel la rechaza automáticamente (P-34).
 5. Comprobar el aviso «Incidencia GSB-2026-000003 rechazada.» y que la bandeja queda vacía.
 6. Avisar a la dirección técnica para completar la verificación del seguimiento.
+
+## 7. Envíos de prueba y comunicaciones dudosas (GSB-197)
+
+Desde la limpieza de GSB-196, la bandeja debe contener **solo comunicaciones reales**.
+
+1. **No se hacen pruebas en producción** sin autorización expresa de la dirección. Las pruebas automáticas usan datos
+   ficticios y no tocan Supabase (ADR-0017).
+2. Si llega un envío que parece de prueba (por ejemplo, con «PRUEBA» en el texto, una foto lisa o sin relación con
+   una barrera), **nunca se publica**. Hay que:
+   - escribir en «Comentario de la decisión» el motivo, por ejemplo «Envío de prueba, no es una barrera real.»;
+   - pulsar **Rechazar** (el botón blanco de la incidencia);
+   - avisar a la dirección técnica.
+3. Rechazar **no borra** los datos. El borrado definitivo depende de las purgas, que siguen sin activar (P-44 y P-45),
+   o de una intervención autorizada en Supabase, como la de GSB-196. Esa intervención la hace la segunda sesión, nunca
+   el panel.
+4. Ante una comunicación real dudosa (ubicación imprecisa, descripción incompleta), conviene **no publicarla** hasta
+   aclararla. Si la persona dejó un correo de contacto, se le puede escribir desde el buzón de Secretaría General. Si
+   no, se rechaza explicando el motivo en el comentario.
+5. Si se publica algo por error, se retira con el apartado 5.
