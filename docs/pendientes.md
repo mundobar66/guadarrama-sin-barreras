@@ -30,14 +30,14 @@ intervención en Supabase, que corresponde a la segunda sesión (GSB-168).
 
 Afectan a la continuidad, la seguridad o el cumplimiento del servicio, que ya recibe comunicaciones reales.
 
-| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                         | Quién                                 |
-| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones).                               | VXG (persona) · desarrollo · Supabase |
-| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                    | VXG (clave y custodia) · Supabase     |
-| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. Primero comprobar la cabecera (P-27); después, Turnstile con las pruebas de accesibilidad.                                          | Supabase (P-27) · desarrollo (P-23)   |
-| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                       | Dirección · Supabase                  |
-| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General). | VXG                                   |
-| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                     | Persona titular o equipo              |
+| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                                                      | Quién                                 |
+| ----- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones). **P-40 y la sección «Equipo» están preparadas (GSB-199)**. | VXG (persona) · desarrollo · Supabase |
+| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                                                 | VXG (clave y custodia) · Supabase     |
+| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. Primero comprobar la cabecera (P-27; **preparado en GSB-199**); después, Turnstile con las pruebas de accesibilidad.                                             | Supabase (P-27) · desarrollo (P-23)   |
+| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                                                    | Dirección · Supabase                  |
+| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General).                              | VXG                                   |
+| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                                                  | Persona titular o equipo              |
 
 ### B. Mejoras posteriores
 
@@ -49,7 +49,7 @@ No bloquean el servicio. Se ordenan de mayor a menor utilidad.
 | 2     | P-29 (plantillas)             | Plantillas de correo con `token_hash`, para que los analizadores de correo no gasten el enlace, y «Secure password change».        |
 | 3     | P-38 y P-37                   | Seguimiento de las publicadas en el panel (F4) y restauración de fotos al reabrir. Requieren migración, SQL manual y autorización. |
 | 4     | P-11 y P-48                   | Polígono oficial del término municipal (ahora es un rectángulo), cobertura de portales y regeneración del callejero.               |
-| 5     | **P-49**                      | Texto «a menos de 5 m» (GSB-186): incluirlo en la próxima actualización, sin una PR propia.                                        |
+| 5     | ~~P-49~~                      | Hecho en la PR de GSB-199.                                                                                                         |
 | 6     | P-19                          | Privacidad de las teselas de OpenStreetMap (decisión de VXG).                                                                      |
 | 7     | P-01, P-21, P-04 y P-14       | Pruebas e2e en Firefox y WebKit, Lighthouse CI y batería de RLS contra Supabase real, sin datos reales.                            |
 | 8     | P-06, P-07, P-18, P-08 y P-10 | Marca (colores, favicon, logotipo vectorial), licencia del repositorio y actualización de `actions/configure-pages`.               |
@@ -120,6 +120,13 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 - **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
   `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
   300 envíos/hora si la cabecera usada se pudiera falsear.
+  **Preparado (GSB-199), sin desplegar:**
+  - `identificarCliente` admite el modo `GSB_IP_CLIENTE`; sin definir, se comporta igual que el código actual;
+  - sonda de diagnóstico enviada el 09/12/2026 a las 11:27:05 UTC: HTTP 400, sin registrar nada;
+  - procedimiento en `docs/procedimiento-p27-cabecera-cliente.md`.
+
+  Falta que la segunda sesión revise los registros, que la dirección elija el modo y que se autorice el despliegue.
+
 - **P-28** **Cerrada (GSB-106):** longitud mínima de 12 caracteres verificada en producción por la
   persona titular. Historial: ~~Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
   `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICABLE**
@@ -144,8 +151,10 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
   personalizado, la invitación solo llega si la persona es miembro de la organización de Supabase.
   Solución preparada (GSB-095): sección «Equipo» del panel con `api.asignar_rol` y `api.revocar_rol`,
   ya existentes. Procedimiento en `docs/autenticacion-pendientes.md` §5.3. **Retirada de la
-  interfaz en la puesta en servicio (GSB-106/107)** hasta resolver P-40: el código está en el
-  commit `c5bbcef` y se recupera deshaciendo la retirada.
+  interfaz en la puesta en servicio (GSB-106/107)** hasta resolver P-40. **Recuperada en el código
+  (GSB-199)**, detrás del interruptor `GSB_EQUIPO` (`src/config/gestion.ts`): no se publica sin la
+  variable. Orden de activación: SQL 17 → variable → SMTP → invitación → rol
+  (`docs/autenticacion-pendientes.md` §5.3).
 - **P-32** (GSB-068) **Plan de recuperación del segundo factor.** Supabase no ofrece códigos de
   recuperación: si se pierde el TOTP, la única salida es eliminar el factor desde el panel de
   Supabase, con autorización expresa. **Copia de seguridad cifrada de KeePassXC guardada y
@@ -221,7 +230,13 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 - **P-40** (GSB-098) Revocación cruzada simultánea entre dos cuentas de administración: podría no
   quedar ninguna. Hoy no puede ocurrir (solo hay una). Mejora propuesta: serializar `asignar_rol` y
   `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
-  autorización. Detalle en `docs/revision-seguridad-equipo.md`.
+  autorización. Detalle en `docs/revision-seguridad-equipo.md`. **Preparado (GSB-199), SIN APLICAR:**
+  - migración `20261209100000_serializar_roles.sql`;
+  - pruebas de concurrencia reales: reproducen el fallo anterior y verifican la corrección;
+  - SQL manual 17/18/19 (`docs/procedimiento-sql-17.md`).
+
+  Lo aplica la segunda sesión, con autorización.
+
 - **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
   El flujo y el script están listos y verificados en local. Work ha creado el entorno
   `copias-seguridad`, restringido a `main`. **Revisado en GSB-124:**
@@ -320,8 +335,20 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 
   **No requiere ningún cambio en Supabase.**
 
-- **P-49** (GSB-186) **Texto «a menos de 5 m».** Mejora de redacción anotada por la dirección. Se incluirá en la
-  próxima actualización autorizada de la web, **sin abrir una PR solo para ese cambio**.
+- **P-49** (GSB-186) ~~Texto «a menos de 5 m»~~ **Hecho en la PR de GSB-199:** `textoDistancia()` dice «a menos de 5 m»
+  por debajo de 5 m; con prueba unitaria y e2e.
+
+- **GSB-204 (copias):**
+  - **Privacidad preparada:** el texto es condicional con `copiasCifradasDesde`; hoy dice «por ahora no se hacen».
+  - **Activación expresa:** el flujo exige `GSB_COPIAS = activadas`, la configuración completa y Privacidad
+    actualizada. Si no, termina en rojo.
+  - **Utilidad de Windows:** `scripts/windows/copias-vxg.ps1` (generar, comprobar-clave, verificar).
+  - **Comparación de la función desplegada:** `scripts/comparar-funcion-desplegada.mjs`; la versión 5 de
+    `enviar-incidencia` debe coincidir con `499d446`. **NO VERIFICADO**: lo comprueba la segunda sesión.
+  - **Cuotas:** no verificadas por falta de acceso a la documentación oficial (`docs/copias-de-seguridad.md`).
+- **Aviso GSB-199 (SQL 11 y 14):** sus consultas de estado identifican el proyecto por `GSB-2026-000001` y
+  `000002`. Si GSB-196 las eliminó, dirán que la base no coincide. **NO VERIFICADO.** La segunda sesión lo
+  comprueba antes de volver a usarlas; 17/18/19 no dependen de incidencias.
 
 - **GSB-121** (Work, resultados contractuales): no recibido como tal. Sus resultados llegaron en
   **GSB-129** y están incorporados al RAT:

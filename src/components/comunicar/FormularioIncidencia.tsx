@@ -20,6 +20,7 @@ import { PERFILES, type Perfil } from '@/lib/incidencias/tipos';
 import {
   cargarCallejero,
   portalCercano,
+  textoDistancia,
   type Callejero,
   type Sugerencia,
 } from '@/lib/comunicar/callejero';
@@ -461,8 +462,8 @@ export function FormularioIncidencia() {
             </p>
             {cercano ? (
               <p className="mt-1" data-testid="portal-cercano">
-                Portal más cercano según el callejero: {cercano.etiqueta} (a unos{' '}
-                {Math.max(1, Math.round(cercano.metros))} m).
+                Portal más cercano según el callejero: {cercano.etiqueta} (
+                {textoDistancia(cercano.metros)}).
               </p>
             ) : null}
             <p className="mt-1 text-sm">

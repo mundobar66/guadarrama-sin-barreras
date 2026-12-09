@@ -14,9 +14,19 @@
 > Sin esa configuración, el flujo termina en verde con el aviso «Copias sin activar» y no lee ningún
 > dato. **No se crean claves S3** (GSB-131).
 
-El plan gratuito de Supabase **no ofrece copias de seguridad gestionadas**. Esta solución no tiene
-coste: GitHub Actions y sus artefactos son gratuitos en repositorios públicos, y no necesita ningún
-ordenador encendido.
+El plan gratuito de Supabase **no ofrece copias de seguridad gestionadas**. La solución está pensada
+para no tener coste (GitHub Actions en un repositorio público) y no necesita ningún ordenador
+encendido. Las cuotas aplicables **no están verificadas** desde este entorno: §«Cuotas y límites de
+los planes gratuitos (GSB-204)».
+
+**Activación expresa (GSB-204).** El flujo solo copia si se cumplen a la vez:
+
+- existe la variable del repositorio `GSB_COPIAS = activadas`;
+- la configuración del entorno está completa;
+- Privacidad ya declara las copias (`copiasCifradasDesde` en `src/config/legal.ts`).
+
+Una configuración a medias termina en **rojo**: añadir los secretos por error no activa nada. La
+decisión está en `scripts/copias/activacion.mjs`, probada en `tests/unit/copias.test.ts`.
 
 ## Qué resuelve (problemas de GSB-129)
 
@@ -307,7 +317,29 @@ inicial de **90 días**, revisando la capacidad cuando una copia se acerque a **
 
 ### Paso 2. Clave RSA 4096 de VXG (en un ordenador; segura)
 
-Sigue §«La clave de VXG». En resumen, con GnuPG:
+Sigue §«La clave de VXG».
+
+**Opción recomendada en Windows (GSB-204).** Con Gpg4win instalado, abre PowerShell en la carpeta
+donde esté `scripts/windows/copias-vxg.ps1`. Se descarga del repositorio y no contiene secretos.
+Después:
+
+1. `powershell -ExecutionPolicy Bypass -File .\copias-vxg.ps1 generar -Destino E:\claves-vxg`, con la
+   letra de la memoria USB que corresponda.
+2. GnuPG pide la frase de paso en **su propia ventana**: nunca en la consola ni en un parámetro.
+3. Resultado:
+   - la clave pública y una copia de la privada quedan en la carpeta indicada;
+   - se comprueba que la clave es «RSA y RSA» de 4096 bits;
+   - se muestra el identificador de la subclave de cifrado.
+4. Para comprobar una clave pública: `… copias-vxg.ps1 comprobar-clave -Clave .\clave-publica-copias-vxg.asc`.
+   Rechaza las claves privadas y las de curva elíptica.
+
+Después, sigue con los puntos 4 a 6: segundo ejemplar, prueba de recuperación y borrado.
+
+**Verificado en local:** PowerShell 7.4.6 y GnuPG 2.4.4 en Linux, con una clave de prueba; `pgcrypto`
+aceptó la clave y dio el mismo identificador. **No verificado** en Windows PowerShell 5.1 ni con
+Gpg4win: el script está escrito para ser compatible con ambos.
+
+**Alternativa con la línea de órdenes de GnuPG:**
 
 1. `gpg --full-generate-key` → «(1) RSA and RSA» → **4096** → caducidad según VXG → nombre «VXG
    copias Guadarrama sin barreras» → frase de paso **larga** (6 palabras o más), escrita solo en el
@@ -381,15 +413,26 @@ GitHub → **Settings → Environments → copias-seguridad** (restringido a `ma
 
 Ningún otro secreto. Nunca la clave privada ni su frase.
 
+A partir de aquí, la ejecución diaria termina en **rojo** con «falta la activación expresa». Es
+intencionado (GSB-204): la configuración ya existe, pero todavía no hay activación. Sigue con los
+pasos 7 y 8 sin demora.
+
 ### Paso 7. Privacidad
 
-Antes de la primera copia, en una PR autorizada, actualizar en Privacidad el texto «Por ahora no se
-guardan en GitHub copias de seguridad…»: GitHub guarda copias **cifradas** en origen, que no puede
-descifrar, durante 90 días; la clave la custodia VXG.
+El texto ya está preparado (GSB-204):
+
+- GitHub guarda copias **cifradas** en origen, que no puede descifrar, durante **90 días**;
+- la clave privada la custodia **exclusivamente VXG**.
+
+Mientras `copiasCifradasDesde` sea `null`, dice que **por ahora no se hacen**. Antes de la primera
+copia, una PR autorizada pone en `copiasCifradasDesde` (`src/config/legal.ts`) la fecha de inicio. Se
+fusiona y se despliega; sin ese cambio, el flujo se niega a copiar.
 
 ### Paso 8. Primera copia real
 
-1. **Actions → Copia de seguridad → Run workflow**, rama `main`.
+1. **Activación expresa:** GitHub → **Settings → Secrets and variables → Actions → Variables → New
+   repository variable**: `GSB_COPIAS` = `activadas`. Después, **Actions → Copia de seguridad →
+   Run workflow**, rama `main`.
 2. Resultado esperado en el registro, sin datos personales:
    - «Credencial: sin lectura de tablas (solo exportación cifrada)»;
    - número de tablas, partes y filas, y número de fotos (con los datos actuales, 4);
@@ -407,6 +450,22 @@ Resultado esperado: GOODMDC en cada archivo, «Copia RECUPERABLE», filas iguale
 4 fotos descifradas. Después, borra la carpeta restaurada, la base local y la clave privada del
 ordenador. Hasta superar este paso, **las copias no se consideran verificadas**.
 
+**Verificación en Windows, sin PostgreSQL (nivel 3, GSB-204).** Descarga el artefacto
+(`copia-gsb-<fecha>.tar` y su `.sha256`), importa la clave privada en Kleopatra y ejecuta:
+
+`powershell -ExecutionPolicy Bypass -File .\copias-vxg.ps1 verificar -Copia .\copia-gsb-<fecha>.tar`
+
+El script hace cuatro comprobaciones:
+
+- el SHA-256 del archivo;
+- el manifiesto completo, sin archivos de más ni de menos;
+- el SHA-256 de cada archivo;
+- el descifrado de cada parte y cada foto, exigiendo `ENC_TO` con la clave esperada,
+  `DECRYPTION_OKAY` y `GOODMDC`.
+
+Borra lo descifrado al terminar y no usa la red. La restauración completa en una base de datos
+(nivel 4) sigue haciéndose con `copia-seguridad.mjs restaurar`.
+
 ### Límites efectivos a comprobar
 
 | Límite                                                   | Cómo se comprueba                                                      | Estado        |
@@ -419,9 +478,36 @@ ordenador. Hasta superar este paso, **las copias no se consideran verificadas**.
 
 ### Desactivar
 
-Borrar el secreto `GSB_COPIA_FOTOS_CLAVE` de la función o cualquiera de los del entorno basta para
-que la copia no lea nada. Para retirar la credencial: `alter role gsb_copias nologin;`. Para
+Borrar la variable `GSB_COPIAS` detiene las copias al momento (GSB-204). El flujo pasa a terminar en
+rojo, «falta la activación expresa», mientras queden secretos. Borrar también los secretos del
+entorno lo deja en verde, «Copias sin activar». Borrar el secreto `GSB_COPIA_FOTOS_CLAVE` de la
+función impide además que se lea ninguna foto. Para retirar la credencial: `alter role gsb_copias nologin;`. Para
 deshacer la migración: SQL 15.
+
+### Cuotas y límites de los planes gratuitos (GSB-204)
+
+**VERIFICADO desde esta sesión** (API de GitHub, 09/12/2026):
+
+- el repositorio es **público**;
+- el flujo «Copia de seguridad» está **activo** y se ha ejecutado tres veces por calendario (06,
+  07 y 08/12/2026), siempre en verde y «sin activar»;
+- el repositorio tiene 154 artefactos, todos de CI.
+
+**NO VERIFICADO:** la documentación oficial de GitHub y de Supabase no es accesible desde este
+entorno, y no se han pedido permisos de red nuevos (GSB-184). No se anotan cifras de memoria.
+
+| Comprobación pendiente                                                        | Quién y cómo                                                                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Actions y almacenamiento de artefactos gratuitos en repositorios públicos     | Dirección o titular: GitHub → Settings → Billing and plans (cuenta `mundobar66`) y documentación de GitHub   |
+| Retención máxima de artefactos (el flujo pide 90 días)                        | Titular: Settings → Actions → General → «Artifact and log retention»; debe permitir 90 días                  |
+| Desactivación automática de flujos programados en repositorios sin actividad  | Documentación de GitHub; si ocurre, Actions → Copia de seguridad → «Enable workflow»                         |
+| Límites del plan gratuito de Supabase (base de datos, almacenamiento, salida) | Segunda sesión: `search_docs` del MCP de Supabase y panel _Usage_; anotar el uso actual frente a cada límite |
+| Memoria, tiempo y tamaño de petición de `exportar-fotos` (Edge Functions)     | Segunda sesión: `search_docs` («Edge Functions limits») y registro de la primera copia                       |
+| Pausa del proyecto gratuito por inactividad                                   | Segunda sesión: documentación. La recepción abierta genera actividad, pero no consta que eso evite la pausa  |
+
+Tráfico que generan las copias en Supabase: cada copia descarga **todas** las fotos una vez a
+través de `exportar-fotos`. Con el volumen actual es despreciable, pero cuenta como tráfico de salida.
+Hay que vigilarlo cuando crezca el número de fotos (§«Límites de memoria y almacenamiento»).
 
 ### pg_net (no afecta a las copias)
 

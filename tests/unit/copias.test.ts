@@ -11,6 +11,8 @@ import {
   validarCopia,
   // @ts-expect-error -- módulo JavaScript sin tipos
 } from '../../scripts/copias/analizar.mjs';
+// @ts-expect-error -- módulo JavaScript sin tipos
+import { decidirActivacion, privacidadDeclaraCopias } from '../../scripts/copias/activacion.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -259,7 +261,7 @@ describe('copias de seguridad: flujo de GitHub Actions (GSB-139)', () => {
   it('GSB-148: si existen secretos del sistema anterior (frase o S3), se detiene en rojo sin copiar', () => {
     const config = paso('Comprobar que la copia está configurada');
     expect(config).toMatch(/HAY_ANTIGUOS: .*GSB_COPIA_FRASE.*GSB_COPIA_S3_ID.*GSB_COPIA_S3_CLAVE/);
-    expect(config).toMatch(/if \[ "\$HAY_ANTIGUOS" = "true" \]; then[\s\S]*?exit 1/);
+    expect(config).toContain('run: node scripts/copias/activacion.mjs');
   });
 
   it('cada secreto solo llega al paso de creación; la verificación no recibe ninguno', () => {
@@ -292,5 +294,85 @@ describe('copias de seguridad: flujo de GitHub Actions (GSB-139)', () => {
     expect(paso('Guardar la copia cifrada (90 días)')).not.toContain('always()');
     expect(paso('Copia incompleta')).toContain('exit 1');
     expect(yml).toContain('retention-days: 90');
+  });
+});
+
+describe('copias de seguridad: activación expresa (GSB-204)', () => {
+  const base = {
+    hayAntiguos: false,
+    hayBd: false,
+    hayFotos: false,
+    hayClaveId: false,
+    activacion: '',
+    privacidadActualizada: false,
+  };
+  const completa = { ...base, hayBd: true, hayFotos: true, hayClaveId: true };
+
+  it('sin nada configurado: no copia y termina en verde con un aviso (estado actual)', () => {
+    const r = decidirActivacion(base);
+    expect(r).toMatchObject({ activa: false });
+    expect(r.error).toBeUndefined();
+    expect(r.aviso).toMatch(/sin activar/);
+  });
+
+  it('configuración presente sin GSB_COPIAS = activadas: ROJO, no copia', () => {
+    for (const parcial of [{ hayBd: true }, { hayFotos: true }, { hayClaveId: true }, {}]) {
+      const e = { ...completa, ...parcial, activacion: 'si' };
+      if (!Object.keys(parcial).length) e.activacion = '';
+      expect(decidirActivacion(e)).toMatchObject({
+        activa: false,
+        error: expect.stringMatching(/activación expresa/),
+      });
+    }
+  });
+
+  it('activadas con configuración incompleta o sin Privacidad actualizada: ROJO, no copia', () => {
+    expect(
+      decidirActivacion({ ...completa, hayFotos: false, activacion: 'activadas' }),
+    ).toMatchObject({
+      activa: false,
+      error: expect.stringMatching(/incompleta/),
+    });
+    expect(decidirActivacion({ ...completa, activacion: 'activadas' })).toMatchObject({
+      activa: false,
+      error: expect.stringMatching(/Privacidad/),
+    });
+  });
+
+  it('secretos del sistema anterior: ROJO aunque todo lo demás esté bien', () => {
+    expect(
+      decidirActivacion({
+        ...completa,
+        hayAntiguos: true,
+        activacion: 'activadas',
+        privacidadActualizada: true,
+      }),
+    ).toMatchObject({ activa: false, error: expect.stringMatching(/sistema anterior/) });
+  });
+
+  it('solo copia con activación expresa, configuración completa y Privacidad actualizada', () => {
+    expect(
+      decidirActivacion({ ...completa, activacion: 'activadas', privacidadActualizada: true }),
+    ).toEqual({ activa: true });
+    expect(
+      decidirActivacion({ ...completa, activacion: 'ACTIVADAS', privacidadActualizada: true })
+        .activa,
+    ).toBe(false);
+  });
+
+  it('Privacidad: hoy NO declara copias (copiasCifradasDesde = null en producción)', () => {
+    expect(privacidadDeclaraCopias(readFileSync('src/config/legal.ts', 'utf8'))).toBe(false);
+    expect(privacidadDeclaraCopias("copiasCifradasDesde: '1 de enero de 2027',")).toBe(true);
+    expect(privacidadDeclaraCopias('copiasCifradasDesde: null,')).toBe(false);
+    expect(privacidadDeclaraCopias('')).toBe(false);
+  });
+
+  it('el flujo comprueba la activación antes de instalar nada y el checkout va sin credenciales', () => {
+    const yml = readFileSync('.github/workflows/copia-seguridad.yml', 'utf8');
+    const i = yml.indexOf('- name: Comprobar que la copia está configurada');
+    expect(yml.indexOf('persist-credentials: false')).toBeLessThan(i);
+    expect(yml.indexOf('npm ci')).toBeGreaterThan(i);
+    expect(yml).toContain('GSB_COPIAS: ${{ vars.GSB_COPIAS }}');
+    expect(yml).not.toMatch(/checkout@v5\n\s+if:/);
   });
 });

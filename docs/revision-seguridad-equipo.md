@@ -32,7 +32,10 @@ podrían terminar, y quedaría sin administración.
 - **Probabilidad:** muy baja. Hoy hay una sola cuenta de administración, así que no puede ocurrir.
 - **Recuperación:** la persona titular del proyecto de Supabase restablece el rol desde el editor
   SQL del panel.
-- **Mejora propuesta (no aplicada):** una migración nueva que serialice `asignar_rol` y
+- **Corrección preparada (GSB-199):** migración `20261209100000_serializar_roles.sql`, con pruebas de concurrencia
+  reales (`tests/db/roles-concurrencia.test.ts`) y SQL manual 17/18/19 (`docs/procedimiento-sql-17.md`). **Sin
+  aplicar en producción.** Hay que aplicarla antes de dar de alta la segunda cuenta de administración (P-31).
+- **Propuesta original (GSB-098):** una migración nueva que serialice `asignar_rol` y
   `revocar_rol` con un bloqueo y vuelva a comprobar, ya dentro del bloqueo, que quedará al menos
   una cuenta de administración activa. Necesita su propio SQL manual y autorización. No bloquea la
   PR #14.
