@@ -1,7 +1,9 @@
 # Procedimiento · SQL manual 17 (P-40: serialización de las operaciones de equipo)
 
-**Estado: preparado, SIN APLICAR.** Requiere autorización expresa de la dirección. Lo ejecuta la segunda sesión de
-Claude, la que opera Supabase (GSB-168), o la persona titular desde el SQL Editor.
+**Estado: APLICADA y verificada por Work el 09/12/2026 (GSB-212).** SQL 17 ejecutado una sola vez,
+seis filas OK e INTERVENCIÓN COMPLETADA; SQL 18 posterior APLICADA. ACL, roles, MFA y datos intactos.
+**No volver a ejecutar SQL 17.** El procedimiento que sigue se conserva como referencia histórica;
+no constituye autorización para repetir ni revertir. SMTP y segunda administración siguen pendientes.
 
 ## Qué corrige
 
