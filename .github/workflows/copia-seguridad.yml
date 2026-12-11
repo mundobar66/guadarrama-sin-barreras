@@ -1,6 +1,7 @@
 # Copia de seguridad CIFRADA EN ORIGEN y verificada (GSB-139, propuesta D de GSB-132; P-41).
-# Ver docs/copias-de-seguridad.md. Sin coste: Actions y artefactos son gratuitos en repositorios
-# públicos. Los secretos están en el ENTORNO «copias-seguridad», restringido a la rama main.
+# Ver docs/copias-de-seguridad.md. Runner estándar gratuito en repositorio público; artefactos
+# sujetos a cuota compartida. No activar sin capacidad y presupuesto acreditados.
+# Los secretos están en el ENTORNO «copias-seguridad», restringido a la rama main.
 #
 # GitHub SOLO recibe texto cifrado con la clave pública de VXG, recuentos y huellas: no puede
 # descifrar nada (la clave privada no está en GitHub ni en Supabase). Sin claves S3.
@@ -22,6 +23,8 @@ concurrency:
 jobs:
   copia:
     name: Copia cifrada en origen y verificación
+    # Defensa adicional: ni otra rama ni eventos añadidos accidentalmente reciben los secretos.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 60 # una petición por foto: ~1 s cada una (docs/copias-de-seguridad.md, «Límites»)
     environment: copias-seguridad
@@ -35,12 +38,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # GSB-204: solo copia con activación EXPRESA (GSB_COPIAS = activadas), configuración completa
-      # y Privacidad actualizada. Configuración a medias o prematura: ROJO (scripts/copias/activacion.mjs).
+      # GSB-215: ensayo permite SOLO workflow_dispatch en main, nunca schedule. Tras restaurar y
+      # autorizar, activadas permite también calendario. Ambos exigen configuración y Privacidad.
+      # El calendario en modo ensayo se omite con aviso; no demuestra que exista una copia válida.
       - name: Comprobar que la copia está configurada
         id: config
         env:
           GSB_COPIAS: ${{ vars.GSB_COPIAS }}
+          GSB_COPIA_EVENTO: ${{ github.event_name }}
+          GSB_COPIA_REF: ${{ github.ref }}
           # Solo si existen (true/false), nunca su valor.
           HAY_BD: ${{ secrets.GSB_COPIA_DB_URL != '' }}
           HAY_FOTOS: ${{ secrets.GSB_COPIA_FOTOS_CLAVE != '' }}
