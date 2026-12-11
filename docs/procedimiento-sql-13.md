@@ -4,6 +4,15 @@ Proyecto: `gfijpxokvfbekuqxyjgm`. Migración: `20261208100000_copias_cifrado_en_
 propuesta D, ADR-0022). **Ejecutar solo con autorización expresa** y **después** del SQL 10
 ([procedimiento-sql-10.md](procedimiento-sql-10.md)).
 
+> **Continuidad GSB-215/216.** SQL 10 y 13 ya están aplicados: no repetirlos. La versión antigua
+> dependía de incidencias de prueba eliminadas por GSB-196. La versión revisada en esta rama
+> verifica compatibilidad estructural (tablas/columnas y funciones base exactas, seguridad y permisos)
+> y coherencia de marcas MD5; no requiere recrear datos. **Antes de cualquier consulta o intervención,
+> identificar externamente `gfijpxokvfbekuqxyjgm` en el panel Supabase o en la conexión verificada.**
+> SQL por sí solo no distingue un clon idéntico. Las reversiones 12/15 no están autorizadas.
+> Las huellas de las secciones históricas corresponden a versiones anteriores: comprobar las actuales
+> sobre el commit revisado y sus archivos Raw; no mezclar versiones.
+
 | Archivo                                            | Qué hace                                                                                        | Escribe |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- | :-----: |
 | `supabase/manual/14-estado-migracion-13.sql`       | Estado: REQUIERE SQL 10, NO APLICADA, APLICADA, INESPERADO o BASE INCORRECTA                    |   No    |
@@ -20,20 +29,20 @@ y no programa nada en pg_cron.**
 
 ## 1. Garantías (las mismas que SQL 10)
 
-| Garantía                                   | Cómo                                                                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identidad inequívoca del proyecto          | Base `postgres` y huella de `GSB-2026-000001` (fecha exacta) y `000002`. Si no coincide: «ABORTADO: la huella de datos no coincide»         |
-| Comprobaciones previas                     | Estado `NO APLICADA` (con SQL 10 `APLICADA`), `gsb_copias` **sin inicio de sesión** y sin sesiones, y funciones de pgcrypto en `extensions` |
-| Ejecución transaccional                    | Un solo `begin … commit`, bloqueo de escritura de 15 s como máximo, migración copiada **literalmente**                                      |
-| Comprobaciones críticas antes del COMMIT   | 23 comprobaciones; si falla una, «ABORTADO (ROLLBACK completo)» y no queda nada                                                             |
-| Registro de aplicación única               | Marca `aplicar_sql_13` con la huella MD5 de la migración; una segunda ejecución aborta                                                      |
-| Verificación independiente de solo lectura | Consulta 14: una sola `SELECT`, válida en una transacción `READ ONLY`, que incluye la consulta 11 completa                                  |
-| Recuperación                               | §3 (respuesta perdida) y 15 (reversión)                                                                                                     |
-| Huellas y recuentos                        | §5                                                                                                                                          |
+| Garantía                                       | Cómo                                                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identidad externa y compatibilidad estructural | Identidad externa obligatoria; SQL verifica base `postgres` y huella estructural estable de tablas/funciones/permisos, sin depender de datos de prueba |
+| Comprobaciones previas                         | Estado `NO APLICADA` (con SQL 10 `APLICADA`), `gsb_copias` **sin inicio de sesión** y sin sesiones, y funciones de pgcrypto en `extensions`            |
+| Ejecución transaccional                        | Un solo `begin … commit`, bloqueo de escritura de 15 s como máximo, migración copiada **literalmente**                                                 |
+| Comprobaciones críticas antes del COMMIT       | 23 comprobaciones; si falla una, «ABORTADO (ROLLBACK completo)» y no queda nada                                                                        |
+| Registro de aplicación única                   | Marca `aplicar_sql_13` con la huella MD5 de la migración; una segunda ejecución aborta                                                                 |
+| Verificación independiente de solo lectura     | Consulta 14: una sola `SELECT`, válida en una transacción `READ ONLY`, que incluye la consulta 11 completa                                             |
+| Recuperación                                   | §3 (respuesta perdida) y 15 (reversión)                                                                                                                |
+| Huellas y recuentos                            | §5                                                                                                                                                     |
 
 ## 2. Qué comprueba la consulta 14 (y 13 y 15 antes del COMMIT)
 
-1. **Identidad** del proyecto.
+1. **Compatibilidad estructural** y requisito de identidad externa del proyecto (ver aviso inicial).
 2. **Requisito:** estado de SQL 10 según la consulta 11, incluida completa. Antes de 13 debe decir
    `APLICADA`; después, `APLICADA + CIFRADO EN ORIGEN (20261208100000)`.
 3. **Cuerpo de las 8 funciones** (MD5 de `pg_proc.prosrc`, con CRLF → LF como única normalización):
@@ -173,3 +182,13 @@ Ejecutado el 06/12/2026 por la segunda sesión de Claude (conector oficial de Su
 SQL 10, con los archivos de `23ecb69`: **23/23 comprobaciones «OK»**, datos existentes intactos,
 clave pública sin establecer y `gsb_copias` sin inicio de sesión, según su informe GSB-164. Las
 copias siguen **sin activar**. **No repetir 13.**
+
+## Archivos revisados GSB-215/216 (10/12/2026)
+
+Revisión local para PR; no ejecutada en producción. Las migraciones originales no cambian.
+
+| Archivo                      | Líneas |  Bytes | SHA-256                                                            |
+| ---------------------------- | -----: | -----: | ------------------------------------------------------------------ |
+| `13-cifrado-en-origen.sql`   |   1499 | 123522 | `1b5009d9c4ac9a831f829a605b4c15751c81c31b054571ab022b953636dc7ed9` |
+| `14-estado-migracion-13.sql` |    501 |  45739 | `71f263404eb7fab2cf79bfbdeca758126c048fe55133eb2106f1b06a26e3a778` |
+| `15-reversion-13.sql`        |   1267 | 111076 | `dff4ed356f4f218210b2b057bdd3516b3d73247af363f6466841d49a8c1f8f23` |
