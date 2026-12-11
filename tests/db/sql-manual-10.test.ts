@@ -2,13 +2,12 @@
  * GSB-131 · Pruebas de los SQL manuales 10 (aplicar), 11 (estado, solo lectura) y 12 (revertir)
  * de la migración 20261207100000 (conservación y credencial de copias).
  *
- * Cada escenario trabaja en una COPIA de una base plantilla que reproduce el estado de producción:
- * todas las migraciones salvo 20261205120000 (P-37, no aplicada en producción) y 20261207100000,
- * la huella de GSB-2026-000001 y 000002, un administrador con factor MFA, un contacto y una
- * incidencia publicada. Todos los datos son FICTICIOS. Como en las pruebas de 07, la condición
- * current_database() = 'postgres' se sustituye por «true» (hay una prueba que demuestra que, sin
- * sustituirla, todo aborta). Además, como los roles son de todo el servidor y las demás pruebas
- * crean «gsb_copias», cada copia usa un rol propio (`rol(bd)`) en lugar de ese nombre.
+ * Cada escenario usa una COPIA local con datos FICTICIOS y SQL 07 aplicada. La
+ * compatibilidad depende de metadatos invariantes, nunca de incidencias concretas.
+ * El nombre de base se sustituye por true, porque cada copia local tiene un nombre propio;
+ * otra prueba verifica el rechazo sin esa sustitución. La identidad externa del proyecto
+ * requiere comprobar el panel o la conexión: los metadatos no distinguen una copia exacta.
+ * Cada copia usa además un rol propio porque los roles pertenecen a todo el servidor.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -218,19 +217,80 @@ describe('SQL manual 10/11/12 (GSB-131)', () => {
     expect((await estado(bd))[16]).toBe('1 / 0');
   });
 
-  it('otra base (sin la condición sustituida o sin la huella) aborta sin tocar nada', async () => {
+  it('el nombre de base ajeno o una función base alterada abortan sin tocar nada', async () => {
     const bd = await copia();
-    await abortaSinCambios(
-      bd,
-      conRol(ORIGINALES.aplicar, bd),
-      /ABORTADO: la huella de datos no coincide/,
-    );
-    await conBd(bd, (c) =>
-      c.query(`set session_replication_role = replica;
-        update gsb.incidencias set creada_en = now() where codigo_publico = 'GSB-2026-000001';`),
-    );
-    await abortaSinCambios(bd, SQL(bd).aplicar, /ABORTADO: la huella de datos no coincide/);
+    await abortaSinCambios(bd, conRol(ORIGINALES.aplicar, bd), /ABORTADO: metadatos incompatibles/);
+    await conBd(bd, async (c) => {
+      const def = (
+        await c.query(
+          "select pg_get_functiondef('gsb.cerrar_fotos_incidencia()'::regprocedure) as d",
+        )
+      ).rows[0].d as string;
+      await c.query(def.replace('begin', 'begin\n  perform 1;'));
+    });
+    await abortaSinCambios(bd, SQL(bd).aplicar, /ABORTADO: metadatos incompatibles/);
     expect((await estado(bd))[99]).toBe('BASE INCORRECTA');
+  });
+
+  it('la marca MD5 incorrecta, ausente o JSON null bloquea APLICADA y reversión', async () => {
+    const bd = await copia();
+    await ejecutar(bd, SQL(bd).aplicar);
+    for (const [detalles, esperado] of [
+      ['{"huella_migracion":"incorrecta"}', 'FALLO: incorrecta'],
+      ['{}', 'sin marca'],
+      ['{"huella_migracion":null}', 'sin marca'],
+    ]) {
+      await conBd(bd, async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          `update gsb.auditoria set detalles = $1::jsonb where accion = 'aplicar_sql_10'`,
+          [detalles],
+        );
+      });
+      const e = await estado(bd);
+      expect(e[99]).toBe('INESPERADO');
+      expect(e[17]).toBe(esperado);
+      await abortaSinCambios(bd, SQL(bd).revertir, /solo se revierte desde el estado APLICADA/);
+    }
+  });
+
+  it('una base vacía, una tabla ausente, RLS o permisos base alterados fallan cerrados', async () => {
+    const vacia = await copia();
+    await conBd(vacia, (c) => c.query('drop schema gsb cascade; drop schema api cascade'));
+    await expect(ejecutar(vacia, SQL(vacia).aplicar)).rejects.toThrow(
+      /ABORTADO: metadatos incompatibles/,
+    );
+    for (const cambio of [
+      'drop table gsb.categorias cascade',
+      'alter table gsb.categorias drop column descripcion',
+      'alter table gsb.categorias alter column descripcion type varchar(500)',
+      'alter table gsb.categorias disable row level security',
+      'grant execute on function gsb.cerrar_fotos_incidencia() to anon',
+      'revoke execute on function gsb.foto_publica_retirable(text) from authenticated',
+      'revoke execute on function api.retirar_publicacion(uuid,text) from authenticated',
+      'alter function gsb.cerrar_fotos_incidencia() security invoker',
+      'alter function gsb.cerrar_fotos_incidencia() owner to service_role',
+      'alter function gsb.cerrar_fotos_incidencia() set search_path = public',
+    ]) {
+      const bd = await copia();
+      await conBd(bd, (c) => c.query(cambio));
+      await abortaSinCambios(bd, SQL(bd).aplicar, /ABORTADO: metadatos incompatibles/);
+      expect((await estado(bd))[99]).toBe('BASE INCORRECTA');
+    }
+  });
+
+  it('sin incidencias tras la limpieza conserva aplicación y reversión válidas', async () => {
+    const bd = await copia();
+    await conBd(bd, (c) =>
+      c.query(
+        'set session_replication_role = replica; truncate gsb.incidencias cascade; set session_replication_role = origin',
+      ),
+    );
+    expect((await estado(bd))[99]).toBe('NO APLICADA');
+    expect((await ejecutar(bd, SQL(bd).aplicar)).every((f) => f.resultado === 'OK')).toBe(true);
+    expect((await estado(bd))[99]).toBe('APLICADA');
+    expect((await ejecutar(bd, SQL(bd).revertir)).every((f) => f.resultado === 'OK')).toBe(true);
+    expect((await estado(bd))[99]).toBe('NO APLICADA (revertida)');
   });
 
   it('un plazo ya aprobado aborta: la aplicación no puede activar purgas', async () => {
