@@ -3,6 +3,15 @@
 Proyecto: `gfijpxokvfbekuqxyjgm`. Migración: `20261207100000_conservacion_y_copias.sql` (P-44, P-45 y
 rol `gsb_copias`, GSB-124). **Ejecutar solo con autorización expresa.**
 
+> **Continuidad GSB-215/216.** SQL 10 y 13 ya están aplicados: no repetirlos. La versión antigua
+> dependía de incidencias de prueba eliminadas por GSB-196. La versión revisada en esta rama
+> verifica compatibilidad estructural (tablas/columnas y funciones base exactas, seguridad y permisos)
+> y coherencia de marcas MD5; no requiere recrear datos. **Antes de cualquier consulta o intervención,
+> identificar externamente `gfijpxokvfbekuqxyjgm` en el panel Supabase o en la conexión verificada.**
+> SQL por sí solo no distingue un clon idéntico. Las reversiones 12/15 no están autorizadas.
+> Las huellas de las secciones históricas corresponden a versiones anteriores: comprobar las actuales
+> sobre el commit revisado y sus archivos Raw; no mezclar versiones.
+
 | Archivo                                        | Qué hace                                                                       | Escribe |
 | ---------------------------------------------- | ------------------------------------------------------------------------------ | :-----: |
 | `supabase/manual/11-estado-migracion-10.sql`   | Consulta de estado: APLICADA, NO APLICADA, INESPERADO o BASE INCORRECTA (\*)   |   No    |
@@ -38,8 +47,9 @@ cifrado está presente.
 
 ## 1. Qué comprueba la consulta 11 (y 10 y 12 antes del COMMIT)
 
-1. **Identidad** del proyecto: la base se llama `postgres` y existe la huella de `GSB-2026-000001`
-   y `000002`.
+1. **Compatibilidad**, con identidad externa previa: base `postgres`, 14 tablas base con columnas
+   exactas, propietario y RLS; cuatro funciones de SQL 07 con cuerpo, atributos y permisos exactos.
+   No usa datos de incidencias ni puede identificar por sí sola el proyecto de Supabase.
 2. **Requisito:** está aplicada la migración `20261205100000` (SQL 07). La `20261205120000` (P-37) no
    está aplicada en producción y **no hace falta**. La fila 15 lo indica como dato informativo.
 3. **Cuerpo de las 7 funciones**, idéntico al de la migración (MD5 de `pg_proc.prosrc`). En el
@@ -211,3 +221,13 @@ Ejecutado el 06/12/2026 por la segunda sesión de Claude, conectada al proyecto 
 oficial de Supabase (MCP, OAuth, `project_ref=gfijpxokvfbekuqxyjgm`), con los archivos de `23ecb69`:
 **28/28 «OK»** («INTERVENCIÓN COMPLETADA») y datos existentes intactos, según su informe GSB-164.
 Las purgas nuevas siguen **sin activar** (plazos con `aprobado_por_vxg = false`). **No repetir 10.**
+
+## Archivos revisados GSB-215/216 (10/12/2026)
+
+Revisión local para PR; no ejecutada en producción. Las migraciones originales no cambian.
+
+| Archivo                        | Líneas | Bytes | SHA-256                                                            |
+| ------------------------------ | -----: | ----: | ------------------------------------------------------------------ |
+| `10-conservacion-y-copias.sql` |   1068 | 84255 | `ac24b5356c97224c15e24cb8115945f19e890b96499be9adee34bfed1da2165b` |
+| `11-estado-migracion-10.sql`   |    280 | 25698 | `138aeb6dc36959f9491597e82e58405cfe90ba9a3ef70206038bf058b5368e94` |
+| `12-reversion-10.sql`          |    835 | 71622 | `691ad1c542b964d933887ed4fec4e07a09131734d80ac6e08c1f226da7138fa9` |
