@@ -297,6 +297,7 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
   const ALMACEN = join(TRABAJO, 'storage');
   let servidor: Server;
   let URL_FOTOS = '';
+  let restauracionCreada = false;
   const faltar = new Set<string>();
   const pool = new pg.Pool({ connectionString: urlParaBd(BD), max: 3 });
   const ROL = `copias_e2e_${process.pid}`;
@@ -360,6 +361,15 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
     servidor?.close();
     await pool.query(`drop role if exists ${ROL}`).catch(() => undefined);
     await pool.end();
+    if (restauracionCreada) {
+      const admin = new pg.Client({ connectionString: urlParaBd('postgres') });
+      try {
+        await admin.connect();
+        await admin.query('drop database gsb_restauracion_copia with (force)');
+      } finally {
+        await admin.end();
+      }
+    }
   });
 
   /** Ejecuta el script sin bloquear (el servidor local de fotos tiene que poder responder). */
@@ -374,6 +384,7 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
           GSB_COPIA_FOTOS_CLAVE: CLAVE_FOTOS,
           GSB_COPIA_CLAVE_ID: claves.id,
           GSB_COPIA_FILAS_POR_PARTE: '2',
+          DATABASE_URL: urlParaBd('postgres'),
           ...env,
         },
       });
@@ -413,6 +424,7 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
     const destino = join(TRABAJO, 'restaurado');
     const restaurar = await script(['restaurar', dir, destino]);
     expect(restaurar.codigo, restaurar.salida).toBe(0);
+    restauracionCreada = true;
     sinDatosPersonales(restaurar.salida);
 
     // Contenido idéntico, tabla a tabla (no solo el número de filas).
@@ -439,6 +451,15 @@ describe('script de copias de principio a fin (base de datos propia, datos «PRU
     const original = await huella(BD);
     expect(Number(original.contactos!.split(':')[0])).toBe(2);
     expect(Number(original.fotos!.split(':')[0])).toBe(2);
+    expect(await huella('gsb_restauracion_copia')).toEqual(original);
+    // Una segunda restauración jamás elimina la base ya existente, ni siquiera con otro destino.
+    const repetir = await script(['restaurar', dir, join(TRABAJO, 'otro-destino')]);
+    expect(repetir.codigo).toBe(1);
+    expect(repetir.salida).toMatch(/base de restauración ya existe/);
+    expect(await huella('gsb_restauracion_copia')).toEqual(original);
+    await expect(prepararBd('gsb_restauracion_copia', { recrear: false })).rejects.toThrow(
+      /already exists/,
+    );
     expect(await huella('gsb_restauracion_copia')).toEqual(original);
 
     // Fotos descifradas en su ruta, idénticas a las de «Storage».
