@@ -1,5 +1,11 @@
 # Puesta en servicio (GSB-106, GSB-107)
 
+> **Estado vigente GSB-215/216 (10/12/2026; evidencia GSB-212, 09/12).** Recepción abierta.
+> P-40 aplicado y P-27 corregido/desplegado. No repetir apertura, SQL 10/13/17 ni despliegues ya cotejados.
+> «Equipo» sin habilitar: falta SMTP y segunda persona con firma/RAT/TOTP/custodia y autorización.
+> Copias y purgas generales sin activar. Las instrucciones de apertura y cierre de abajo son históricas;
+> no se ejecutan en esta preparación. Pendientes actuales en `activaciones-pendientes.md`.
+
 La persona titular autorizó la puesta en marcha de la página pública (GSB-106). Se publica la web y
 el mapa. **Solo se limita la función afectada por impedimentos:** la recepción de incidencias
 nuevas.
@@ -24,11 +30,11 @@ nuevas.
 
 ## Restricciones activas
 
-| Restricción                         | Motivo                                                                        | Cómo se levanta                        |
-| ----------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------- |
-| Sección «Equipo» retirada del panel | P-40 (revocación cruzada simultánea)                                          | Migración con bloqueo + autorización   |
-| Purga automática desactivada        | Plazos aprobados por VXG (VXG-GSB-001), purgas sin activar                    | Autorización expresa de activación     |
-| Copias de seguridad sin activar     | SQL 10 y 13 aplicados (GSB-164); faltan la clave de VXG y los secretos (P-41) | Pasos de `docs/copias-de-seguridad.md` |
+| Restricción                         | Motivo                                                                        | Cómo se levanta                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- |
+| Sección «Equipo» retirada del panel | P-40 resuelto; falta SMTP/segunda persona y habilitación autorizada           | Procedimiento SMTP/equipo y autorización específica |
+| Purga automática desactivada        | Plazos aprobados por VXG (VXG-GSB-001), purgas sin activar                    | Autorización expresa de activación                  |
+| Copias de seguridad sin activar     | SQL 10 y 13 aplicados (GSB-164); faltan la clave de VXG y los secretos (P-41) | Pasos de `docs/copias-de-seguridad.md`              |
 
 ### Cierre también en el servidor (GSB-118)
 
@@ -121,9 +127,9 @@ Faltan estas decisiones y actuaciones:
 ## Mejoras posteriores
 
 - **Autenticación:** P-29, «Secure password change» y «Require current password».
-- **Equipo:** SMTP y segundo administrador (P-31), tras resolver P-40.
+- **Equipo:** SMTP y segundo administrador (P-31); P-40 ya aplicado y comprobado.
 - **Panel:** P-37 y P-38.
 - **Conservación:** plazos y purga.
 - **Información legal:** inscripción registral, licencias y canal de accesibilidad.
 - **Accesibilidad:** auditoría manual de WCAG 2.2 AA.
-- **Copias:** rol de solo lectura para las copias.
+- **Copias:** rol sin lectura de tablas, solo exportación cifrada (SQL 13 aplicado); activación pendiente.
