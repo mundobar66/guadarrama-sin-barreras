@@ -505,9 +505,22 @@ Esto mide **este repositorio**, no el uso total de la cuenta, Packages ni el con
 salida 0,001/5 GB; Storage 0/1 GB; 57/500 000 invocaciones; MAU 1/50 000. Panel con retraso posible.
 No se consultan otros proyectos para estimar la capacidad de este.
 
-**Capacidad pendiente de acreditar:** la conexión GitHub no expone facturación/caché y el navegador
-cloud está sin sesión autenticada. Falta plan efectivo, consumo global/ciclo, presupuesto y bloqueo de
-gasto adicional; no se declaran 392 MB libres restando solo este repositorio. No se cambia ningún presupuesto.
+**Panel de la cuenta verificado el 11/12/2026 (continuidad GSB-216):** GitHub Free.
+Actions muestra 6,71 USD de consumo bruto y 6,71 USD de descuentos, con **0 USD facturables**.
+La cuota incluida de cómputo muestra 0/12 USD; almacenamiento Actions, **0 GB/0,5 GB**.
+Este último es el valor presentado por el panel: no acredita por sí solo espacio libre exacto en bytes
+ni sustituye la proyección de retención. Las alertas de consumo incluido están activas.
+
+El presupuesto de Actions de la cuenta es **0/0 USD**, con estado **Usage blocked**; Packages
+muestra también 0/0 USD y uso adicional bloqueado. Se consultó sin modificar límites ni contratar.
+El uso público descontado no es una factura de 6,71 USD. La interfaz incluye otros productos,
+pero no se han consultado sus repositorios ni se han alterado sus presupuestos.
+
+La identificación y la comprobación global de plan/presupuesto dejan de ser bloqueos pendientes.
+Sigue siendo obligatorio dimensionar toda la retención antes de activar copias y vigilar cambios
+posteriores; el almacenamiento de artefactos es distinto del almacenamiento de caché.
+Fuentes de la comprobación: <https://github.com/settings/billing> y
+<https://github.com/settings/billing/budgets>.
 
 Hoja de cálculo previa, con todas las cantidades en bytes:
 
