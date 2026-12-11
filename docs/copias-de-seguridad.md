@@ -1,27 +1,22 @@
 # Copias de seguridad cifradas en origen (P-41 · GSB-139, propuesta D de GSB-132)
 
-> **DESARROLLADAS Y SIN ACTIVAR (GSB-139, GSB-148).** La dirección autorizó desarrollar la propuesta
-> D, pero **no activarla en producción**. Hasta una autorización expresa:
->
-> - ~~no se aplica en producción la migración `20261208100000`~~ **aplicada y verificada en
->   producción (SQL 10 y SQL 13, GSB-164, 06/12/2026)**: `gsb_copias` no lee ninguna tabla y sigue
->   sin poder iniciar sesión;
-> - no se despliega la función `exportar-fotos`;
-> - no se establece la clave pública;
-> - no se activa la credencial `gsb_copias`;
-> - no se añaden secretos al entorno `copias-seguridad` de GitHub.
->
-> Sin esa configuración, el flujo termina en verde con el aviso «Copias sin activar» y no lee ningún
-> dato. **No se crean claves S3** (GSB-131).
+> **PREPARADAS, SIN ACTIVAR (GSB-215/216, 10/12/2026).** Evidencia de producción GSB-212,
+> 09/12: SQL 10/13 aplicados; `gsb_copias` NOLOGIN y sin lectura de tablas; sin clave pública.
+> `exportar-fotos` **ya desplegada y cotejada**: no se repite el despliegue. Sin secreto de función,
+> rechaza peticiones sin entregar datos. No hay copia real ni prueba de restauración VXG acreditada.
+> No se activan automatismos, secretos ni credenciales con esta preparación. Sin claves S3.
 
-El plan gratuito de Supabase **no ofrece copias de seguridad gestionadas**. La solución está pensada
-para no tener coste (GitHub Actions en un repositorio público) y no necesita ningún ordenador
-encendido. Las cuotas aplicables **no están verificadas** desde este entorno: §«Cuotas y límites de
-los planes gratuitos (GSB-204)».
+La solución utiliza un runner estándar de GitHub en el repositorio público, con almacenamiento
+sujeto a cuota compartida. **No se garantiza coste cero por el mero hecho de ser público.**
+Ver la medición, los límites oficiales y lo que falta acreditar en «Cuotas» más abajo.
+No se contrata ningún servicio. Las copias diarias no necesitan un ordenador permanentemente
+encendido; la generación/custodia de la clave y la primera restauración completa sí requieren
+un equipo seguro de VXG. El ordenador apagado del titular no se usa desde Work.
 
 **Activación expresa (GSB-204).** El flujo solo copia si se cumplen a la vez:
 
-- existe la variable del repositorio `GSB_COPIAS = activadas`;
+- existe el modo explícito de `GSB_COPIAS`: `ensayo` solo para ejecución manual autorizada en `main`,
+  o `activadas` para el calendario, después de la validación y autorización finales;
 - la configuración del entorno está completa;
 - Privacidad ya declara las copias (`copiasCifradasDesde` en `src/config/legal.ts`).
 
@@ -186,24 +181,20 @@ Un byte alterado se detecta, también si alguien recalcula el `.sha256` (probado
 
 ### Prueba trimestral de restauración
 
-**Cada trimestre, fuera de GitHub y con la clave privada** (requisito organizativo; propuesta). Se
-necesitan GnuPG, Node.js, una copia del repositorio y PostgreSQL local:
+Procedimiento completo y acta de resultados en [`restauracion-operativa.md`](restauracion-operativa.md).
+Se ejecuta fuera de GitHub y del navegador en la nube, en un ordenador seguro de VXG, con la clave
+privada y PostgreSQL desechable local. No se entrega la clave a Work ni a otros chats.
 
-```bash
-# 1. Descargar el artefacto de Actions (copia-gsb-<fecha>.tar y su .sha256) en una carpeta «copia»
-# 2. Importar la clave privada (pide la frase de paso)
-gpg --import privada-copias-vxg.asc
-# 3. Restaurar en una base LOCAL y descifrar las fotos (DATABASE_URL local)
-npm ci
-GSB_COPIA_CLAVE_ID=XXXXXXXXXXXXXXXX node scripts/copias/copia-seguridad.mjs restaurar copia restaurado
-```
+`restaurar` exige `DATABASE_URL` explícita a `127.0.0.1` o `[::1]`, base de conexión `postgres`,
+sin parámetros de conexión ni fragmentos. El directorio de salida debe ser nuevo y sin enlaces;
+la base fija `gsb_restauracion_copia` debe estar ausente. Si existe, se detiene **sin borrarla**.
+La lista de migraciones debe coincidir con la del manifiesto. No sustituir estas comprobaciones
+por un cambio de nombre o por borrar destinos que no se hayan identificado como desechables.
 
-- **Correcto:** «Copia RECUPERABLE», con las filas restauradas iguales a las de la copia en cada
-  tabla y todas las fotos descifradas.
-- **Después:** borrar `restaurado/` y la base `gsb_restauracion_copia`, y quitar la clave privada
-  del ordenador (`gpg --delete-secret-keys`).
-- La puede hacer VXG en su ordenador, o una sesión de trabajo que reciba la clave **solo para esa
-  prueba**, con autorización expresa.
+La primera copia no se da por recuperable hasta superar descifrado (nivel 3) y restauración
+(nivel 4), con recuentos iguales tabla a tabla y todas las fotografías verificadas. Después se
+limpian solo el destino y la base de ensayo, preservando la custodia independiente de VXG.
+Una prueba sintética en desarrollo no acredita la primera restauración real de VXG.
 
 ## Copias incompletas
 
@@ -246,20 +237,19 @@ o pocos miles de incidencias), es despreciable.
 - volumen total ≈ 90 copias × (fotos + datos);
 - ejemplo: con 300 MiB de fotos son unos **27 GiB** de artefactos.
 
-**Riesgo y propuesta:** el registro de cada copia indica su tamaño. Si una copia supera unos
-**500 MiB**, conviene que la dirección decida entre reducir la retención, copiar las fotos solo una
-vez por semana o hacer copias incrementales (las fotos no cambian). Hoy el volumen es mínimo: no
-hay fotos publicadas.
+**Riesgo de cuota (GSB-216):** no esperar a que una sola copia alcance 500 MiB: hay que presupuestar
+las 90 copias, los artefactos de CI y el resto de Actions/Packages de la cuenta. El límite efectivo
+por copia puede ser de pocos MB. Antes de activar, medir la primera copia en una intervención
+controlada y acreditar capacidad para toda la retención; cualquier cambio de frecuencia o retención
+requiere decisión y documentación coherente en Privacidad.
 
-**NO VERIFICADO (requiere el proyecto real o la documentación oficial, inaccesible desde este
-entorno):**
+**Pendiente de ensayo real:**
 
 - los límites de la función en el plan gratuito (memoria, tiempo, tamaño de la petición a
   PostgREST con una foto de 5 MiB en hexadecimal, unos 10 MiB);
 - la conexión de `gsb_copias` a través del pooler de Supabase;
-- `pgcrypto` en el PostgreSQL de Supabase (verificado en local con la versión 16; en el CI se
-  prueba con la 15 y la 17);
-- las cuotas de artefactos de GitHub para repositorios públicos.
+- el rendimiento efectivo con una foto máxima en producción; `pgcrypto` 1.3 sí consta instalado
+  en GSB-212. Los límites oficiales y las cuotas de cuenta se distinguen en la sección «Cuotas».
 
 ## Seguridad
 
@@ -290,7 +280,12 @@ improvises.
 
 **Condiciones:** la clave privada nunca está en GitHub ni en Supabase; no se usan claves S3; no
 se procesan datos personales en claro en GitHub; plan gratuito, sin contratar nada; retención
-inicial de **90 días**, revisando la capacidad cuando una copia se acerque a **500 MiB**.
+inicial prevista de **90 días**, condicionada a capacidad compartida suficiente para toda la retención.
+No activar el calendario antes de la primera restauración real aprobada. La rama GSB-215 prepara
+`GSB_COPIAS=ensayo`: únicamente `workflow_dispatch` sobre `refs/heads/main`, con Privacidad y toda
+la configuración, puede crear una copia. En ese modo, `schedule` devuelve `activa=false` y declara
+«calendario deshabilitado»; eventos desconocidos y ramas distintas fallan cerrados. No está
+configurado ni usado en producción. Revisar y fusionar el cambio antes de autorizar la primera copia.
 
 ### Paso 0. Estado y limpieza del sistema anterior
 
@@ -299,10 +294,12 @@ inicial de **90 días**, revisando la capacidad cuando una copia se acerque a **
    El flujo falla a propósito mientras existan.
 2. Si alguna vez se crearon claves S3 en Supabase (**Storage → Settings → S3 Access Keys**),
    **revócalas**. Son globales.
-3. Ejecuta **11** y **14**. Tras GSB-164 deben decir `APLICADA + CIFRADO EN ORIGEN
+3. Usa únicamente **11/14 corregidos y revisados**, con identidad externa previa; los antiguos
+   dependen de incidencias borradas. No ejecutar SQL 10 ni 13 otra vez. Tras GSB-164 deben decir `APLICADA + CIFRADO EN ORIGEN
 (20261208100000)` y `APLICADA`, con la fila 11 de 14 en «sin establecer».
 4. Ejecuta **16** (consistencia de fotos). Debe decir `COHERENTE`. Con producción tal como la
-   describió Work (4 fotos rechazadas en cuarentena y ninguna pública), la fila 2 debe ser `4 / 0`.
+   describió Work en GSB-212 (0 fotos), la fila 2 debe ser `0 / 0`; volver a contar al activar,
+   porque la recepción está abierta y los recuentos pueden haber cambiado.
    Si dice `INCOHERENTE` o `REVISAR`, **detente**: todas las copias se rechazarían o hay un archivo
    público inesperado.
 
@@ -377,25 +374,21 @@ es «RSA y RSA» o no es pública: no sigas. Comprueba con 14: fila 11 «estable
 
 ### Paso 4. Función `exportar-fotos` y su secreto
 
-1. Genera una clave aleatoria de 40 caracteres o más **en el gestor de contraseñas** (generador de
-   contraseñas, sin símbolos raros). Es `GSB_COPIA_FOTOS_CLAVE`.
-2. Supabase → **Edge Functions → Secrets**: crea `GSB_COPIA_FOTOS_CLAVE` con ese valor.
-3. Despliega la función `supabase/functions/exportar-fotos/index.ts` con **verificación de JWT
-   desactivada** (se protege con su propia clave, como `purgar-archivos`). Desde el teléfono, el
-   panel permite crear una función pegando el código (**Edge Functions → Deploy a new function →
-   Via Editor**; NO VERIFICADO): nombre exacto `exportar-fotos`, contenido del archivo **Raw** de
-   `main`, y en su configuración, desactivar **Verify JWT**. Desde un ordenador, con la CLI:
-   `supabase functions deploy exportar-fotos --project-ref gfijpxokvfbekuqxyjgm --no-verify-jwt`.
-4. Comprobación sin datos: la función solo responde a `POST` con la cabecera correcta y una huella
-   existente. Una petición `GET` a `https://gfijpxokvfbekuqxyjgm.supabase.co/functions/v1/exportar-fotos`
-   debe responder **405** (con «Verify JWT» activado respondería 401: revisa el ajuste). No hagas
-   pruebas con fotos reales fuera del flujo.
+**Despliegue HECHO y cotejado (GSB-212). No repetir ni cambiar sus protecciones.**
+SHA-256 del código cotejado: `a0073674bace9aecea321e9b6396aaebc3262b62e546330bb1d45a6bca35da39`.
+La configuración existente utiliza su propia clave; no se modificó Verify JWT.
+Sin clave: GET 405, POST sin clave o con clave de prueba incorrecta 503, sin datos y con `no-store`.
+
+Cuando exista autorización, clave pública y custodia acreditadas: generar `GSB_COPIA_FOTOS_CLAVE`
+solo en un gestor seguro y transferirla privadamente a Supabase y GitHub. Nunca copiarla al chat,
+resultado SQL, captura o repositorio. Si no hay transferencia privada posible desde Android, aplazar.
 
 ### Paso 5. Credencial `gsb_copias` (solo ahora)
 
-1. En el SQL Editor: `select gsb.activar_credencial_copias();`. Solo funciona con la clave pública
-   establecida y sin lectura de tablas; si no, «ABORTADO…». Copia el resultado **directamente al
-   gestor de contraseñas**: no se vuelve a mostrar.
+1. La función `gsb.activar_credencial_copias()` devuelve una contraseña. **No ejecutarla mediante
+   un canal que exponga resultados al chat o al historial de la sesión.** Con autorización,
+   emplear una sesión privada del titular, con traslado directo al gestor y sin capturas. Requiere
+   clave pública y ausencia de lectura de tablas. Si no puede custodiarse privadamente, detenerse.
 2. Supabase → **Connect → Session pooler**: copia la URI y sustituye el usuario por
    `gsb_copias.gfijpxokvfbekuqxyjgm` y la contraseña por la del punto anterior:
    `postgresql://gsb_copias.gfijpxokvfbekuqxyjgm:<clave>@<host-del-pooler>:5432/postgres`.
@@ -413,9 +406,10 @@ GitHub → **Settings → Environments → copias-seguridad** (restringido a `ma
 
 Ningún otro secreto. Nunca la clave privada ni su frase.
 
-A partir de aquí, la ejecución diaria termina en **rojo** con «falta la activación expresa». Es
-intencionado (GSB-204): la configuración ya existe, pero todavía no hay activación. Sigue con los
-pasos 7 y 8 sin demora.
+Sin un modo explícito, la configuración parcial termina en **rojo**, sin copiar. Para preparar
+el ensayo autorizado tras revisar/fusionar esta rama, `GSB_COPIAS=ensayo` mantiene el calendario
+sin copiar mientras se completan los pasos. Esto no sustituye la autorización ni las restantes
+guardas de la ejecución manual. No utilizar `activadas` durante esa preparación.
 
 ### Paso 7. Privacidad
 
@@ -428,27 +422,30 @@ Mientras `copiasCifradasDesde` sea `null`, dice que **por ahora no se hacen**. A
 copia, una PR autorizada pone en `copiasCifradasDesde` (`src/config/legal.ts`) la fecha de inicio. Se
 fusiona y se despliega; sin ese cambio, el flujo se niega a copiar.
 
-### Paso 8. Primera copia real
+### Paso 8. Primera copia real manual (sin calendario)
 
-1. **Activación expresa:** GitHub → **Settings → Secrets and variables → Actions → Variables → New
-   repository variable**: `GSB_COPIAS` = `activadas`. Después, **Actions → Copia de seguridad →
-   Run workflow**, rama `main`.
+1. Solo tras revisión/fusión del modo de ensayo, custodia, cuota, configuración y autorización
+   concreta: variable del repositorio `GSB_COPIAS=ensayo`. **Actions → Copia de seguridad →
+   Run workflow**, rama `main`. No cambiarla a `activadas`; el calendario permanece sin copiar.
 2. Resultado esperado en el registro, sin datos personales:
    - «Credencial: sin lectura de tablas (solo exportación cifrada)»;
-   - número de tablas, partes y filas, y número de fotos (con los datos actuales, 4);
+   - número de tablas, partes y filas, y número de fotos (recuentos obtenidos inmediatamente antes);
    - «Copia completa»; «Comprobación estructural: forma OpenPGP (RSA 4096, SEIPD v1)»;
    - «Validación criptográfica y restauración: NO realizadas aquí»;
    - tamaño de la copia y duración (anótalos: son los **límites efectivos** medidos).
 3. Si termina en rojo con «INCOMPLETA», ejecuta 16 y comunica su tabla. Si falla por otra causa,
    comunica solo el mensaje de error.
-4. Comunica el enlace de la ejecución.
+4. Comunica el enlace de la ejecución. Mantener el modo `ensayo` después de crear el artefacto:
+   descargarlo, validar y restaurar según el paso 9. Solo tras éxito real y autorización expresa
+   se propone `GSB_COPIAS=activadas` para el calendario. No hacer esa transición automáticamente.
 
 ### Paso 9. Validación criptográfica y restauración (obligatoria antes de dar las copias por buenas)
 
 En un ordenador, con un ejemplar de la clave privada: §«Prueba trimestral de restauración».
 Resultado esperado: GOODMDC en cada archivo, «Copia RECUPERABLE», filas iguales tabla a tabla y las
-4 fotos descifradas. Después, borra la carpeta restaurada, la base local y la clave privada del
-ordenador. Hasta superar este paso, **las copias no se consideran verificadas**.
+fotografías esperadas descifradas. Después, limpiar únicamente la base, carpeta y almacén temporal
+creados para ese ensayo, según `restauracion-operativa.md`; conservar las custodias independientes.
+Hasta superar este paso, **las copias no se consideran verificadas**.
 
 **Verificación en Windows, sin PostgreSQL (nivel 3, GSB-204).** Descarga el artefacto
 (`copia-gsb-<fecha>.tar` y su `.sha256`), importa la clave privada en Kleopatra y ejecuta:
@@ -468,13 +465,13 @@ Borra lo descifrado al terminar y no usa la red. La restauración completa en un
 
 ### Límites efectivos a comprobar
 
-| Límite                                                   | Cómo se comprueba                                                      | Estado        |
-| -------------------------------------------------------- | ---------------------------------------------------------------------- | ------------- |
-| Tamaño máximo de foto (6 MiB)                            | Consulta 16, fila 7                                                    | Paso 0        |
-| Memoria y tiempo de `exportar-fotos` en el plan gratuito | Primera copia (duración por foto); documentación de Supabase           | NO VERIFICADO |
-| Petición a PostgREST con una foto de 5 MiB (≈10 MiB hex) | Primera copia con la foto más grande                                   | NO VERIFICADO |
-| Duración total (límite del trabajo: 60 min)              | Registro de la primera copia                                           | NO VERIFICADO |
-| Almacenamiento de artefactos (90 copias)                 | Tamaño de la primera copia × 90; revisar a partir de 500 MiB por copia | NO VERIFICADO |
+| Límite                                                   | Cómo se comprueba                                                       | Estado        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- | ------------- |
+| Tamaño máximo de foto (6 MiB)                            | Consulta 16, fila 7                                                     | Paso 0        |
+| Memoria y tiempo de `exportar-fotos` en el plan gratuito | Primera copia (duración por foto); documentación de Supabase            | NO VERIFICADO |
+| Petición a PostgREST con una foto de 5 MiB (≈10 MiB hex) | Primera copia con la foto más grande                                    | NO VERIFICADO |
+| Duración total (límite del trabajo: 60 min)              | Registro de la primera copia                                            | NO VERIFICADO |
+| Almacenamiento de artefactos (90 copias)                 | Suma global compartida + 90 copias + margen; comprobar antes de activar | NO VERIFICADO |
 
 ### Desactivar
 
@@ -482,32 +479,54 @@ Borrar la variable `GSB_COPIAS` detiene las copias al momento (GSB-204). El fluj
 rojo, «falta la activación expresa», mientras queden secretos. Borrar también los secretos del
 entorno lo deja en verde, «Copias sin activar». Borrar el secreto `GSB_COPIA_FOTOS_CLAVE` de la
 función impide además que se lea ninguna foto. Para retirar la credencial: `alter role gsb_copias nologin;`. Para
-deshacer la migración: SQL 15.
+deshacer la migración: solo mediante reversión corregida y con autorización propia; no ejecutar SQL 15 antiguo.
 
-### Cuotas y límites de los planes gratuitos (GSB-204)
+### Cuotas y límites de los planes gratuitos (GSB-216, 10/12/2026)
 
-**VERIFICADO desde esta sesión** (API de GitHub, 09/12/2026):
+**Verificado mediante conector GitHub, dos páginas completas de artefactos:** 142 artefactos
+vigentes, **107 871 251 bytes** (107,87 MB decimales; 102,87 MiB). Ninguno se denomina copia de GSB.
+La bajada frente a 158 en GSB-212 es una diferencia de inventario; Work no ha borrado artefactos.
+Esto mide **este repositorio**, no el uso total de la cuenta, Packages ni el consumo acumulado facturable.
 
-- el repositorio es **público**;
-- el flujo «Copia de seguridad» está **activo** y se ha ejecutado tres veces por calendario (06,
-  07 y 08/12/2026), siempre en verde y «sin activar»;
-- el repositorio tiene 154 artefactos, todos de CI.
+**Documentación oficial consultada el 10/12/2026:**
 
-**NO VERIFICADO:** la documentación oficial de GitHub y de Supabase no es accesible desde este
-entorno, y no se han pedido permisos de red nuevos (GSB-184). No se anotan cifras de memoria.
+- GitHub Free incluye **500 MB de artefactos**, compartidos con Packages y otros repositorios
+  de la cuenta. Los runners estándar en repositorios públicos son gratuitos; los grandes no.
+  Caché: **10 GB por repositorio**, cuota separada. El almacenamiento se acumula por horas;
+  borrar archivos no borra el consumo ya acumulado del ciclo. El panel puede retrasarse 6–12 horas.
+- GitHub puede desactivar los flujos programados de un repositorio público tras **60 días sin actividad**.
+  El calendario puede sufrir retrasos; no equivale a garantía de recuperación diaria.
+- Supabase Free: **500 MB de BD por proyecto**, **1 GB Storage**, **5 GB de salida** y **500 000
+  invocaciones**. Las cuotas de consumo, salvo tamaño BD, se aplican a la organización.
+- Edge Functions: **256 MB de memoria**, **150 s de duración en Free**, **2 s de CPU** por worker
+  y **150 s de espera de petición**. Una medición local no demuestra que una foto máxima pase en Supabase.
 
-| Comprobación pendiente                                                        | Quién y cómo                                                                                                 |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Actions y almacenamiento de artefactos gratuitos en repositorios públicos     | Dirección o titular: GitHub → Settings → Billing and plans (cuenta `mundobar66`) y documentación de GitHub   |
-| Retención máxima de artefactos (el flujo pide 90 días)                        | Titular: Settings → Actions → General → «Artifact and log retention»; debe permitir 90 días                  |
-| Desactivación automática de flujos programados en repositorios sin actividad  | Documentación de GitHub; si ocurre, Actions → Copia de seguridad → «Enable workflow»                         |
-| Límites del plan gratuito de Supabase (base de datos, almacenamiento, salida) | Segunda sesión: `search_docs` del MCP de Supabase y panel _Usage_; anotar el uso actual frente a cada límite |
-| Memoria, tiempo y tamaño de petición de `exportar-fotos` (Edge Functions)     | Segunda sesión: `search_docs` («Edge Functions limits») y registro de la primera copia                       |
-| Pausa del proyecto gratuito por inactividad                                   | Segunda sesión: documentación. La recepción abierta genera actividad, pero no consta que eso evite la pausa  |
+**Último uso Supabase acreditado (GSB-212, 09/12; no se consulta de nuevo aquí):** BD 0,029/0,5 GB;
+salida 0,001/5 GB; Storage 0/1 GB; 57/500 000 invocaciones; MAU 1/50 000. Panel con retraso posible.
+No se consultan otros proyectos para estimar la capacidad de este.
 
-Tráfico que generan las copias en Supabase: cada copia descarga **todas** las fotos una vez a
-través de `exportar-fotos`. Con el volumen actual es despreciable, pero cuenta como tráfico de salida.
-Hay que vigilarlo cuando crezca el número de fotos (§«Límites de memoria y almacenamiento»).
+**Capacidad pendiente de acreditar:** la conexión GitHub no expone facturación/caché y el navegador
+cloud está sin sesión autenticada. Falta plan efectivo, consumo global/ciclo, presupuesto y bloqueo de
+gasto adicional; no se declaran 392 MB libres restando solo este repositorio. No se cambia ningún presupuesto.
+
+Hoja de cálculo previa, con todas las cantidades en bytes:
+
+`presupuesto_copias = cuota_compartida - otros_artefactos_y_Packages - margen_de_CI_y_crecimiento`
+
+`90 * tamaño_copia_máxima_previsto <= presupuesto_copias`
+
+Ejemplo conservador, **no capacidad acreditada**: 500 000 000 bytes menos los 107 871 251 medidos y
+100 000 000 de margen dejarían solo 292 128 749 para copias, unos **3,25 MB por copia a 90 días**,
+y únicamente si no existiera otro consumo. Fotos: contar también descarga diaria y sobrecarga de
+hexadecimal al presupuestar salida; comprobar unidades y consumo real, no asumir que equivale al tamaño original.
+
+Fuentes oficiales:
+
+- <https://docs.github.com/en/billing/concepts/product-billing/github-actions>
+- <https://docs.github.com/en/actions/reference/limits>
+- <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows>
+- <https://supabase.com/docs/guides/platform/billing-on-supabase>
+- <https://supabase.com/docs/guides/functions/limits>
 
 ### pg_net (no afecta a las copias)
 
@@ -517,34 +536,27 @@ llamada desde pg_cron); eso es otra autorización.
 
 ## Recuperación (solo ante una pérdida real y con autorización expresa)
 
-1. **Datos:** `restaurar` (§«Prueba trimestral») deja los datos en la base local
-   `gsb_restauracion_copia`. Para llevarlos a un proyecto (con autorización), se vuelcan con
-   `pg_dump --data-only --schema=gsb gsb_restauracion_copia` y se cargan en una base con todas las
-   migraciones aplicadas y las tablas de `gsb` vacías, con `session_replication_role = replica`.
-2. **Fotografías:** `restaurado/fotos/fotos-cuarentena/` y `restaurado/fotos/fotos-publicas/`, con
-   la **misma ruta** que en Storage. Se suben a los buckets del mismo nombre desde el panel de
-   Supabase (Storage) o con su API, conservando la ruta.
+La restauración local y la recuperación del servicio son operaciones distintas. Aplicar
+[`restauracion-operativa.md`](restauracion-operativa.md): conservar el artefacto original,
+restaurar en PostgreSQL desechable y validar antes de preparar cualquier carga productiva.
+No se proporciona una orden genérica para volcar sobre Supabase: hacen falta identidad y estado
+del destino, reconciliación de cuentas/UUID, rutas de Storage, coherencia de migraciones y revisión
+de los plazos restaurados frente a los cron que aún existan. Un plan específico debe resolver
+esos puntos y recibir autorización antes de escribir en producción.
 
 ### Cuentas de administración (sin exportar secretos TOTP)
 
-Las cuentas, las contraseñas y los factores TOTP están en `auth` y **no se copian nunca**. Un
-secreto TOTP exportado permitiría suplantar el segundo factor. Para recuperar el acceso:
+Las cuentas, contraseñas y secretos TOTP de `auth` **no se copian**. Las filas de
+`gsb.miembros_equipo` no recuperan por sí solas el acceso. Si se conserva el proyecto, comprobar
+las cuentas existentes sin restablecerlas preventivamente; si se autorizara otro destino, preparar
+altas y reconciliación de roles con sus nuevos UUID, preservando la auditoría histórica.
 
-1. **Si se conserva el proyecto de Supabase**, las cuentas no se pierden con una restauración de
-   `gsb`. Si una persona pierde su TOTP, la administración técnica borra ese factor con la API de
-   administración de Supabase Auth (o desde Authentication → Users, si el panel lo ofrece; NO
-   VERIFICADO), y la persona configura uno nuevo al entrar.
-2. **Si hay que recuperar en un proyecto nuevo** (con autorización):
-   - VXG invita de nuevo a cada persona (Authentication → Users → Invite). La persona activa su
-     cuenta en `/gestion/activar/` y configura un **TOTP nuevo**;
-   - la administración técnica asigna los roles en el editor SQL, sustituyendo los antiguos de
-     `gsb.miembros_equipo`, que apuntan a cuentas que ya no existen;
-   - la auditoría conserva los identificadores antiguos como registro histórico.
-3. **Requisito organizativo:** VXG mantiene fuera de GitHub una lista del equipo (nombre, correo y
-   rol). Es lo único necesario para volver a invitar a cada persona.
-
-Restaurar en producción o en otro proyecto **requiere autorización expresa**. No se crean
-proyectos de Supabase sin ella.
+La lista privada de equipo debe incluir roles y canales de contacto, junto con un procedimiento
+de recuperación personal de MFA y de configuración/secretos. No basta por sí sola para recuperar
+el servicio. **No borrar factores MFA ni asignar roles desde SQL como rutina de restauración.**
+Cualquier recuperación de cuenta, privilegio o cambio de factor requiere alcance y autorización
+específicos, conservando el acceso de la administración que siga operativa. No se crean proyectos
+Supabase con esta preparación.
 
 ## Pruebas (VERIFICADO en local; también se ejecutan en el CI)
 
@@ -602,3 +614,10 @@ proyectos de Supabase sin ella.
 - **GSB-148:** corregido el inspector estructural (aceptaba bloques falsos); separados los cuatro
   niveles de comprobación; protecciones contra la activación del sistema anterior; SQL manual 13,
   14, 15 y 16; instrucciones completas de activación.
+
+## Continuidad GSB-215/216
+
+Preparados el modo de ensayo manual, las barreras de restauración, la corrección de SQL 11/14 y
+12/15 y los procedimientos de SMTP/equipo/purgas. Ninguna variable, secreto, clave privada o copia
+real se ha creado con esta intervención. No se repiten SQL 10, 13, 17 ni el despliegue de funciones.
+Las pruebas locales no sustituyen la primera copia y restauración reales de VXG.
