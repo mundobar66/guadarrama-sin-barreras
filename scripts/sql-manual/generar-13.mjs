@@ -6,8 +6,8 @@
  *   supabase/manual/14-estado-migracion-13.sql   consulta independiente de SOLO LECTURA
  *   supabase/manual/15-reversion-13.sql          reversión de emergencia al estado de SQL 10
  *
- * Mismas garantías que SQL 10 (GSB-131), con sus mismas piezas (generar-10.mjs): huella del
- * proyecto, bloqueo, MD5 de los cuerpos con CRLF → LF como ÚNICA normalización, permisos efectivos
+ * Mismas garantías que SQL 10 (GSB-131), con sus mismas piezas (generar-10.mjs): comprobación de
+ * compatibilidad estructural, bloqueo, MD5 de los cuerpos con CRLF → LF como ÚNICA normalización, permisos efectivos
  * de todos los roles, comprobaciones críticas antes del COMMIT, ROLLBACK automático, marca única
  * con la huella de la migración y huellas de todo lo que no debe cambiar (datos, equipo, MFA,
  * roles, políticas, otras funciones, configuración y pg_cron). Además, la consulta de estado de
@@ -40,7 +40,18 @@ export const SALIDAS = {
 
 export function generar() {
   const { piezas } = construir();
-  const { identidad, bloqueo, huellas, abortarSi, cuerpo, sentencia, md5, lf } = piezas;
+  const {
+    identidad,
+    compatibilidad,
+    avisoIdentidad,
+    bloqueo,
+    huellas,
+    abortarSi,
+    cuerpo,
+    sentencia,
+    md5,
+    lf,
+  } = piezas;
   const consulta10 = piezas.consulta;
   const mig = leer(MIGRACION);
   const mig10 = leer(MIGRACION_10);
@@ -78,10 +89,7 @@ ${consulta10}
 ) s where s.orden = 99),
 dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
 huella as (
-  select (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
-                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+  ${compatibilidad} as ok
 ),
 copias as (select oid from pg_roles where rolname = 'gsb_copias'),
 -- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
@@ -172,7 +180,9 @@ marcas as (
          coalesce(max(id) filter (where accion = 'revertir_sql_13'), 0) as revertir,
          count(*) filter (where accion = 'aplicar_sql_13') as n_aplicar,
          count(*) filter (where accion = 'revertir_sql_13') as n_revertir,
-         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_13'))[1] as huella_marca
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_13'))[1] as huella_marca,
+         coalesce(bool_and(coalesce(entidad = 'migracion' and entidad_id = '${VERSION}'
+           and (accion <> 'aplicar_sql_13' or detalles ->> 'huella_migracion' = '${huellaMigracion}'), false)), true) as marcas_ok
   from gsb.auditoria where accion in ('aplicar_sql_13', 'revertir_sql_13')
 ),
 c as (
@@ -207,21 +217,22 @@ e as (
   select c.*,
     case
       when not huella_ok then 'BASE INCORRECTA'
+      when not marcas_ok then 'INESPERADO'
       when estado10 in ('NO APLICADA', 'NO APLICADA (revertida)') and funciones_nuevas = 0 and not hay_tabla
            and not hay_vista then 'REQUIERE SQL 10'
       when estado10 = 'APLICADA' and funciones_nuevas = 0 and cuerpos_previos and not hay_tabla and not hay_vista
-           and seguridad_ok and indebidos is null and aplicar <= revertir
+           and seguridad_ok and indebidos is null and aplicar <= revertir and n_aplicar = n_revertir
            then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
       when estado10 = '${ESTADO_CIFRADO}' and funciones_nuevas = 6 and cuerpos_aplicados and seguridad_ok
            and indebidos is null and hay_tabla and tabla_rls and acceso_tabla is null and hay_vista
-           and vista_barrera and acceso_vista is null and hay_rol and rol_ok and aplicar > revertir then 'APLICADA'
+           and vista_barrera and acceso_vista is null and hay_rol and rol_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA'
       else 'INESPERADO'
     end as estado
   from c
 )
 select v.orden, v.comprobacion, v.resultado
 from e cross join lateral (values
-  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (1, 'Compatibilidad estructural (identidad gfijpxokvfbekuqxyjgm: verificar externamente)', case when huella_ok then 'OK' else 'FALLO' end),
   (2, 'Requisito: estado de la migración 20261207100000 (consulta 11)', estado10),
   (3, 'Funciones nuevas presentes (de 6)', funciones_nuevas::text),
   (4, 'Cuerpo de las 8 funciones (MD5, CRLF→LF)',
@@ -289,7 +300,8 @@ from gsb_estado_final where orden <> 99;`;
     raise exception 'ABORTADO (ROLLBACK completo): gsb_copias tiene una sesión abierta (copia en curso); reintentar más tarde';
   end if;`;
 
-  const fecha = '-- (Archivo GENERADO por scripts/sql-manual/generar-13.mjs: no editar a mano.)';
+  const fecha = `${avisoIdentidad}
+-- (Archivo GENERADO por scripts/sql-manual/generar-13.mjs: no editar a mano.)`;
 
   // ------------------------------------------------------------------ 14 · solo lectura
   const sql14 = `-- =============================================================================
@@ -307,7 +319,7 @@ ${fecha}
 --   APLICADA                 todo presente y correcto, con su marca única: NO repetir 13.
 --   INESPERADO               restos parciales, permisos o rol distintos de lo esperado: NO
 --                            ejecutar nada; copiar la tabla.
---   BASE INCORRECTA          no es el proyecto gfijpxokvfbekuqxyjgm: NO ejecutar nada.
+--   BASE INCORRECTA          metadatos incompatibles: NO ejecutar nada. No es una prueba de identidad externa.
 -- Las filas 10, 11 y 12 son informativas (inicio de sesión de gsb_copias, clave pública, pg_net/Vault).
 -- =============================================================================
 ${consulta};
@@ -335,7 +347,7 @@ ${fecha}
 -- «aplicar_sql_13» de la auditoría guarda la huella MD5 de la migración aplicada.
 --
 -- QUÉ HACE (todo o nada):
---   0. Comprueba la huella del proyecto y bloquea la escritura en incidencias, fotos, contactos,
+--   0. Comprueba la compatibilidad estructural y bloquea la escritura en incidencias, fotos, contactos,
 --      historial, equipo, configuración y auditoría (unos segundos; aborta si no lo logra en 15 s).
 --   1. Exige estado previo NO APLICADA (con SQL 10 APLICADA), gsb_copias SIN inicio de sesión y sin
 --      sesiones abiertas, y las funciones de pgcrypto necesarias. Si no, aborta.
