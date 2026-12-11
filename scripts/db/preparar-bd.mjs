@@ -26,7 +26,7 @@ export function urlParaBd(nombre) {
 
 function comprobarHostLocal() {
   const host = new URL(URL_ADMIN).hostname;
-  if (!['127.0.0.1', 'localhost', 'postgres', '::1'].includes(host)) {
+  if (!['127.0.0.1', 'localhost', 'postgres', '::1', '[::1]'].includes(host)) {
     throw new Error(
       `Por seguridad, solo se admiten bases de datos locales o de CI (host: ${host})`,
     );
@@ -41,15 +41,32 @@ export async function listarMigraciones() {
     .map((f) => join(dir, f));
 }
 
-export async function prepararBd(nombre) {
+export async function comprobarBdNueva(nombre) {
+  comprobarHostLocal();
+  if (!/^[a-z0-9_]+$/.test(nombre)) throw new Error(`Nombre de base de datos no válido: ${nombre}`);
+  const admin = new pg.Client({ connectionString: URL_ADMIN });
+  try {
+    await admin.connect();
+    if ((await admin.query('select 1 from pg_database where datname = $1', [nombre])).rowCount)
+      throw new Error('La base de restauración ya existe; no se borra ni se reutiliza');
+  } finally {
+    await admin.end();
+  }
+}
+
+export async function prepararBd(nombre, { recrear = true } = {}) {
   comprobarHostLocal();
   if (!/^[a-z0-9_]+$/.test(nombre)) throw new Error(`Nombre de base de datos no válido: ${nombre}`);
 
   const admin = new pg.Client({ connectionString: URL_ADMIN });
   await admin.connect();
-  await admin.query(`drop database if exists ${nombre} with (force)`);
-  await admin.query(`create database ${nombre}`);
-  await admin.end();
+  try {
+    // restaurar usa recrear:false: CREATE falla si existe, incluso si apareció tras el chequeo.
+    if (recrear) await admin.query(`drop database if exists ${nombre} with (force)`);
+    await admin.query(`create database ${nombre}`);
+  } finally {
+    await admin.end();
+  }
 
   const cliente = new pg.Client({ connectionString: urlParaBd(nombre) });
   await cliente.connect();

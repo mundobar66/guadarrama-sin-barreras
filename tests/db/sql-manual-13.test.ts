@@ -2,11 +2,10 @@
  * GSB-148 · Pruebas de los SQL manuales 13 (aplicar), 14 (estado, solo lectura) y 15 (revertir)
  * de la migración 20261208100000 (copias cifradas en origen).
  *
- * Plantilla: el estado de producción (todas las migraciones salvo 20261205120000 y desde
- * 20261207100000, huella de GSB-2026-000001 y 000002, administrador con MFA, un contacto) con SQL 10
- * APLICADA mediante el propio archivo 10. Todos los datos son FICTICIOS. Como en las pruebas de 10,
- * current_database() = 'postgres' se sustituye por «true» y cada copia usa un rol propio
- * (`rol(bd)`) en lugar de «gsb_copias», porque los roles son de todo el servidor.
+ * Plantilla local con datos FICTICIOS y SQL 10 APLICADA mediante el archivo 10.
+ * La compatibilidad es estructural, independiente de incidencias; la identidad externa se
+ * verifica aparte en el panel o la conexión. El nombre de base se sustituye por true y cada
+ * copia usa un rol propio, porque los roles son de todo el servidor.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -250,19 +249,62 @@ describe('SQL manual 13/14/15 (GSB-148)', () => {
     await abortaSinCambios(bd, SQL(bd).aplicar, /tiene inicio de sesión \(sistema anterior/);
   });
 
-  it('otra base (sin la condición sustituida o sin la huella) aborta sin tocar nada', async () => {
+  it('el nombre de base ajeno o una función base alterada abortan sin tocar nada', async () => {
     const bd = await copia();
     await abortaSinCambios(
       bd,
       conRol(ORIGINALES.aplicar, rol(bd)),
-      /ABORTADO: la huella de datos no coincide/,
+      /ABORTADO: metadatos incompatibles/,
     );
-    await conBd(bd, (c) =>
-      c.query(`set session_replication_role = replica;
-        update gsb.incidencias set creada_en = now() where codigo_publico = 'GSB-2026-000001';`),
-    );
-    await abortaSinCambios(bd, SQL(bd).aplicar, /ABORTADO: la huella de datos no coincide/);
+    await conBd(bd, async (c) => {
+      const def = (
+        await c.query(
+          "select pg_get_functiondef('gsb.cerrar_fotos_incidencia()'::regprocedure) as d",
+        )
+      ).rows[0].d as string;
+      await c.query(def.replace('begin', 'begin\n  perform 1;'));
+    });
+    await abortaSinCambios(bd, SQL(bd).aplicar, /ABORTADO: metadatos incompatibles/);
     expect((await estado(bd))[99]).toBe('BASE INCORRECTA');
+  });
+
+  it('la marca MD5 incorrecta, ausente o JSON null bloquea APLICADA y reversión', async () => {
+    const bd = await copia();
+    await ejecutar(bd, SQL(bd).aplicar);
+    for (const [detalles, esperado] of [
+      ['{"huella_migracion":"incorrecta"}', 'FALLO: incorrecta'],
+      ['{}', 'sin marca'],
+      ['{"huella_migracion":null}', 'sin marca'],
+    ]) {
+      await conBd(bd, async (c) => {
+        await c.query('set session_replication_role = replica');
+        await c.query(
+          `update gsb.auditoria set detalles = $1::jsonb where accion = 'aplicar_sql_13'`,
+          [detalles],
+        );
+      });
+      const e = await estado(bd);
+      expect(e[99]).toBe('INESPERADO');
+      expect(e[14]).toBe(esperado);
+      await abortaSinCambios(bd, SQL(bd).revertir, /solo se revierte desde el estado APLICADA/);
+    }
+  });
+
+  it('sin incidencias y con SQL 17 aplicada mantiene estados y reversión compatibles', async () => {
+    const bd = await copia();
+    await conBd(bd, (c) =>
+      c.query(
+        'set session_replication_role = replica; truncate gsb.incidencias cascade; set session_replication_role = origin',
+      ),
+    );
+    expect((await estado(bd))[99]).toBe('NO APLICADA');
+    expect(sinFallos(await ejecutar(bd, SQL(bd).aplicar))).toEqual([]);
+    await ejecutar(bd, leer('supabase/migrations/20261209100000_serializar_roles.sql'));
+    expect((await estado(bd))[99]).toBe('APLICADA');
+    expect((await estado10(bd))[99]).toBe(ESTADO_CIFRADO);
+    expect(sinFallos(await ejecutar(bd, SQL(bd).revertir))).toEqual([]);
+    expect((await estado(bd))[99]).toBe('NO APLICADA (revertida)');
+    expect((await estado10(bd))[99]).toBe('APLICADA');
   });
 
   it('un privilegio indebido sobre la clave o una función hace ROLLBACK de todo', async () => {

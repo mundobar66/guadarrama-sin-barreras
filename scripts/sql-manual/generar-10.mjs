@@ -6,7 +6,7 @@
  *   supabase/manual/11-estado-migracion-10.sql     consulta independiente de SOLO LECTURA
  *   supabase/manual/12-reversion-10.sql            reversión de emergencia (sin tocar datos ni auditoría)
  *
- * Mismas garantías que 07/08/09 (GSB-078, GSB-089): huella del proyecto, MD5 de los cuerpos con
+ * Mismas garantías transaccionales que 07/08/09 (GSB-078, GSB-089): compatibilidad estructural, MD5 de los cuerpos con
  * CRLF → LF como ÚNICA normalización, permisos efectivos de todos los roles, comprobaciones
  * críticas antes del COMMIT y ROLLBACK automático. Además (GSB-131): plazos sin aprobar, pg_cron
  * sin cambios, privilegios y pertenencias de gsb_copias, y marca única con la huella de la migración.
@@ -86,13 +86,130 @@ export function construir() {
   // Cuerpo de activar_credencial_copias tras la migración de cifrado en origen (GSB-148).
   const hActivarCifrado = md5(cuerpo(leer(MIGRACION_CIFRADO), cab.activar));
 
+  // Esta huella solo acredita COMPATIBILIDAD. Una copia exacta comparte estos metadatos:
+  // la identidad externa gfijpxokvfbekuqxyjgm se verifica en el panel o en la conexión.
+  // No depende de incidencias, usuarios ni datos que legítimamente puedan borrarse.
+  // Las cuatro funciones de SQL 07 no cambian con SQL 10, 13 ni 17.
+  const base07 = leer('supabase/migrations/20261205100000_retirada_y_fotos_pendientes.sql');
+  const funcionesBase = [
+    [
+      'gsb.cerrar_fotos_incidencia()',
+      'create or replace function gsb.cerrar_fotos_incidencia()',
+      '{}',
+    ],
+    [
+      'gsb.validar_cambio_incidencia()',
+      'create or replace function gsb.validar_cambio_incidencia()',
+      '{}',
+    ],
+    [
+      'gsb.foto_publica_retirable(text)',
+      'create or replace function gsb.foto_publica_retirable(',
+      '{authenticated}',
+    ],
+    [
+      'api.retirar_publicacion(uuid,text)',
+      'create or replace function api.retirar_publicacion(',
+      '{authenticated}',
+    ],
+  ];
+  const tablasBase = [
+    'categorias',
+    'contadores_codigo',
+    'incidencias',
+    'incidencia_categorias',
+    'contactos',
+    'fotos',
+    'actuaciones',
+    'comprobaciones',
+    'historial_estados',
+    'intentos_seguimiento',
+    'envios_recientes',
+    'configuracion',
+    'miembros_equipo',
+    'auditoria',
+  ];
+  // Forma de columnas extraída de las migraciones originales: nombre, tipo, modificador,
+  // nulabilidad e identidad. No basta con conservar nombres de tablas en una base incompleta.
+  const baseTablas = [
+    '20261203100000_fundamentos.sql',
+    '20261203100100_incidencias.sql',
+    '20261203110000_lanzamiento.sql',
+  ]
+    .map((f) => leer(`supabase/migrations/${f}`))
+    .join('\n');
+  const columnasBase = tablasBase.map((tabla) => {
+    const inicio = baseTablas.indexOf(`create table gsb.${tabla} (`);
+    if (inicio < 0) throw new Error(`Sin definición original de gsb.${tabla}`);
+    const ddl = baseTablas.slice(inicio, baseTablas.indexOf('\n);', inicio));
+    const columnas = [
+      ...ddl.matchAll(
+        /^  (\w+) (gsb\.\w+(?:\[\])?|numeric\(9, 6\)|text|jsonb|boolean|timestamptz|uuid|bigint|smallint|integer|bytea|date)(?=\s|,|$)(.*)$/gm,
+      ),
+    ].map(([, nombre, tipo, resto]) => {
+      const builtin = {
+        boolean: 'bool',
+        timestamptz: 'timestamptz',
+        bigint: 'int8',
+        smallint: 'int2',
+        integer: 'int4',
+      };
+      let tipoPg = tipo.startsWith('numeric') ? 'numeric' : (builtin[tipo] ?? tipo);
+      if (tipoPg.endsWith('[]')) tipoPg = tipoPg.replace('gsb.', 'gsb._').slice(0, -2);
+      if (!tipoPg.startsWith('gsb.')) tipoPg = `pg_catalog.${tipoPg}`;
+      return `${nombre}|${tipoPg}|${tipo.startsWith('numeric') ? 589834 : -1}|${/not null|primary key|generated always/.test(resto)}|${resto.includes('generated always') ? 'a' : ''}`;
+    });
+    if (!columnas.length) throw new Error(`Sin columnas originales de gsb.${tabla}`);
+    return [tabla, columnas.sort((a, b) => (a.split('|')[0] < b.split('|')[0] ? -1 : 1)).join(';')];
+  });
+  const compatibilidad = `select current_database() = 'postgres'
+    and to_regnamespace('gsb') is not null and to_regnamespace('api') is not null
+    and (select count(*) = 4 from pg_roles where rolname in ('postgres', 'anon', 'authenticated', 'service_role'))
+    and not exists (
+      select 1 from unnest(array[${tablasBase.map((t) => `'gsb.${t}'`).join(', ')}]) t(nombre)
+      left join pg_class c on c.oid = to_regclass(t.nombre)
+      where c.oid is null or c.relkind <> 'r' or not c.relrowsecurity
+        or c.relowner <> (select oid from pg_roles where rolname = 'postgres'))
+    and not exists (
+      select 1 from (values ${columnasBase
+        .map(([tabla, columnas]) => `('gsb.${tabla}', '${columnas}')`)
+        .join(',\n                           ')}) esperado(tabla, columnas)
+      where esperado.columnas is distinct from (
+        select string_agg(a.attname || '|' || n.nspname || '.' || t.typname || '|' ||
+          a.atttypmod || '|' || a.attnotnull || '|' || a.attidentity::text, ';' order by a.attname collate "C")
+        from pg_attribute a join pg_type t on t.oid = a.atttypid
+          join pg_namespace n on n.oid = t.typnamespace
+        where a.attrelid = to_regclass(esperado.tabla) and a.attnum > 0 and not a.attisdropped))
+    and not exists (
+      select 1 from (values ${funcionesBase
+        .map(
+          ([firma, cabecera, roles]) =>
+            `('${firma}', '${md5(cuerpo(base07, cabecera))}', '${roles}'::text[])`,
+        )
+        .join(',\n                           ')}) f(firma, huella, concedidas)
+      left join pg_proc p on p.oid = to_regprocedure(f.firma)
+      where p.oid is null or md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) <> f.huella
+        or not p.prosecdef or p.proconfig is distinct from array['search_path=""']
+        or p.proowner <> (select oid from pg_roles where rolname = 'postgres')
+        or exists (select 1 from unnest(f.concedidas) requerido(nombre)
+          left join pg_roles autorizado on autorizado.rolname = requerido.nombre
+          where autorizado.oid is null or not has_function_privilege(autorizado.oid, p.oid, 'execute'))
+        or exists (select 1 from pg_roles r where not r.rolsuper and r.oid <> p.proowner
+          and has_function_privilege(r.oid, p.oid, 'execute')
+          and not pg_has_role(r.oid, p.proowner, 'usage')
+          and not exists (select 1 from pg_roles permitido where permitido.rolname = any(f.concedidas)
+            and pg_has_role(r.oid, permitido.oid, 'usage'))))`;
+  const avisoIdentidad = `-- REQUISITO INDEPENDIENTE: confirmar en el panel o en la conexión el proyecto exclusivo
+-- gfijpxokvfbekuqxyjgm ANTES de ejecutar. SQL solo comprueba COMPATIBILIDAD de metadatos;
+-- ni el nombre postgres ni una copia idéntica de estos objetos acreditan la identidad externa.
+-- La compatibilidad no depende de incidencias de prueba (eliminadas en GSB-196).
+-- De las tablas se comparan columnas, tipos, nulabilidad, identidad, propietario y RLS;
+-- esta huella no comprueba todas sus restricciones, índices ni políticas.`;
+
   const consulta = `with
 dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
 huella as (
-  select (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
-                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+  ${compatibilidad} as ok
 ),
 copias as (select oid from pg_roles where rolname = 'gsb_copias'),
 -- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
@@ -195,7 +312,9 @@ marcas as (
          coalesce(max(id) filter (where accion = 'revertir_sql_10'), 0) as revertir,
          count(*) filter (where accion = 'aplicar_sql_10') as n_aplicar,
          count(*) filter (where accion = 'revertir_sql_10') as n_revertir,
-         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca,
+         coalesce(bool_and(coalesce(entidad = 'migracion' and entidad_id = '${VERSION}'
+           and (accion <> 'aplicar_sql_10' or detalles ->> 'huella_migracion' = '${huellaMigracion}'), false)), true) as marcas_ok
   from gsb.auditoria where accion in ('aplicar_sql_10', 'revertir_sql_10')
 ),
 c as (
@@ -244,25 +363,25 @@ e as (
   select c.*,
     case
       when not huella_ok then 'BASE INCORRECTA'
-      when not base_07 then 'INESPERADO'
+      when not base_07 or not marcas_ok then 'INESPERADO'
       when funciones_nuevas = 5 and cuerpos_aplicados and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok and pol_total = n_tablas and pol_exactas = n_tablas
-           and pol_otras = 0 and disparadores_ok and aplicar > revertir then 'APLICADA'
+           and pol_otras = 0 and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA'
       when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
-           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
+           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir and n_aplicar = n_revertir
            then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
       -- Migración 10 aplicada y, DESPUÉS, la de cifrado en origen (SQL 13): estado válido y
       -- distinto; 10 y 12 no deben ejecutarse en él (GSB-148). Su detalle lo comprueba SQL 14.
       when cifrado and funciones_nuevas = 4 and cuerpos_cifrado and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok_cifrado and pol_total = 0 and pol_otras = 0
-           and disparadores_ok and aplicar > revertir then '${ESTADO_CIFRADO}'
+           and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then '${ESTADO_CIFRADO}'
       else 'INESPERADO'
     end as estado
   from c
 )
 select v.orden, v.comprobacion, v.resultado
 from e cross join lateral (values
-  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (1, 'Compatibilidad estructural (identidad gfijpxokvfbekuqxyjgm: verificar externamente)', case when huella_ok then 'OK' else 'FALLO' end),
   (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
   (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
   (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
@@ -297,17 +416,11 @@ from e cross join lateral (values
 ) as v (orden, comprobacion, resultado)
 order by v.orden`;
 
-  const identidad = `do $$
+  const identidad = `${avisoIdentidad}
+do $$
 begin
-  if to_regnamespace('gsb') is null then
-    raise exception 'ABORTADO: esta base no es la de Guadarrama sin barreras (falta el esquema gsb)';
-  end if;
-  if not (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias
-                      where codigo_publico = 'GSB-2026-000001'
-                        and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) then
-    raise exception 'ABORTADO: la huella de datos no coincide con el proyecto gfijpxokvfbekuqxyjgm';
+  if not (${compatibilidad}) then
+    raise exception 'ABORTADO: metadatos incompatibles con Guadarrama sin barreras; confirmar externamente el proyecto gfijpxokvfbekuqxyjgm';
   end if;
 end
 $$;`;
@@ -398,7 +511,8 @@ select 100 + orden, 'Estado posterior · ' || comprobacion,
 from gsb_estado_final where orden <> 99;`;
   const N_ESTADO = 18; // filas de la consulta 11 sin contar la 99
 
-  const fecha = '-- (Archivo GENERADO por scripts/sql-manual/generar-10.mjs: no editar a mano.)';
+  const fecha = `${avisoIdentidad}
+-- (Archivo GENERADO por scripts/sql-manual/generar-10.mjs: no editar a mano.)`;
 
   // ------------------------------------------------------------------ 11 · solo lectura
   const sql11 = `-- =============================================================================
@@ -409,7 +523,7 @@ ${fecha}
 -- antes y después de 10 o de 12. SQL Editor → New query → pegar ESTE ARCHIVO COMPLETO → Run.
 --
 -- La última fila (99 · ESTADO) dice:
---   NO APLICADA              base correcta, migración ausente y sin restos: se puede ejecutar 10.
+--   NO APLICADA              base compatible, migración ausente y sin restos; exige autorización e identidad externa.
 --   NO APLICADA (revertida)  igual, tras una reversión con 12.
 --   APLICADA                 todo presente y correcto, con su marca única: NO repetir 10.
 --   ${ESTADO_CIFRADO}
@@ -417,7 +531,7 @@ ${fecha}
 --                            NO ejecutar 10 ni 12. Su detalle se consulta con 14.
 --   INESPERADO               restos parciales, permisos o rol distintos de lo esperado: NO
 --                            ejecutar nada; copiar la tabla.
---   BASE INCORRECTA          no es el proyecto gfijpxokvfbekuqxyjgm: NO ejecutar nada.
+--   BASE INCORRECTA          metadatos incompatibles: NO ejecutar nada. No es una prueba de identidad externa.
 -- Las filas 11 a 15 y 18 son informativas: plazos, pg_cron, pg_net/Vault, P-37 y cifrado en origen. La fila 12 debe decir
 -- NINGUNO mientras VXG no apruebe los plazos.
 -- =============================================================================
@@ -446,7 +560,7 @@ ${fecha}
 -- «aplicar_sql_10» de la auditoría guarda la huella MD5 de la migración aplicada.
 --
 -- QUÉ HACE (todo o nada):
---   0. Comprueba la huella del proyecto y bloquea la escritura en incidencias, fotos, contactos,
+--   0. Comprueba la compatibilidad estructural y bloquea la escritura en incidencias, fotos, contactos,
 --      historial, equipo, configuración y auditoría (unos segundos; aborta si no lo logra en 15 s).
 --   1. Exige estado previo NO APLICADA, ningún plazo de conservación aprobado y ninguna tarea
 --      «gsb-purga-archivos» en pg_cron. Si no, aborta.
@@ -679,6 +793,8 @@ from gsb_verificacion order by orden;
     // Piezas reutilizadas por generar-13.mjs (mismas garantías, GSB-148).
     piezas: {
       consulta,
+      compatibilidad,
+      avisoIdentidad,
       identidad,
       bloqueo,
       huellas,

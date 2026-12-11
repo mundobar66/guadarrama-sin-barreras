@@ -40,15 +40,25 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   (CartoCiudad, `public/datos/callejero.json`, ADR-0023) y selección táctil en el mapa; **PR #24 fusionada y publicada (GSB-184/185)**. **GSB-196**: limpieza de producción hecha por la
   segunda sesión (seis incidencias y siete fotos de prueba eliminadas; auditoría con 30 registros, conservados los 17 anteriores;
   contador de incidencias en 6; recepción abierta y web publicada). **GSB-197**: pendientes priorizados en `docs/pendientes.md`
-  (imprescindibles y mejoras posteriores); guía de moderación al día. **GSB-199/204** (PR pendiente de revisión): P-40
-  (migración `20261209100000`, SQL manual 17/18/19, **sin aplicar**), «Equipo» detrás de `GSB_EQUIPO`, P-27 configurable con
-  `GSB_IP_CLIENTE` (sin desplegar), P-49 hecho, copias con activación expresa `GSB_COPIAS` y utilidad de Windows (ADR-0024).
+  (imprescindibles y mejoras posteriores); guía de moderación al día. **GSB-199/204**: PR #26 fusionada en `7038196`.
+  **GSB-212 (Work, 09/12/2026)**: P-40 aplicado una sola vez (SQL 17: 6 OK; SQL 18: APLICADA);
+  no repetir SQL 17. P-27 corregido, `enviar-incidencia` versión 7 con el código de main y
+  `GSB_IP_CLIENTE=cf-connecting-ip`; recepción abierta. `exportar-fotos` ya estaba desplegada y
+  fue cotejada, no se redespliega. «Equipo» sigue condicionado por `GSB_EQUIPO`; no se ha habilitado.
+  `gsb_copias` NOLOGIN y sin lectura de tablas; sin clave pública ni secreto de exportación;
+  copias automáticas y purgas generales sin activar. SMTP propio desactivado; una administración con TOTP.
+  **GSB-215/216 (10/12/2026)**: preparación y correcciones en rama de revisión; no cambia producción.
+  SQL 11/14 y reversión 12/15 antiguos dependían de incidencias borradas por GSB-196: no usarlos.
+  Los generadores corregidos usan compatibilidad estructural, independiente de los datos, y exigen
+  identificar el proyecto externamente en el panel o la conexión; no identifican un clon exacto.
+  No ejecutar SQL 10/13 de nuevo ni ninguna reversión sin autorización específica sobre el archivo revisado.
+  Restauración solo en un destino local nuevo; ver `docs/restauracion-operativa.md`.
+  Activaciones pendientes, intervenciones desde Android y bloqueos: `docs/activaciones-pendientes.md`.
   **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
-  externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. `GSB-2026-000003` (PRUEBA P-33)
-  está rechazada; nunca publicar incidencias de prueba. La plataforma **no** se
-  declara operativa hasta completar P-33; las incidencias técnicas GSB-2026-000001 y 000002 están
-  **rechazadas** (GSB-073; no repetir). No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
+  externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. Las referencias a incidencias técnicas
+  `GSB-2026-000001` a `000004` son históricas: GSB-196 eliminó los datos de prueba.
+  La recepción está abierta; no recrear esas incidencias para superar una guarda SQL. No crear otros proyectos de Supabase. Consulta `docs/hoja-de-ruta.md` y `docs/pendientes.md`
   antes de empezar cualquier trabajo.
 - Entrega **informes, resultados, preguntas y solicitudes de autorización en un único bloque de
   código Markdown** (con valla de cuatro acentos graves si contiene bloques de código), listo
