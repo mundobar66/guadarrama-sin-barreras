@@ -14,7 +14,69 @@ import {
 // @ts-expect-error -- módulo JavaScript sin tipos
 import { decidirActivacion, privacidadDeclaraCopias } from '../../scripts/copias/activacion.mjs';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  validarConexionRestauracion,
+  validarDestinoRestauracion,
+  validarMigracionesRestauracion,
+  // @ts-expect-error -- módulo JavaScript sin tipos
+} from '../../scripts/copias/restauracion-segura.mjs';
+
+describe('restauración local sin sobrescrituras', () => {
+  it('solo admite conexión explícita loopback a postgres sin parámetros', () => {
+    expect(
+      validarConexionRestauracion('postgresql://prueba@127.0.0.1:5433/postgres').hostname,
+    ).toBe('127.0.0.1');
+    expect(validarConexionRestauracion('postgres://prueba@[::1]:5433/postgres').hostname).toBe(
+      '[::1]',
+    );
+    for (const url of [
+      undefined,
+      '',
+      'no-url',
+      'postgres://prueba@db.ejemplo.invalid/postgres',
+      'postgres://prueba@localhost/postgres',
+      'postgres://prueba@postgres/postgres',
+      'postgres://prueba@127.0.0.1/gsb_real',
+      'postgres://prueba@127.0.0.1/postgres?host=db.ejemplo.invalid',
+      'postgres://prueba@127.0.0.1/postgres?options=-csearch_path=gsb',
+      'postgres://prueba@127.0.0.1/postgres#fragmento',
+      'https://127.0.0.1/postgres',
+    ])
+      expect(() => validarConexionRestauracion(url)).toThrow(/DATABASE_URL/);
+  });
+
+  it('rechaza destino existente, enlace y padre enlazado, conservando el archivo previo', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gsb-destino-prueba-'));
+    try {
+      const previo = join(dir, 'previo');
+      mkdirSync(previo);
+      writeFileSync(join(previo, 'conservar'), 'PRUEBA no borrar');
+      expect(() => validarDestinoRestauracion(previo)).toThrow(/ya existe/);
+      symlinkSync(previo, join(dir, 'enlace'));
+      expect(() => validarDestinoRestauracion(join(dir, 'enlace', 'nuevo'))).toThrow(/enlace/);
+      symlinkSync(join(dir, 'ausente'), join(dir, 'roto'));
+      expect(() => validarDestinoRestauracion(join(dir, 'roto'))).toThrow(/enlace/);
+      expect(() => validarDestinoRestauracion(join(dir, 'ausente', 'nuevo'))).toThrow(/padre/);
+      expect(validarDestinoRestauracion(join(dir, 'nuevo'))).toBe(join(dir, 'nuevo'));
+      expect(readFileSync(join(previo, 'conservar'), 'utf8')).toBe('PRUEBA no borrar');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('requiere exactamente las migraciones anotadas en el manifiesto, incluida P-40', () => {
+    const migraciones = [
+      '20261208100000_copias_cifradas.sql',
+      '20261209100000_serializar_roles.sql',
+    ];
+    expect(() => validarMigracionesRestauracion([...migraciones], migraciones)).not.toThrow();
+    for (const anotadas of [undefined, [], migraciones.slice(0, 1), [...migraciones].reverse()])
+      expect(() => validarMigracionesRestauracion(anotadas, migraciones)).toThrow(/migraciones/);
+  });
+});
 
 /**
  * Mensaje con la FORMA de un cifrado OpenPGP (sin cifrar nada): PKESK v3 con un entero RSA de 4096
@@ -305,6 +367,8 @@ describe('copias de seguridad: activación expresa (GSB-204)', () => {
     hayClaveId: false,
     activacion: '',
     privacidadActualizada: false,
+    evento: 'schedule',
+    referencia: 'refs/heads/main',
   };
   const completa = { ...base, hayBd: true, hayFotos: true, hayClaveId: true };
 
@@ -360,6 +424,70 @@ describe('copias de seguridad: activación expresa (GSB-204)', () => {
     ).toBe(false);
   });
 
+  it('ensayo permite la primera copia manual con todas las condiciones sin activar el calendario', () => {
+    const ensayo = {
+      ...completa,
+      activacion: 'ensayo',
+      privacidadActualizada: true,
+      evento: 'workflow_dispatch',
+    };
+    const manual = decidirActivacion(ensayo);
+    expect(manual.activa).toBe(true);
+    expect(manual.error).toBeUndefined();
+    expect(manual.aviso).toMatch(/ENSAYO MANUAL/);
+    expect(manual.aviso).toMatch(/automáticas siguen sin activar/);
+    expect(manual.aviso).not.toMatch(/Copias ACTIVADAS/);
+    expect(decidirActivacion({ ...ensayo, hayBd: false })).toMatchObject({
+      activa: false,
+      error: expect.stringMatching(/incompleta/),
+    });
+    expect(decidirActivacion({ ...ensayo, privacidadActualizada: false })).toMatchObject({
+      activa: false,
+      error: expect.stringMatching(/Privacidad/),
+    });
+    expect(decidirActivacion({ ...ensayo, hayAntiguos: true })).toMatchObject({
+      activa: false,
+      error: expect.stringMatching(/sistema anterior/),
+    });
+  });
+
+  it('schedule nunca copia en modo ensayo, incluso mientras se prepara la configuración', () => {
+    for (const configuracion of [base, completa]) {
+      const r = decidirActivacion({ ...configuracion, activacion: 'ensayo' });
+      expect(r).toMatchObject({
+        activa: false,
+        aviso: expect.stringMatching(/ensayo manual pendiente de validación/),
+      });
+      expect(r.error).toBeUndefined();
+      expect(r.aviso).toMatch(/calendario deshabilitado/);
+      expect(r.aviso).not.toMatch(/Copias ACTIVADAS/);
+    }
+  });
+
+  it('ningún evento desconocido ni otra referencia habilitan ensayo o copias activadas', () => {
+    for (const activacion of ['ensayo', 'activadas']) {
+      const e = { ...completa, activacion, privacidadActualizada: true };
+      for (const evento of ['', 'push', 'pull_request', 'workflow_run', 'WORKFLOW_DISPATCH'])
+        expect(decidirActivacion({ ...e, evento })).toMatchObject({
+          activa: false,
+          error: expect.stringMatching(/Evento no autorizado/),
+        });
+      for (const referencia of ['', 'main', 'refs/heads/prueba', 'refs/tags/main'])
+        expect(decidirActivacion({ ...e, evento: 'workflow_dispatch', referencia })).toMatchObject({
+          activa: false,
+          error: expect.stringMatching(/refs\/heads\/main/),
+        });
+    }
+    expect(
+      decidirActivacion({
+        ...completa,
+        activacion: 'activadas',
+        privacidadActualizada: true,
+        evento: 'workflow_dispatch',
+      }),
+    ).toEqual({ activa: true });
+  });
+
   it('Privacidad: hoy NO declara copias (copiasCifradasDesde = null en producción)', () => {
     expect(privacidadDeclaraCopias(readFileSync('src/config/legal.ts', 'utf8'))).toBe(false);
     expect(privacidadDeclaraCopias("copiasCifradasDesde: '1 de enero de 2027',")).toBe(true);
@@ -373,6 +501,11 @@ describe('copias de seguridad: activación expresa (GSB-204)', () => {
     expect(yml.indexOf('persist-credentials: false')).toBeLessThan(i);
     expect(yml.indexOf('npm ci')).toBeGreaterThan(i);
     expect(yml).toContain('GSB_COPIAS: ${{ vars.GSB_COPIAS }}');
+    expect(yml).toContain('GSB_COPIA_EVENTO: ${{ github.event_name }}');
+    expect(yml).toContain('GSB_COPIA_REF: ${{ github.ref }}');
+    expect(yml).toContain(
+      "if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')",
+    );
     expect(yml).not.toMatch(/checkout@v5\n\s+if:/);
   });
 });
