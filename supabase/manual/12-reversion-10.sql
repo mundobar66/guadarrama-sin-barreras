@@ -1,5 +1,11 @@
 -- =============================================================================
 -- GSB-131 · REVERSIÓN DE EMERGENCIA DE 10 · proyecto gfijpxokvfbekuqxyjgm
+-- REQUISITO INDEPENDIENTE: confirmar en el panel o en la conexión el proyecto exclusivo
+-- gfijpxokvfbekuqxyjgm ANTES de ejecutar. SQL solo comprueba COMPATIBILIDAD de metadatos;
+-- ni el nombre postgres ni una copia idéntica de estos objetos acreditan la identidad externa.
+-- La compatibilidad no depende de incidencias de prueba (eliminadas en GSB-196).
+-- De las tablas se comparan columnas, tipos, nulabilidad, identidad, propietario y RLS;
+-- esta huella no comprueba todas sus restricciones, índices ni políticas.
 -- (Archivo GENERADO por scripts/sql-manual/generar-10.mjs: no editar a mano.)
 --
 -- SOLO con autorización expresa y SOLO si 11 dice «APLICADA» y se decide deshacer la migración.
@@ -20,17 +26,61 @@ begin;
 
 drop table if exists pg_temp.gsb_estado_final, pg_temp.gsb_verificacion;
 
+-- REQUISITO INDEPENDIENTE: confirmar en el panel o en la conexión el proyecto exclusivo
+-- gfijpxokvfbekuqxyjgm ANTES de ejecutar. SQL solo comprueba COMPATIBILIDAD de metadatos;
+-- ni el nombre postgres ni una copia idéntica de estos objetos acreditan la identidad externa.
+-- La compatibilidad no depende de incidencias de prueba (eliminadas en GSB-196).
+-- De las tablas se comparan columnas, tipos, nulabilidad, identidad, propietario y RLS;
+-- esta huella no comprueba todas sus restricciones, índices ni políticas.
 do $$
 begin
-  if to_regnamespace('gsb') is null then
-    raise exception 'ABORTADO: esta base no es la de Guadarrama sin barreras (falta el esquema gsb)';
-  end if;
-  if not (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias
-                      where codigo_publico = 'GSB-2026-000001'
-                        and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) then
-    raise exception 'ABORTADO: la huella de datos no coincide con el proyecto gfijpxokvfbekuqxyjgm';
+  if not (select current_database() = 'postgres'
+    and to_regnamespace('gsb') is not null and to_regnamespace('api') is not null
+    and (select count(*) = 4 from pg_roles where rolname in ('postgres', 'anon', 'authenticated', 'service_role'))
+    and not exists (
+      select 1 from unnest(array['gsb.categorias', 'gsb.contadores_codigo', 'gsb.incidencias', 'gsb.incidencia_categorias', 'gsb.contactos', 'gsb.fotos', 'gsb.actuaciones', 'gsb.comprobaciones', 'gsb.historial_estados', 'gsb.intentos_seguimiento', 'gsb.envios_recientes', 'gsb.configuracion', 'gsb.miembros_equipo', 'gsb.auditoria']) t(nombre)
+      left join pg_class c on c.oid = to_regclass(t.nombre)
+      where c.oid is null or c.relkind <> 'r' or not c.relrowsecurity
+        or c.relowner <> (select oid from pg_roles where rolname = 'postgres'))
+    and not exists (
+      select 1 from (values ('gsb.categorias', 'activa|pg_catalog.bool|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|false|;id|pg_catalog.int2|-1|true|a;nombre|pg_catalog.text|-1|true|;orden|pg_catalog.int2|-1|true|;slug|pg_catalog.text|-1|true|'),
+                           ('gsb.contadores_codigo', 'anio|pg_catalog.int4|-1|true|;ultimo|pg_catalog.int4|-1|true|'),
+                           ('gsb.incidencias', 'actualizada_en|pg_catalog.timestamptz|-1|true|;cerrada_en|pg_catalog.timestamptz|-1|false|;codigo_publico|pg_catalog.text|-1|true|;codigo_seguimiento_hash|pg_catalog.bytea|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|true|;duplicada_de|pg_catalog.uuid|-1|false|;estado|gsb.estado_incidencia|-1|true|;foto_no_aportada|pg_catalog.bool|-1|true|;gravedad|pg_catalog.int2|-1|false|;id|pg_catalog.uuid|-1|true|;lat|pg_catalog.numeric|589834|true|;lng|pg_catalog.numeric|589834|true|;motivo_sin_foto|pg_catalog.text|-1|false|;nota_interna|pg_catalog.text|-1|false|;nota_publica|pg_catalog.text|-1|false|;perfiles_afectados|gsb._perfil_accesibilidad|-1|true|;publicada_en|pg_catalog.timestamptz|-1|false|;referencia_lugar|pg_catalog.text|-1|false|;solucionada_en|pg_catalog.timestamptz|-1|false|;titulo|pg_catalog.text|-1|true|'),
+                           ('gsb.incidencia_categorias', 'categoria_id|pg_catalog.int2|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.contactos', 'consentimiento_en|pg_catalog.timestamptz|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;email|pg_catalog.text|-1|false|;incidencia_id|pg_catalog.uuid|-1|true|;nombre|pg_catalog.text|-1|false|;telefono|pg_catalog.text|-1|false|'),
+                           ('gsb.fotos', 'estado_moderacion|gsb.estado_moderacion|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;moderada_en|pg_catalog.timestamptz|-1|false|;moderada_por|pg_catalog.uuid|-1|false|;motivo_rechazo|pg_catalog.text|-1|false|;procesada_en|pg_catalog.timestamptz|-1|false|;ruta_cuarentena|pg_catalog.text|-1|true|;ruta_publica|pg_catalog.text|-1|false|;subida_en|pg_catalog.timestamptz|-1|true|;texto_alternativo|pg_catalog.text|-1|false|;tipo|gsb.tipo_foto|-1|true|'),
+                           ('gsb.actuaciones', 'acreditacion|pg_catalog.text|-1|false|;autor|gsb.autor_actuacion|-1|true|;descripcion|pg_catalog.text|-1|true|;fecha|pg_catalog.date|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;publica|pg_catalog.bool|-1|true|;registrada_en|pg_catalog.timestamptz|-1|true|;registrada_por|pg_catalog.uuid|-1|true|'),
+                           ('gsb.comprobaciones', 'comprobada_por|pg_catalog.uuid|-1|true|;fecha|pg_catalog.date|-1|true|;foto_id|pg_catalog.uuid|-1|false|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;metodo|gsb.metodo_comprobacion|-1|true|;observaciones|pg_catalog.text|-1|false|;registrada_en|pg_catalog.timestamptz|-1|true|;resultado|gsb.resultado_comprobacion|-1|true|'),
+                           ('gsb.historial_estados', 'comentario|pg_catalog.text|-1|false|;creado_en|pg_catalog.timestamptz|-1|true|;estado_anterior|gsb.estado_incidencia|-1|false|;estado_nuevo|gsb.estado_incidencia|-1|true|;hash_anterior|pg_catalog.bytea|-1|false|;hash_registro|pg_catalog.bytea|-1|true|;id|pg_catalog.int8|-1|true|a;incidencia_id|pg_catalog.uuid|-1|true|;usuario_id|pg_catalog.uuid|-1|false|'),
+                           ('gsb.intentos_seguimiento', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.envios_recientes', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.configuracion', 'actualizado_en|pg_catalog.timestamptz|-1|true|;actualizado_por|pg_catalog.uuid|-1|false|;aprobado_por_vxg|pg_catalog.bool|-1|true|;clave|pg_catalog.text|-1|true|;descripcion|pg_catalog.text|-1|true|;valor|pg_catalog.jsonb|-1|true|'),
+                           ('gsb.miembros_equipo', 'activo|pg_catalog.bool|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;creado_por|pg_catalog.uuid|-1|false|;revocado_en|pg_catalog.timestamptz|-1|false|;revocado_por|pg_catalog.uuid|-1|false|;rol|gsb.rol_equipo|-1|true|;usuario_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.auditoria', 'accion|pg_catalog.text|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;detalles|pg_catalog.jsonb|-1|true|;entidad|pg_catalog.text|-1|true|;entidad_id|pg_catalog.text|-1|false|;id|pg_catalog.int8|-1|true|a;rol_en_el_momento|gsb.rol_equipo|-1|false|;usuario_id|pg_catalog.uuid|-1|false|')) esperado(tabla, columnas)
+      where esperado.columnas is distinct from (
+        select string_agg(a.attname || '|' || n.nspname || '.' || t.typname || '|' ||
+          a.atttypmod || '|' || a.attnotnull || '|' || a.attidentity::text, ';' order by a.attname collate "C")
+        from pg_attribute a join pg_type t on t.oid = a.atttypid
+          join pg_namespace n on n.oid = t.typnamespace
+        where a.attrelid = to_regclass(esperado.tabla) and a.attnum > 0 and not a.attisdropped))
+    and not exists (
+      select 1 from (values ('gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', '{}'::text[]),
+                           ('gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '{}'::text[]),
+                           ('gsb.foto_publica_retirable(text)', 'f6004fd0b8182d638386a1816c6d7699', '{authenticated}'::text[]),
+                           ('api.retirar_publicacion(uuid,text)', '9cde75532f6e95e07575dab6890b0ec8', '{authenticated}'::text[])) f(firma, huella, concedidas)
+      left join pg_proc p on p.oid = to_regprocedure(f.firma)
+      where p.oid is null or md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) <> f.huella
+        or not p.prosecdef or p.proconfig is distinct from array['search_path=""']
+        or p.proowner <> (select oid from pg_roles where rolname = 'postgres')
+        or exists (select 1 from unnest(f.concedidas) requerido(nombre)
+          left join pg_roles autorizado on autorizado.rolname = requerido.nombre
+          where autorizado.oid is null or not has_function_privilege(autorizado.oid, p.oid, 'execute'))
+        or exists (select 1 from pg_roles r where not r.rolsuper and r.oid <> p.proowner
+          and has_function_privilege(r.oid, p.oid, 'execute')
+          and not pg_has_role(r.oid, p.proowner, 'usage')
+          and not exists (select 1 from pg_roles permitido where permitido.rolname = any(f.concedidas)
+            and pg_has_role(r.oid, permitido.oid, 'usage'))))) then
+    raise exception 'ABORTADO: metadatos incompatibles con Guadarrama sin barreras; confirmar externamente el proyecto gfijpxokvfbekuqxyjgm';
   end if;
 end
 $$;
@@ -45,10 +95,52 @@ create temp table gsb_estado_previo on commit drop as
 with
 dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
 huella as (
-  select (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
-                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+  select current_database() = 'postgres'
+    and to_regnamespace('gsb') is not null and to_regnamespace('api') is not null
+    and (select count(*) = 4 from pg_roles where rolname in ('postgres', 'anon', 'authenticated', 'service_role'))
+    and not exists (
+      select 1 from unnest(array['gsb.categorias', 'gsb.contadores_codigo', 'gsb.incidencias', 'gsb.incidencia_categorias', 'gsb.contactos', 'gsb.fotos', 'gsb.actuaciones', 'gsb.comprobaciones', 'gsb.historial_estados', 'gsb.intentos_seguimiento', 'gsb.envios_recientes', 'gsb.configuracion', 'gsb.miembros_equipo', 'gsb.auditoria']) t(nombre)
+      left join pg_class c on c.oid = to_regclass(t.nombre)
+      where c.oid is null or c.relkind <> 'r' or not c.relrowsecurity
+        or c.relowner <> (select oid from pg_roles where rolname = 'postgres'))
+    and not exists (
+      select 1 from (values ('gsb.categorias', 'activa|pg_catalog.bool|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|false|;id|pg_catalog.int2|-1|true|a;nombre|pg_catalog.text|-1|true|;orden|pg_catalog.int2|-1|true|;slug|pg_catalog.text|-1|true|'),
+                           ('gsb.contadores_codigo', 'anio|pg_catalog.int4|-1|true|;ultimo|pg_catalog.int4|-1|true|'),
+                           ('gsb.incidencias', 'actualizada_en|pg_catalog.timestamptz|-1|true|;cerrada_en|pg_catalog.timestamptz|-1|false|;codigo_publico|pg_catalog.text|-1|true|;codigo_seguimiento_hash|pg_catalog.bytea|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|true|;duplicada_de|pg_catalog.uuid|-1|false|;estado|gsb.estado_incidencia|-1|true|;foto_no_aportada|pg_catalog.bool|-1|true|;gravedad|pg_catalog.int2|-1|false|;id|pg_catalog.uuid|-1|true|;lat|pg_catalog.numeric|589834|true|;lng|pg_catalog.numeric|589834|true|;motivo_sin_foto|pg_catalog.text|-1|false|;nota_interna|pg_catalog.text|-1|false|;nota_publica|pg_catalog.text|-1|false|;perfiles_afectados|gsb._perfil_accesibilidad|-1|true|;publicada_en|pg_catalog.timestamptz|-1|false|;referencia_lugar|pg_catalog.text|-1|false|;solucionada_en|pg_catalog.timestamptz|-1|false|;titulo|pg_catalog.text|-1|true|'),
+                           ('gsb.incidencia_categorias', 'categoria_id|pg_catalog.int2|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.contactos', 'consentimiento_en|pg_catalog.timestamptz|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;email|pg_catalog.text|-1|false|;incidencia_id|pg_catalog.uuid|-1|true|;nombre|pg_catalog.text|-1|false|;telefono|pg_catalog.text|-1|false|'),
+                           ('gsb.fotos', 'estado_moderacion|gsb.estado_moderacion|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;moderada_en|pg_catalog.timestamptz|-1|false|;moderada_por|pg_catalog.uuid|-1|false|;motivo_rechazo|pg_catalog.text|-1|false|;procesada_en|pg_catalog.timestamptz|-1|false|;ruta_cuarentena|pg_catalog.text|-1|true|;ruta_publica|pg_catalog.text|-1|false|;subida_en|pg_catalog.timestamptz|-1|true|;texto_alternativo|pg_catalog.text|-1|false|;tipo|gsb.tipo_foto|-1|true|'),
+                           ('gsb.actuaciones', 'acreditacion|pg_catalog.text|-1|false|;autor|gsb.autor_actuacion|-1|true|;descripcion|pg_catalog.text|-1|true|;fecha|pg_catalog.date|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;publica|pg_catalog.bool|-1|true|;registrada_en|pg_catalog.timestamptz|-1|true|;registrada_por|pg_catalog.uuid|-1|true|'),
+                           ('gsb.comprobaciones', 'comprobada_por|pg_catalog.uuid|-1|true|;fecha|pg_catalog.date|-1|true|;foto_id|pg_catalog.uuid|-1|false|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;metodo|gsb.metodo_comprobacion|-1|true|;observaciones|pg_catalog.text|-1|false|;registrada_en|pg_catalog.timestamptz|-1|true|;resultado|gsb.resultado_comprobacion|-1|true|'),
+                           ('gsb.historial_estados', 'comentario|pg_catalog.text|-1|false|;creado_en|pg_catalog.timestamptz|-1|true|;estado_anterior|gsb.estado_incidencia|-1|false|;estado_nuevo|gsb.estado_incidencia|-1|true|;hash_anterior|pg_catalog.bytea|-1|false|;hash_registro|pg_catalog.bytea|-1|true|;id|pg_catalog.int8|-1|true|a;incidencia_id|pg_catalog.uuid|-1|true|;usuario_id|pg_catalog.uuid|-1|false|'),
+                           ('gsb.intentos_seguimiento', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.envios_recientes', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.configuracion', 'actualizado_en|pg_catalog.timestamptz|-1|true|;actualizado_por|pg_catalog.uuid|-1|false|;aprobado_por_vxg|pg_catalog.bool|-1|true|;clave|pg_catalog.text|-1|true|;descripcion|pg_catalog.text|-1|true|;valor|pg_catalog.jsonb|-1|true|'),
+                           ('gsb.miembros_equipo', 'activo|pg_catalog.bool|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;creado_por|pg_catalog.uuid|-1|false|;revocado_en|pg_catalog.timestamptz|-1|false|;revocado_por|pg_catalog.uuid|-1|false|;rol|gsb.rol_equipo|-1|true|;usuario_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.auditoria', 'accion|pg_catalog.text|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;detalles|pg_catalog.jsonb|-1|true|;entidad|pg_catalog.text|-1|true|;entidad_id|pg_catalog.text|-1|false|;id|pg_catalog.int8|-1|true|a;rol_en_el_momento|gsb.rol_equipo|-1|false|;usuario_id|pg_catalog.uuid|-1|false|')) esperado(tabla, columnas)
+      where esperado.columnas is distinct from (
+        select string_agg(a.attname || '|' || n.nspname || '.' || t.typname || '|' ||
+          a.atttypmod || '|' || a.attnotnull || '|' || a.attidentity::text, ';' order by a.attname collate "C")
+        from pg_attribute a join pg_type t on t.oid = a.atttypid
+          join pg_namespace n on n.oid = t.typnamespace
+        where a.attrelid = to_regclass(esperado.tabla) and a.attnum > 0 and not a.attisdropped))
+    and not exists (
+      select 1 from (values ('gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', '{}'::text[]),
+                           ('gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '{}'::text[]),
+                           ('gsb.foto_publica_retirable(text)', 'f6004fd0b8182d638386a1816c6d7699', '{authenticated}'::text[]),
+                           ('api.retirar_publicacion(uuid,text)', '9cde75532f6e95e07575dab6890b0ec8', '{authenticated}'::text[])) f(firma, huella, concedidas)
+      left join pg_proc p on p.oid = to_regprocedure(f.firma)
+      where p.oid is null or md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) <> f.huella
+        or not p.prosecdef or p.proconfig is distinct from array['search_path=""']
+        or p.proowner <> (select oid from pg_roles where rolname = 'postgres')
+        or exists (select 1 from unnest(f.concedidas) requerido(nombre)
+          left join pg_roles autorizado on autorizado.rolname = requerido.nombre
+          where autorizado.oid is null or not has_function_privilege(autorizado.oid, p.oid, 'execute'))
+        or exists (select 1 from pg_roles r where not r.rolsuper and r.oid <> p.proowner
+          and has_function_privilege(r.oid, p.oid, 'execute')
+          and not pg_has_role(r.oid, p.proowner, 'usage')
+          and not exists (select 1 from pg_roles permitido where permitido.rolname = any(f.concedidas)
+            and pg_has_role(r.oid, permitido.oid, 'usage')))) as ok
 ),
 copias as (select oid from pg_roles where rolname = 'gsb_copias'),
 -- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
@@ -151,7 +243,9 @@ marcas as (
          coalesce(max(id) filter (where accion = 'revertir_sql_10'), 0) as revertir,
          count(*) filter (where accion = 'aplicar_sql_10') as n_aplicar,
          count(*) filter (where accion = 'revertir_sql_10') as n_revertir,
-         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca,
+         coalesce(bool_and(coalesce(entidad = 'migracion' and entidad_id = '20261207100000'
+           and (accion <> 'aplicar_sql_10' or detalles ->> 'huella_migracion' = 'b285b736f49ddf3420236854b63ecc17'), false)), true) as marcas_ok
   from gsb.auditoria where accion in ('aplicar_sql_10', 'revertir_sql_10')
 ),
 c as (
@@ -200,25 +294,25 @@ e as (
   select c.*,
     case
       when not huella_ok then 'BASE INCORRECTA'
-      when not base_07 then 'INESPERADO'
+      when not base_07 or not marcas_ok then 'INESPERADO'
       when funciones_nuevas = 5 and cuerpos_aplicados and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok and pol_total = n_tablas and pol_exactas = n_tablas
-           and pol_otras = 0 and disparadores_ok and aplicar > revertir then 'APLICADA'
+           and pol_otras = 0 and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA'
       when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
-           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
+           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir and n_aplicar = n_revertir
            then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
       -- Migración 10 aplicada y, DESPUÉS, la de cifrado en origen (SQL 13): estado válido y
       -- distinto; 10 y 12 no deben ejecutarse en él (GSB-148). Su detalle lo comprueba SQL 14.
       when cifrado and funciones_nuevas = 4 and cuerpos_cifrado and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok_cifrado and pol_total = 0 and pol_otras = 0
-           and disparadores_ok and aplicar > revertir then 'APLICADA + CIFRADO EN ORIGEN (20261208100000)'
+           and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA + CIFRADO EN ORIGEN (20261208100000)'
       else 'INESPERADO'
     end as estado
   from c
 )
 select v.orden, v.comprobacion, v.resultado
 from e cross join lateral (values
-  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (1, 'Compatibilidad estructural (identidad gfijpxokvfbekuqxyjgm: verificar externamente)', case when huella_ok then 'OK' else 'FALLO' end),
   (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
   (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
   (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
@@ -392,10 +486,52 @@ create temp table gsb_estado_final on commit preserve rows as
 with
 dueno as (select c.relowner as oid from pg_class c where c.oid = 'gsb.incidencias'::regclass),
 huella as (
-  select (current_database() = 'postgres'
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000001'
-                      and creada_en = '2026-12-03 13:41:11.86226+00'::timestamptz)
-          and exists (select 1 from gsb.incidencias where codigo_publico = 'GSB-2026-000002')) as ok
+  select current_database() = 'postgres'
+    and to_regnamespace('gsb') is not null and to_regnamespace('api') is not null
+    and (select count(*) = 4 from pg_roles where rolname in ('postgres', 'anon', 'authenticated', 'service_role'))
+    and not exists (
+      select 1 from unnest(array['gsb.categorias', 'gsb.contadores_codigo', 'gsb.incidencias', 'gsb.incidencia_categorias', 'gsb.contactos', 'gsb.fotos', 'gsb.actuaciones', 'gsb.comprobaciones', 'gsb.historial_estados', 'gsb.intentos_seguimiento', 'gsb.envios_recientes', 'gsb.configuracion', 'gsb.miembros_equipo', 'gsb.auditoria']) t(nombre)
+      left join pg_class c on c.oid = to_regclass(t.nombre)
+      where c.oid is null or c.relkind <> 'r' or not c.relrowsecurity
+        or c.relowner <> (select oid from pg_roles where rolname = 'postgres'))
+    and not exists (
+      select 1 from (values ('gsb.categorias', 'activa|pg_catalog.bool|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|false|;id|pg_catalog.int2|-1|true|a;nombre|pg_catalog.text|-1|true|;orden|pg_catalog.int2|-1|true|;slug|pg_catalog.text|-1|true|'),
+                           ('gsb.contadores_codigo', 'anio|pg_catalog.int4|-1|true|;ultimo|pg_catalog.int4|-1|true|'),
+                           ('gsb.incidencias', 'actualizada_en|pg_catalog.timestamptz|-1|true|;cerrada_en|pg_catalog.timestamptz|-1|false|;codigo_publico|pg_catalog.text|-1|true|;codigo_seguimiento_hash|pg_catalog.bytea|-1|true|;creada_en|pg_catalog.timestamptz|-1|true|;descripcion|pg_catalog.text|-1|true|;duplicada_de|pg_catalog.uuid|-1|false|;estado|gsb.estado_incidencia|-1|true|;foto_no_aportada|pg_catalog.bool|-1|true|;gravedad|pg_catalog.int2|-1|false|;id|pg_catalog.uuid|-1|true|;lat|pg_catalog.numeric|589834|true|;lng|pg_catalog.numeric|589834|true|;motivo_sin_foto|pg_catalog.text|-1|false|;nota_interna|pg_catalog.text|-1|false|;nota_publica|pg_catalog.text|-1|false|;perfiles_afectados|gsb._perfil_accesibilidad|-1|true|;publicada_en|pg_catalog.timestamptz|-1|false|;referencia_lugar|pg_catalog.text|-1|false|;solucionada_en|pg_catalog.timestamptz|-1|false|;titulo|pg_catalog.text|-1|true|'),
+                           ('gsb.incidencia_categorias', 'categoria_id|pg_catalog.int2|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.contactos', 'consentimiento_en|pg_catalog.timestamptz|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;email|pg_catalog.text|-1|false|;incidencia_id|pg_catalog.uuid|-1|true|;nombre|pg_catalog.text|-1|false|;telefono|pg_catalog.text|-1|false|'),
+                           ('gsb.fotos', 'estado_moderacion|gsb.estado_moderacion|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;moderada_en|pg_catalog.timestamptz|-1|false|;moderada_por|pg_catalog.uuid|-1|false|;motivo_rechazo|pg_catalog.text|-1|false|;procesada_en|pg_catalog.timestamptz|-1|false|;ruta_cuarentena|pg_catalog.text|-1|true|;ruta_publica|pg_catalog.text|-1|false|;subida_en|pg_catalog.timestamptz|-1|true|;texto_alternativo|pg_catalog.text|-1|false|;tipo|gsb.tipo_foto|-1|true|'),
+                           ('gsb.actuaciones', 'acreditacion|pg_catalog.text|-1|false|;autor|gsb.autor_actuacion|-1|true|;descripcion|pg_catalog.text|-1|true|;fecha|pg_catalog.date|-1|true|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;publica|pg_catalog.bool|-1|true|;registrada_en|pg_catalog.timestamptz|-1|true|;registrada_por|pg_catalog.uuid|-1|true|'),
+                           ('gsb.comprobaciones', 'comprobada_por|pg_catalog.uuid|-1|true|;fecha|pg_catalog.date|-1|true|;foto_id|pg_catalog.uuid|-1|false|;id|pg_catalog.uuid|-1|true|;incidencia_id|pg_catalog.uuid|-1|true|;metodo|gsb.metodo_comprobacion|-1|true|;observaciones|pg_catalog.text|-1|false|;registrada_en|pg_catalog.timestamptz|-1|true|;resultado|gsb.resultado_comprobacion|-1|true|'),
+                           ('gsb.historial_estados', 'comentario|pg_catalog.text|-1|false|;creado_en|pg_catalog.timestamptz|-1|true|;estado_anterior|gsb.estado_incidencia|-1|false|;estado_nuevo|gsb.estado_incidencia|-1|true|;hash_anterior|pg_catalog.bytea|-1|false|;hash_registro|pg_catalog.bytea|-1|true|;id|pg_catalog.int8|-1|true|a;incidencia_id|pg_catalog.uuid|-1|true|;usuario_id|pg_catalog.uuid|-1|false|'),
+                           ('gsb.intentos_seguimiento', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.envios_recientes', 'clave_cliente|pg_catalog.bytea|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;id|pg_catalog.int8|-1|true|a'),
+                           ('gsb.configuracion', 'actualizado_en|pg_catalog.timestamptz|-1|true|;actualizado_por|pg_catalog.uuid|-1|false|;aprobado_por_vxg|pg_catalog.bool|-1|true|;clave|pg_catalog.text|-1|true|;descripcion|pg_catalog.text|-1|true|;valor|pg_catalog.jsonb|-1|true|'),
+                           ('gsb.miembros_equipo', 'activo|pg_catalog.bool|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;creado_por|pg_catalog.uuid|-1|false|;revocado_en|pg_catalog.timestamptz|-1|false|;revocado_por|pg_catalog.uuid|-1|false|;rol|gsb.rol_equipo|-1|true|;usuario_id|pg_catalog.uuid|-1|true|'),
+                           ('gsb.auditoria', 'accion|pg_catalog.text|-1|true|;creado_en|pg_catalog.timestamptz|-1|true|;detalles|pg_catalog.jsonb|-1|true|;entidad|pg_catalog.text|-1|true|;entidad_id|pg_catalog.text|-1|false|;id|pg_catalog.int8|-1|true|a;rol_en_el_momento|gsb.rol_equipo|-1|false|;usuario_id|pg_catalog.uuid|-1|false|')) esperado(tabla, columnas)
+      where esperado.columnas is distinct from (
+        select string_agg(a.attname || '|' || n.nspname || '.' || t.typname || '|' ||
+          a.atttypmod || '|' || a.attnotnull || '|' || a.attidentity::text, ';' order by a.attname collate "C")
+        from pg_attribute a join pg_type t on t.oid = a.atttypid
+          join pg_namespace n on n.oid = t.typnamespace
+        where a.attrelid = to_regclass(esperado.tabla) and a.attnum > 0 and not a.attisdropped))
+    and not exists (
+      select 1 from (values ('gsb.cerrar_fotos_incidencia()', 'dce757596cacfa2a63864848d961e4bd', '{}'::text[]),
+                           ('gsb.validar_cambio_incidencia()', 'bfc685d85e4d191ed914c3afe2bf2361', '{}'::text[]),
+                           ('gsb.foto_publica_retirable(text)', 'f6004fd0b8182d638386a1816c6d7699', '{authenticated}'::text[]),
+                           ('api.retirar_publicacion(uuid,text)', '9cde75532f6e95e07575dab6890b0ec8', '{authenticated}'::text[])) f(firma, huella, concedidas)
+      left join pg_proc p on p.oid = to_regprocedure(f.firma)
+      where p.oid is null or md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) <> f.huella
+        or not p.prosecdef or p.proconfig is distinct from array['search_path=""']
+        or p.proowner <> (select oid from pg_roles where rolname = 'postgres')
+        or exists (select 1 from unnest(f.concedidas) requerido(nombre)
+          left join pg_roles autorizado on autorizado.rolname = requerido.nombre
+          where autorizado.oid is null or not has_function_privilege(autorizado.oid, p.oid, 'execute'))
+        or exists (select 1 from pg_roles r where not r.rolsuper and r.oid <> p.proowner
+          and has_function_privilege(r.oid, p.oid, 'execute')
+          and not pg_has_role(r.oid, p.proowner, 'usage')
+          and not exists (select 1 from pg_roles permitido where permitido.rolname = any(f.concedidas)
+            and pg_has_role(r.oid, permitido.oid, 'usage')))) as ok
 ),
 copias as (select oid from pg_roles where rolname = 'gsb_copias'),
 -- Huella del cuerpo: MD5 de prosrc con CRLF convertido en LF (GSB-089). Nada más se normaliza.
@@ -498,7 +634,9 @@ marcas as (
          coalesce(max(id) filter (where accion = 'revertir_sql_10'), 0) as revertir,
          count(*) filter (where accion = 'aplicar_sql_10') as n_aplicar,
          count(*) filter (where accion = 'revertir_sql_10') as n_revertir,
-         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca
+         (array_agg(detalles ->> 'huella_migracion' order by id desc) filter (where accion = 'aplicar_sql_10'))[1] as huella_marca,
+         coalesce(bool_and(coalesce(entidad = 'migracion' and entidad_id = '20261207100000'
+           and (accion <> 'aplicar_sql_10' or detalles ->> 'huella_migracion' = 'b285b736f49ddf3420236854b63ecc17'), false)), true) as marcas_ok
   from gsb.auditoria where accion in ('aplicar_sql_10', 'revertir_sql_10')
 ),
 c as (
@@ -547,25 +685,25 @@ e as (
   select c.*,
     case
       when not huella_ok then 'BASE INCORRECTA'
-      when not base_07 then 'INESPERADO'
+      when not base_07 or not marcas_ok then 'INESPERADO'
       when funciones_nuevas = 5 and cuerpos_aplicados and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok and pol_total = n_tablas and pol_exactas = n_tablas
-           and pol_otras = 0 and disparadores_ok and aplicar > revertir then 'APLICADA'
+           and pol_otras = 0 and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA'
       when funciones_nuevas = 0 and cuerpos_previos and seguridad_ok and indebidos is null
-           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir
+           and plazos_nuevos = 0 and not hay_rol and pol_total = 0 and disparadores_ok and aplicar <= revertir and n_aplicar = n_revertir
            then case when n_revertir > 0 then 'NO APLICADA (revertida)' else 'NO APLICADA' end
       -- Migración 10 aplicada y, DESPUÉS, la de cifrado en origen (SQL 13): estado válido y
       -- distinto; 10 y 12 no deben ejecutarse en él (GSB-148). Su detalle lo comprueba SQL 14.
       when cifrado and funciones_nuevas = 4 and cuerpos_cifrado and seguridad_ok and indebidos is null
            and plazos_nuevos = 2 and hay_rol and rol_ok_cifrado and pol_total = 0 and pol_otras = 0
-           and disparadores_ok and aplicar > revertir then 'APLICADA + CIFRADO EN ORIGEN (20261208100000)'
+           and disparadores_ok and aplicar > revertir and n_aplicar = n_revertir + 1 then 'APLICADA + CIFRADO EN ORIGEN (20261208100000)'
       else 'INESPERADO'
     end as estado
   from c
 )
 select v.orden, v.comprobacion, v.resultado
 from e cross join lateral (values
-  (1, 'Identidad del proyecto gfijpxokvfbekuqxyjgm (huella de datos)', case when huella_ok then 'OK' else 'FALLO' end),
+  (1, 'Compatibilidad estructural (identidad gfijpxokvfbekuqxyjgm: verificar externamente)', case when huella_ok then 'OK' else 'FALLO' end),
   (2, 'Requisito: migración 20261205100000 (SQL 07) presente', case when base_07 then 'OK' else 'FALLO' end),
   (3, 'Funciones nuevas presentes (de 5)', funciones_nuevas::text),
   (4, 'Cuerpo de las 7 funciones (MD5, CRLF→LF)',
