@@ -29,6 +29,9 @@
  *     Verifica, descifra exigiendo la integridad de GnuPG, restaura los datos en la base local
  *     `gsb_restauracion_copia` (con las migraciones del repositorio), compara las filas tabla a
  *     tabla y descifra las fotos en `<destino>/fotos/<bucket>/<ruta>`, comprobando que están todas.
+ *     Exige DATABASE_URL explícita a loopback literal sin parámetros, base de restauración
+ *     ausente, destino nuevo sin enlaces y las mismas migraciones que anota el manifiesto.
+ *     Nunca elimina una base existente ni sobrescribe una carpeta de fotos.
  *     Salida 0 = recuperable y completa; 1 = error.
  *
  * Los registros solo muestran recuentos y mensajes de error LIMPIOS (sin filas, valores ni URL).
@@ -49,6 +52,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import {
+  validarConexionRestauracion,
+  validarDestinoRestauracion,
+  validarMigracionesRestauracion,
+} from './restauracion-segura.mjs';
 import {
   BUCKETS,
   FORMATO,
@@ -382,9 +390,16 @@ function descifrar(origen, destino) {
 
 async function restaurar(trabajo) {
   if (!destinoArg) fallar('uso: copia-seguridad.mjs restaurar <dir> <destino>');
-  const destinoFotos = resolve(destinoArg);
+  validarConexionRestauracion(process.env.DATABASE_URL);
+  const destinoFotos = validarDestinoRestauracion(destinoArg);
+  const { comprobarBdNueva, prepararBd, urlParaBd, listarMigraciones } =
+    await import('../db/preparar-bd.mjs');
+  await comprobarBdNueva(BD_RESTAURACION);
   const { dir, manifiesto } = verificarEn(trabajo);
-  const { prepararBd, urlParaBd } = await import('../db/preparar-bd.mjs');
+  validarMigracionesRestauracion(
+    manifiesto.migracionesDelRepositorio,
+    (await listarMigraciones()).map((f) => basename(f)),
+  );
 
   console.log('Restauración 1/3 Descifrando los datos…');
   const claro = join(trabajo, 'claro');
@@ -404,7 +419,9 @@ async function restaurar(trabajo) {
   }
 
   console.log(`Restauración 2/3 Cargando los datos en la base local ${BD_RESTAURACION}…`);
-  await prepararBd(BD_RESTAURACION); // migraciones del repositorio (solo admite hosts locales o de CI)
+  // Reserva exclusiva: no sigue enlaces ni acepta una carpeta que haya aparecido desde el chequeo.
+  mkdirSync(destinoFotos, { mode: 0o700 });
+  await prepararBd(BD_RESTAURACION, { recrear: false });
   const c = new pg.Client({ connectionString: urlParaBd(BD_RESTAURACION) });
   await c.connect();
   const restaurado = {};
