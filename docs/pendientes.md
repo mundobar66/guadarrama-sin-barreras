@@ -1,24 +1,31 @@
 # Pendientes registrados
 
-Fuente: GSB-004, GSB-008 y GSB-010 (03/12/2026); revisión y priorización en GSB-197 (09/12/2026). Hasta que todos estén
+Fuente: GSB-004, GSB-008 y GSB-010 (03/12/2026); revisión en GSB-215/216 (10/12/2026), sobre evidencia GSB-212. Hasta que todos estén
 resueltos y se complete la auditoría, **no se declara conformidad con WCAG 2.2 AA**.
 
-## Estado de producción (GSB-196 y GSB-197, 09/12/2026)
+## Estado de producción (GSB-212, verificado el 09/12/2026)
 
-- **Web publicada** en `https://barreras.vecinosporguadarrama.es` con la PR #24 (callejero, selección de la ubicación y
-  lenguaje; GSB-182/184, fusionada y desplegada en GSB-185).
-- **Recepción abierta** (GSB-178). Para cerrarla en una emergencia: `docs/procedimiento-apertura-cierre.md`.
-- **Limpieza de producción terminada (GSB-196, hecha por la segunda sesión).** Datos comunicados por la dirección; no
-  se han comprobado desde esta sesión:
-  - se eliminaron seis incidencias y siete fotografías de prueba;
-  - la auditoría tiene 30 registros, con los 17 anteriores conservados;
-  - el contador de incidencias quedó en 6;
-  - las protecciones de seguridad siguen intactas.
+- PR #26 fusionada en `main` (`7038196`). Web publicada y **recepción abierta**; no se modifica en GSB-215.
+- P-40 aplicado y verificado: SQL 17 con seis filas OK y SQL 18 APLICADA. No repetir la intervención.
+- P-27 corregido y desplegado: `enviar-incidencia` v7, `GSB_IP_CLIENTE=cf-connecting-ip`.
+- `exportar-fotos` desplegada y cotejada; no se redesplegó. Sin clave, rechaza peticiones y no entrega datos.
+- `gsb_copias`: NOLOGIN, sin lectura de tablas, tres funciones de exportación; clave pública sin establecer.
+- Incidencias, fotografías, contactos y archivos: 0 en esa comprobación, después de la limpieza GSB-196.
+  Las menciones a `GSB-2026-000001` a `000004` son históricas: no recrearlas para validar SQL.
+- SMTP propio desactivado; una administración con TOTP. P-31/P-32 siguen pendientes.
+- Copias P-41 y nuevas purgas P-44/P-45 **sin activar**. El cron técnico preexistente sigue intacto.
+- GSB-215 prepara cambios en una rama: no ejecuta SQL, despliegues ni activaciones de producción.
 
-  El detalle por código no consta en el repositorio. Las menciones a `GSB-2026-000001` a `000004` de este documento
-  son **históricas**.
+## Continuidad preparada (GSB-215/216)
 
-- Copias de seguridad (P-41) y purgas nuevas (P-44, P-45): **sin activar**.
+| Pendiente           | Resultado de preparación                                                                                                                                                                                                | Bloqueo para producción                                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P-41 / P-47         | Modo de ensayo manual con calendario bloqueado; restauración protegida frente a destinos existentes/remotos y guía `restauracion-operativa.md`; cuotas oficiales y medición del repositorio en `copias-de-seguridad.md` | Clave y custodia VXG, decisión contractual GitHub, cuota global y presupuesto acreditados, credencial/secretos privados, primera copia y restauración reales |
+| SQL 11/14 y 12/15   | Generadores y archivos revisados: compatibilidad sin datos ficticios; validación de marcas MD5; pruebas locales                                                                                                         | Revisión/fusión de la PR; identidad externa antes de ejecutar. 12/15 no autorizados; no repetir 10/13                                                        |
+| P-29/P-31/P-32      | Procedimiento SMTP, segunda administración y sesión Android agrupada                                                                                                                                                    | Persona/rol, firma/RAT, acceso privado al correo y al panel; TOTP individual                                                                                 |
+| P-13/P-25/P-44/P-45 | Secuencia segura, sin exponer Vault ni aprobar plazos indiscriminadamente                                                                                                                                               | Copia/restauración previa, carrera foto/reapertura resuelta, canal privado de secretos y autorización final de borrados                                      |
+
+Detalle y orden: [`activaciones-pendientes.md`](activaciones-pendientes.md). No se declara resuelto lo que solo está preparado.
 
 ## Prioridades (GSB-197)
 
@@ -30,14 +37,14 @@ intervención en Supabase, que corresponde a la segunda sesión (GSB-168).
 
 Afectan a la continuidad, la seguridad o el cumplimiento del servicio, que ya recibe comunicaciones reales.
 
-| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                                                      | Quién                                 |
-| ----- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones). **P-40 y la sección «Equipo» están preparadas (GSB-199)**. | VXG (persona) · desarrollo · Supabase |
-| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                                                 | VXG (clave y custodia) · Supabase     |
-| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. Primero comprobar la cabecera (P-27; **preparado en GSB-199**); después, Turnstile con las pruebas de accesibilidad.                                             | Supabase (P-27) · desarrollo (P-23)   |
-| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                                                    | Dirección · Supabase                  |
-| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General).                              | VXG                                   |
-| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                                                  | Persona titular o equipo              |
+| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                                                                       | Quién                                 |
+| ----- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones). **P-40 aplicado y verificado (GSB-212); SMTP y segunda cuenta pendientes**. | VXG (persona) · desarrollo · Supabase |
+| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                                                                  | VXG (clave y custodia) · Supabase     |
+| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. P-27 corregido y desplegado (GSB-212); pendiente Turnstile con las pruebas de accesibilidad.                                                                                      | Supabase (P-27) · desarrollo (P-23)   |
+| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                                                                     | Dirección · Supabase                  |
+| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General).                                               | VXG                                   |
+| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                                                                   | Persona titular o equipo              |
 
 ### B. Mejoras posteriores
 
@@ -58,7 +65,7 @@ No bloquean el servicio. Se ordenan de mayor a menor utilidad.
 
 Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 
-- **Cerrados:** P-24, P-26, P-28, P-30, P-33 (recepción y rechazo), P-34, P-35, P-36, P-39, P-43 y P-46.
+- **Cerrados:** P-27 (cabecera), P-40, P-24, P-26, P-28, P-30, P-33 (recepción y rechazo), P-34, P-35, P-36, P-39, P-43 y P-46.
 - **Resueltos:** P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
 
 | ID   | Pendiente                                                                                                                                                                                                 | Tipo                  | Fase prevista                |
@@ -117,16 +124,9 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
   (GSB-060), y el acceso efectivo con rol `administrador` se confirmó en producción el 05/12/2026
   (GSB-068). No consta la fecha de ejecución de 05 ni si el historial de migraciones remoto lista
   `20261203130000` (NO VERIFICADO; no afecta al funcionamiento).
-- **P-27** Comprobar en producción qué cabecera identifica al cliente (`cf-connecting-ip` o
-  `x-forwarded-for`). Hasta tener Turnstile (P-23), un atacante podría agotar el límite global de
-  300 envíos/hora si la cabecera usada se pudiera falsear.
-  **Preparado (GSB-199), sin desplegar:**
-  - `identificarCliente` admite el modo `GSB_IP_CLIENTE`; sin definir, se comporta igual que el código actual;
-  - sonda de diagnóstico enviada el 09/12/2026 a las 11:27:05 UTC: HTTP 400, sin registrar nada;
-  - procedimiento en `docs/procedimiento-p27-cabecera-cliente.md`.
-
-  Falta que la segunda sesión revise los registros, que la dirección elija el modo y que se autorice el despliegue.
-
+- **P-27** **Corregido y desplegado (GSB-212, 09/12/2026).** `enviar-incidencia` v7 coincide con el código
+  autorizado de la PR #26; `GSB_IP_CLIENTE=cf-connecting-ip`. Recepción abierta; no repetir despliegue.
+  Turnstile y sus pruebas de accesibilidad siguen pendientes (P-23/P-15).
 - **P-28** **Cerrada (GSB-106):** longitud mínima de 12 caracteres verificada en producción por la
   persona titular. Historial: ~~Subir la longitud mínima de contraseña de 6 a 12 en Supabase (acción humana, ver
   `docs/configuracion-auth-supabase.md`). La web ya exige 12 desde GSB-065. **NO VERIFICABLE**
@@ -227,15 +227,9 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
   - Mensajes genéricos; límite del servidor (GS429) y pausa local tras 3 fallos.
   - Enlazada desde el menú, el recibo del envío, El proyecto, Cómo participar y Privacidad.
   - 18 pruebas unitarias y 11 e2e, en escritorio y móvil, con axe, 390/320 px y privacidad.
-- **P-40** (GSB-098) Revocación cruzada simultánea entre dos cuentas de administración: podría no
-  quedar ninguna. Hoy no puede ocurrir (solo hay una). Mejora propuesta: serializar `asignar_rol` y
-  `revocar_rol` con un bloqueo y comprobar que queda al menos una. Migración nueva, SQL manual y
-  autorización. Detalle en `docs/revision-seguridad-equipo.md`. **Preparado (GSB-199), SIN APLICAR:**
-  - migración `20261209100000_serializar_roles.sql`;
-  - pruebas de concurrencia reales: reproducen el fallo anterior y verifican la corrección;
-  - SQL manual 17/18/19 (`docs/procedimiento-sql-17.md`).
-
-  Lo aplica la segunda sesión, con autorización.
+- **P-40** **Aplicado y verificado (GSB-212).** Migración `20261209100000_serializar_roles.sql`,
+  SQL 17 ejecutado una vez con seis filas OK y SQL 18 APLICADA. ACL, MFA, roles y datos intactos.
+  No repetir SQL 17. «Equipo» no se ha activado; SMTP y segunda administración siguen pendientes.
 
 - **P-41** (GSB-106) **Activar las copias de seguridad cifradas** (`docs/copias-de-seguridad.md`).
   El flujo y el script están listos y verificados en local. Work ha creado el entorno
@@ -273,10 +267,13 @@ Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
   (28/28) y SQL 13 aplicado y verificado (23/23); datos existentes intactos; copias y purgas nuevas
   sin activar.
 
+  **GSB-212/216:** `exportar-fotos` ya está desplegada; no se repite. Restauración protegida y procedimiento
+  nuevo en `restauracion-operativa.md`. Cuota del repositorio no acredita cuota libre de toda la cuenta.
+
   Para activar falta:
   - autorización;
   - clave de VXG con custodia independiente;
-  - despliegue de la función y secretos;
+  - secretos y credencial mediante canal privado (función ya desplegada y cotejada en GSB-212);
   - actualizar Privacidad;
   - decisión de VXG sobre GitHub (P-47).
 
