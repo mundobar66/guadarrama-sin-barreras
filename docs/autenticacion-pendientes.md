@@ -1,10 +1,21 @@
-# Pendientes de autenticación: análisis y soluciones preparadas (GSB-083, GSB-089)
+# Pendientes de autenticación: SMTP y segundo administrador (GSB-215)
 
-Proyecto `gfijpxokvfbekuqxyjgm`. **Nada de este documento se ha aplicado en producción.** Cada
-cambio de configuración necesita una decisión expresa (§6). Lo hace Work o la persona titular en
-el panel de Supabase; Claude no tiene acceso.
+Proyecto exclusivo `gfijpxokvfbekuqxyjgm`, organización `dkuvjwjwdwiwfxvxmbgt` (VXG).
+**Actualización documental del 10/12/2026, sin cambios de producción.** P-40 ya está aplicado;
+SMTP y el alta de una segunda persona siguen pendientes. Las comprobaciones de GSB-212 del
+09/12/2026 acreditan una administración activa con TOTP, ninguna moderación y SMTP personalizado
+desactivado. No se repiten SQL 17 ni operaciones ya verificadas.
 
-## 1. Estado de producción (revisado por Work, GSB-083)
+La preparación puede hacerse con el navegador en la nube y el teléfono Android, sin el ordenador
+encendido. Las decisiones y los pasos privados se agrupan en
+[`activaciones-pendientes.md`](activaciones-pendientes.md). No se crean cuentas, credenciales ni
+roles con la autorización de preparación GSB-215.
+
+## 1. Configuración de referencia
+
+Salvo SMTP y el recuento de equipo confirmados en GSB-212, los valores siguientes son la
+**evidencia histórica de GSB-083/106**; no equivalen a una nueva lectura del panel. Antes de cambiar
+un ajuste, leer su valor actual y registrar solo metadatos. No capturar claves ni enlaces de acceso.
 
 | Ajuste                                     | Estado                                       |
 | ------------------------------------------ | -------------------------------------------- |
@@ -21,8 +32,7 @@ el panel de Supabase; Claude no tiene acceso.
 
 ## 2. Pruebas realizadas (VERIFICADO en local, no en producción)
 
-Banco de pruebas `scripts/auth-local/ejecutar.sh`: GoTrue **v2.199.0** (la misma versión que
-producción) y PostgreSQL de Supabase en contenedores, con las plantillas de
+Banco de pruebas `scripts/auth-local/ejecutar.sh`: GoTrue **v2.199.0** (versión de producción en GSB-083) y PostgreSQL de Supabase en contenedores, con las plantillas de
 `supabase/plantillas-correo/`, mínimo 12 caracteres y TOTP. Un receptor SMTP local guarda los
 correos y no envía nada. Las cuentas son ficticias (`@ejemplo.invalid`). La web es la compilación
 real (`out/`), manejada con Playwright.
@@ -41,7 +51,7 @@ Flujos cubiertos (A–E):
 
 | Configuración ensayada (`GSB_AUTH_EXTRA`)       | Resultado | Control positivo                                                  |
 | ----------------------------------------------- | --------- | ----------------------------------------------------------------- |
-| Base (como producción hoy, pero con mínimo 12)  | **22/22** | D4: sesión normal cambia contraseña sin la actual → HTTP 200      |
+| Base de referencia, mínimo 12                   | **22/22** | D4: sesión normal cambia contraseña sin la actual → HTTP 200      |
 | `UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true` | **21/21** | (sin D4; ver nota)                                                |
 | `UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD=true` | **23/23** | D4 → HTTP 400 `current_password_required`; D5 con la actual → 200 |
 | Las dos a la vez                                | **23/23** | Igual que la anterior                                             |
@@ -97,101 +107,111 @@ Consecuencias:
   Supabase, y eso le daría acceso al panel de Supabase, que es mucho más que moderar. **No se
   recomienda.**
 
-### 5.2 Opciones de SMTP (decisión de VXG; no se contrata nada)
+### 5.2 SMTP con el buzón ya existente: propuesta pendiente de autorización
 
-| Opción                                                                                           | Coste | Riesgo / requisito                                                                                                |
-| ------------------------------------------------------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------- |
-| A. Buzón de VXG ya existente con «contraseña de aplicación» (p. ej. Gmail, `smtp.gmail.com:587`) | 0 €   | Requiere 2FA en ese buzón; límite diario del proveedor, de sobra; la credencial la escribe la titular en el panel |
-| B. Proveedor de correo transaccional con plan gratuito                                           | 0 €   | Supone **alta en un servicio nuevo**: requiere autorización                                                       |
-| C. Sin SMTP (situación actual)                                                                   | 0 €   | No hay segundo administrador; P-31 queda abierto                                                                  |
+Se propone el buzón institucional ya designado, `secretariageneralvxg@gmail.com`, sin alta en
+otro proveedor ni contratación. No se da por comprobada la disponibilidad de una contraseña de
+aplicación en esta cuenta ni su cuota de envío restante.
 
-Recomendación: **A**. La credencial se introduce solo en _Authentication → Emails → SMTP
-Settings_ y nunca en el repositorio ni en el chat. Después hay que probar con una recuperación de
-la propia cuenta.
+| Campo previsto       | Valor / comprobación previa                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Remitente y usuario  | Buzón institucional completo, previa confirmación de VXG                                                                     |
+| Nombre del remitente | Guadarrama sin barreras                                                                                                      |
+| Servidor y puerto    | `smtp.gmail.com`, `587`, conexión STARTTLS; comprobar compatibilidad en el panel antes de guardar                            |
+| Contraseña           | Contraseña de aplicación exclusiva para Supabase Auth, introducida por la persona titular solo en el campo secreto del panel |
+| Límite               | Leer el límite efectivo de Supabase Auth y del buzón; mantenerlo conservador, sin ampliar cuotas automáticamente             |
 
-### 5.3 Alta del segundo administrador (GSB-095; reactivación preparada en GSB-199)
+La contraseña de aplicación requiere verificación en dos pasos y puede no estar disponible según
+la protección o política de la cuenta. **No se desactiva MFA ni Protección Avanzada para conseguirla.**
+Si no está disponible, se detiene esta vía y se plantea una alternativa gratuita para autorización,
+sin dar de alta otro servicio. No usar la contraseña principal del buzón. Esta credencial permite
+actuar como el buzón y no está limitada a una sola invitación: VXG debe conocer ese alcance.
 
-La sección **«Equipo (solo administración)»** del panel se retiró en la puesta en servicio (GSB-106) por el riesgo
-de P-40. **En GSB-199 vuelve al código** (`EquipoAdministracion.tsx`), pero detrás de un interruptor (`src/config/gestion.ts`).
-**No aparece en la web publicada** mientras no exista la variable del repositorio `GSB_EQUIPO = activado`.
+La persona titular conserva la credencial en su gestor seguro, fuera de GitHub, y la introduce en
+_Authentication → Emails → SMTP Settings_ mediante control privado. El agente no debe leer el
+valor, el portapapeles ni capturas del campo. Si el entorno no ofrece entrada privada sin revelar
+el secreto, se difiere ese único paso. Nunca se pide por chat ni se añade a SQL, informes o repositorio.
 
-Usa `api.asignar_rol` y `api.revocar_rol`. Con la migración `20261209100000` (P-40), además de exigir aal2, impedir
-cambiar el propio rol y auditar a quien actúa, estas funciones se serializan y nunca dejan el proyecto sin
-administración.
+Tras el guardado autorizado, probar la entrega con la **invitación real autorizada** de §5.3:
+solo una solicitud y resultado agregado. No se restablece ni cambia la contraseña de la única
+administración para probar SMTP. Un fallo detiene el alta; se revisa el código de error sin tokens,
+no se repite una invitación cuyo envío sea incierto sin comprobar antes usuario y registros.
+Volver a SMTP desactivado requiere restaurar el ajuste previo y, si se abandona la vía, revocar
+únicamente la nueva contraseña de aplicación; no cambiar la contraseña del buzón.
 
-Para confirmar hay que marcar una casilla y escribir los 8 primeros caracteres del identificador. Pruebas:
+Fuentes oficiales consultadas el 10/12/2026:
+[SMTP de Supabase](https://supabase.com/docs/guides/auth/auth-smtp) y
+[contraseñas de aplicación de Google](https://support.google.com/mail/answer/185833?hl=es).
+El servicio integrado de Supabase está limitado a miembros de su organización; no debe añadirse
+la segunda persona al panel de Supabase como solución al correo. El proveedor SMTP no garantiza
+por sí solo que el mensaje llegue: hay que verificar recepción, enlace y acceso real.
 
-- 4 unitarias en `tests/unit/equipo.test.ts`;
-- 2 del interruptor en `tests/unit/config-gestion.test.ts`;
-- 3 e2e en escritorio y móvil en `tests/e2e/gestion.spec.ts`.
+### 5.3 Incorporación de una segunda persona (P-31; requisito P-40 cumplido)
 
-**Nadie crea cuentas ni asigna roles sin decisión expresa de VXG.** Orden de los pasos, cada uno con su autorización:
+**Verificado en GSB-212 (09/12/2026):** SQL 17 aplicado, seis filas correctas; SQL 18 `APLICADA`.
+No se vuelve a aplicar ni se revierte. La serialización de `api.asignar_rol` y `api.revocar_rol`
+impide que dos revocaciones concurrentes dejen cero administraciones.
 
-1. **SQL 17 aplicado** (`docs/procedimiento-sql-17.md`), a cargo de la segunda sesión. La consulta 18 debe decir
-   `APLICADA`.
-2. **Activar la sección.** Desde el teléfono, en Chrome, con «Versión para ordenador»:
-   - GitHub → repositorio → _Settings → Secrets and variables → Actions → Variables → New repository variable_:
-     nombre `GSB_EQUIPO`, valor `activado`;
-   - después, _Actions → Desplegar en GitHub Pages → Run workflow_.
+La sección «Equipo» depende de `GSB_EQUIPO=activado` y de su despliegue. Su estado visible debe
+comprobarse antes de cambiar ninguna variable: la existencia del código no acredita que esté
+publicada. No activar ni redesplegar si ya está operativa. Si falta, presentar ese cambio concreto
+para autorización junto al alta; no ejecutar SQL manual de asignación como atajo.
 
-   Para retirarla: borrar la variable y volver a desplegar.
+Orden preparado, **sin ejecutar**:
 
-3. **VXG decide** quién será la persona y con qué rol (`moderador` o `administrador`).
-4. **SMTP personalizado** (§5.2, opción A). Sin él, la invitación no llega a quien no sea miembro de la organización
-   de Supabase.
-5. **Invitación.** En Supabase: _Authentication → Users → Invite user_, con el correo de esa persona. Lo hace la
-   segunda sesión o la persona titular.
-6. **Primer acceso.** La persona abre el correo, pulsa «Continuar», elige su contraseña y da de alta su segundo factor
-   la primera vez que entra en `/gestion/`. Todavía no ve nada, porque no tiene rol.
-7. **UID.** Se copia de _Authentication → Users_ y se entrega a la persona titular. El UID no es secreto.
-8. **Asignación.** La persona titular, en el panel → «Equipo», pega el UID, elige el rol, marca la comprobación,
-   escribe los 8 primeros caracteres y pulsa **Asignar el rol**.
-9. **Comprobación.** La nueva persona entra con su segundo factor y ve la bandeja. La auditoría registra
-   `asignar_rol`.
+1. VXG designa expresamente persona, correo y rol. Para resolver la continuidad de P-31 tiene
+   que elegir `administrador`; `moderador` no sustituye a otra administración. El alta es personal,
+   no se comparte la cuenta existente ni se añade acceso a la organización Supabase.
+2. Antes de invitar, constancia del compromiso individual firmado y recibido por VXG
+   ([modelo](acuerdos-vxg/compromiso-individual-moderacion.md)), guardado fuera del repositorio.
+   Confirmar la incorporación de la ficha al RAT y las instrucciones de uso exclusivamente
+   para incidencias. No publicar nombres, firmas ni documentos en esta documentación.
+3. Confirmar SMTP y plantillas actuales. Si se autorizan plantillas `token_hash`, utilizar
+   [las plantillas versionadas](configuracion-auth-supabase.md), sin alterar otros ajustes Auth.
+   No confundir las pruebas locales de §2 con validación en producción.
+4. Con autorización del alta y correo confirmado, _Authentication → Users → Invite user_.
+   Comprobar antes que no exista ya la persona para evitar duplicados. Registrar solo el resultado,
+   nunca el enlace ni el token del correo.
+5. La nueva persona abre su invitación desde Android, pulsa «Continuar», fija su propia contraseña
+   y registra TOTP. Si solo tiene ese teléfono, usar la alternativa de introducción manual en su
+   autenticador, si la pantalla la ofrece; la semilla y el QR son secretos y no se envían al chat.
+   Hasta tener rol no ve la bandeja. Si el flujo móvil no permite custodiar el factor con seguridad,
+   posponer este paso sin otorgar privilegios.
+6. Preparar custodia independiente de contraseña y TOTP. La copia cifrada de KeePassXC declarada
+   en GSB-075 corresponde a la cuenta actual; no acredita la recuperación de la cuenta nueva.
+   Cada persona comprueba su propio medio de recuperación fuera de GitHub y del chat. No retirar
+   el TOTP de la cuenta actual ni compartir una semilla para completar la incorporación.
+7. La administración actual mantiene su sesión AAL2, comprueba el UID en _Authentication → Users_
+   y usa «Equipo»: rol autorizado, casilla de confirmación y ocho primeros caracteres del UID.
+   El UID no es una contraseña, pero no es necesario publicarlo en informes.
+8. La nueva persona prueba acceso propio con TOTP y visibilidad según rol; revisar el recuento de
+   administraciones y la existencia de la acción `asignar_rol` sin extraer datos personales.
+   No ensayar revocaciones cruzadas en producción ni retirar a la administración existente.
 
-## 6. Decisiones que requieren autorización expresa
+Si falla SMTP, invitación, TOTP o asignación, detenerse y conservar el acceso actual. Ante un
+resultado incierto leer el estado de usuario/rol antes de repetir. La retirada de una cuenta o rol
+y cualquier recuperación de MFA necesitan alcance y autorización expresos.
 
-| #   | Cambio en producción                                          | Recomendación | Riesgo          | Prueba local      |
-| --- | ------------------------------------------------------------- | ------------- | --------------- | ----------------- |
-| 1   | Longitud mínima 12 (P-28)                                     | Sí            | Ninguno         | D2                |
-| 2   | Plantillas `token_hash` (P-29)                                | Sí            | Muy bajo        | A2–A5, B2         |
-| 3   | «Secure password change» activado                             | Sí            | Bajo            | 21/21 y 23/23     |
-| 4   | «Require current password» activado                           | Sí            | Bajo            | 23/23, D4–D5      |
-| 5   | SMTP personalizado, opción A                                  | Sí            | Credencial      | No ensayable aquí |
-| 6   | Segundo administrador: persona, rol y vía de asignación (5.3) | Sí, tras 5    | Cambio de roles | Flujos A–C        |
+## 6. Decisiones y límites de la preparación GSB-215
 
-1–4 no dependen entre sí y se pueden hacer en una sola sesión del panel, en unos 5 minutos.
-Después conviene una recuperación de la propia cuenta como comprobación, que es el flujo C.
+| Operación                                             | Estado y autorización necesaria                                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Mínimo 12 (P-28)                                      | Cerrado GSB-106; no volver a cambiar por rutina                                                            |
+| P-40 SQL 17                                           | Aplicado y comprobado GSB-212; no repetir                                                                  |
+| Plantillas `token_hash` (P-29)                        | Comparar estado actual; presentar cambio concreto si aún falta                                             |
+| «Secure password change» / «Require current password» | Ensayados localmente; fuera de la preparación SMTP, sin autorización nueva de cambios                      |
+| SMTP del buzón existente                              | Propuesta de §5.2; confirmar disponibilidad, alcance y entrada privada antes de crear credencial o guardar |
+| Segunda administración                                | Persona/correo/rol expresos, compromiso firmado, RAT, TOTP y custodia antes de completar §5.3              |
+| Copias o purgas                                       | Procedimientos independientes; este documento no autoriza su activación                                    |
 
-## 7. Procedimiento único para Work: D3 (solo con autorización expresa)
+## 7. Intervención mínima desde Android
 
-Desde el teléfono, con Chrome en «Sitio de escritorio», en <https://supabase.com/dashboard>,
-proyecto `gfijpxokvfbekuqxyjgm`. **No tocar ningún otro ajuste ni ningún otro proyecto.**
+Agrupar en una sesión del titular las decisiones no secretas y la introducción privada de SMTP;
+una segunda sesión corresponde a la nueva persona para contraseña/TOTP. Se puede hacer con el
+ordenador apagado si el navegador en la nube ofrece control privado y las pantallas funcionan en
+Android. No es requisito encender el ordenador para decidir, firmar o introducir SMTP. Si la
+custodia segura disponible solo está en ese ordenador, dejar el secreto y el alta pendientes.
 
-Antes de cambiar nada, anotar o capturar el valor actual de cada ajuste para poder volver atrás.
-
-1. **Longitud mínima (P-28).** _Authentication → Sign In / Providers → Email_ →
-   «Minimum password length» = `12` → **Save**.
-2. **Plantillas (P-29).** _Authentication → Emails → Templates_:
-   - «Invite user»: asunto y cuerpo de `docs/configuracion-auth-supabase.md` §2 → **Save**;
-   - «Reset password»: igual → **Save**.
-
-   No cambiar las demás plantillas.
-
-3. **Secure password change.** En la misma pantalla de _Email_, activar «Secure password change»
-   → **Save**.
-4. **Require current password.** Activar «Require current password when updating» → **Save**.
-   El nombre exacto puede variar con la versión del panel.
-5. **Comprobación final (la hace la persona titular, unos 2 minutos):**
-   - en `/gestion/`, pulsar «¿Has olvidado la contraseña…?»;
-   - llega un correo cuyo enlace contiene `token_hash=` y `/gestion/activar/`;
-   - pulsar «Continuar», escribir el código de 6 cifras y elegir una contraseña nueva de 12 o más
-     caracteres;
-   - entrar con ella y el código.
-
-   Es el flujo C, verificado en local con estos mismos ajustes (23/23).
-
-6. **Si algo falla:** restaurar los valores anotados (las plantillas tienen «Reset to default») e
-   informar con la captura del error. No reintentar otros cambios.
-
-Resultado esperado para el informe: los 4 ajustes guardados y la comprobación final correcta.
+Las decisiones pueden comunicarse sin secretos. Las contraseñas, códigos, semilla TOTP, QR,
+correos con enlaces de acceso y documentos firmados se gestionan solo en sus canales privados.
+El parte final incluirá ajustes guardados, entrega comprobada y recuentos de equipo, sin esos datos.
