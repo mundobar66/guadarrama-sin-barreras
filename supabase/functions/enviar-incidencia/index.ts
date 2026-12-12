@@ -292,6 +292,36 @@ export function identificarCliente(
   }
 }
 
+/**
+ * Cloudflare Turnstile (ADR-0026). Sin el secreto `GSB_TURNSTILE_SECRETO` no se exige nada (igual
+ * que antes). Con él, el testigo es obligatorio y se comprueba con Cloudflare; si Cloudflare no
+ * responde, se rechaza (falla cerrado). Para desactivarlo al momento, borrar el secreto.
+ */
+export const MENSAJE_TURNSTILE =
+  'No se ha podido completar la comprobación de seguridad. Recarga la página e inténtalo de nuevo.';
+
+export async function verificarTurnstile(
+  testigo: unknown,
+  ip: string,
+  secreto: string | undefined = entorno('GSB_TURNSTILE_SECRETO'),
+): Promise<boolean> {
+  if (!secreto) return true;
+  if (typeof testigo !== 'string' || testigo.length < 10 || testigo.length > 2048) return false;
+  const cuerpo = new URLSearchParams({ secret: secreto, response: testigo });
+  if (ip) cuerpo.set('remoteip', ip);
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: cuerpo,
+      signal: AbortSignal.timeout(8000),
+    });
+    const datos = (await r.json().catch(() => null)) as { success?: unknown } | null;
+    return r.ok && datos?.success === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function atender(peticion: Request): Promise<Response> {
   const cors = cabecerasCors(peticion.headers.get('origin'));
   if (peticion.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -312,6 +342,12 @@ export async function atender(peticion: Request): Promise<Response> {
     const trampa = formulario.get('sitio_web');
     if (typeof trampa === 'string' && trampa.trim() !== '') {
       return json({ error: 'Envío no aceptado.' }, 400, cors);
+    }
+
+    if (
+      !(await verificarTurnstile(formulario.get('turnstile'), identificarCliente(peticion.headers)))
+    ) {
+      throw new ErrorEnvio(400, MENSAJE_TURNSTILE);
     }
 
     let bruto: unknown;

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Ayuda } from '@/components/Ayuda';
+import { Turnstile } from '@/components/Turnstile';
+import { turnstileActivado } from '@/config/turnstile';
 import { fechaIso, fechaLegible } from '@/lib/incidencias/formato';
 import { INFO_SEGUIMIENTO, type ResultadoSeguimiento } from '@/lib/seguimiento/consulta';
 import {
@@ -32,6 +34,8 @@ export function RecuperarIncidencias() {
   const [email, setEmail] = useState('');
   const [errorCampo, setErrorCampo] = useState<string | null>(null);
   const trampa = useRef<HTMLInputElement>(null);
+  const [testigoTurnstile, setTestigoTurnstile] = useState<string | null>(null);
+  const [reinicioTurnstile, setReinicioTurnstile] = useState(0);
   const titulo = useRef<HTMLHeadingElement>(null);
   const campo = useRef<HTMLInputElement>(null);
 
@@ -67,14 +71,27 @@ export function RecuperarIncidencias() {
       campo.current?.focus();
       return;
     }
+    if (turnstileActivado && !testigoTurnstile) {
+      setErrorCampo(
+        'Espera a que termine la comprobación de seguridad y vuelve a pulsar el botón.',
+      );
+      return;
+    }
     setErrorCampo(null);
     setEstado({ fase: 'enviando' });
     try {
-      const mensaje = await solicitarRecuperacion(email, trampa.current?.value ?? '');
+      const mensaje = await solicitarRecuperacion(
+        email,
+        trampa.current?.value ?? '',
+        {},
+        testigoTurnstile,
+      );
       setEmail('');
       setEstado({ fase: 'solicitada', mensaje });
     } catch (err) {
       setEstado({ fase: 'error', mensaje: mensajeDe(err) });
+    } finally {
+      if (turnstileActivado) setReinicioTurnstile((n) => n + 1);
     }
   }
 
@@ -205,6 +222,9 @@ export function RecuperarIncidencias() {
             autoComplete="off"
           />
         </div>
+        {turnstileActivado ? (
+          <Turnstile onTestigo={setTestigoTurnstile} reinicio={reinicioTurnstile} />
+        ) : null}
         <button
           type="submit"
           className="boton boton-primario"

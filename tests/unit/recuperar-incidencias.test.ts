@@ -184,6 +184,27 @@ describe('recuperar-incidencias', () => {
     expect(JSON.stringify(errores.mock.calls)).not.toContain('a@ejemplo.invalid');
   });
 
+  it('si el servidor no contesta, corta la conexión al agotar el tiempo', async () => {
+    let cerrada = false;
+    let liberar: (n: number | null) => void = () => {};
+    const muda = {
+      read: () =>
+        new Promise<number | null>((r) => {
+          liberar = r;
+        }),
+      write: async (p: Uint8Array) => p.length,
+      close() {
+        cerrada = true;
+        liberar(null);
+      },
+    };
+    const cfg = modulo.configuracionCorreo()!;
+    await expect(modulo.enviarSmtp(muda, cfg, 'a@ejemplo.invalid', 'x', 50)).rejects.toThrow(
+      'smtp: tiempo agotado',
+    );
+    expect(cerrada).toBe(true);
+  });
+
   it('la trampa para robots responde igual sin consultar la base', async () => {
     const r = await modulo.atender(
       peticion({ accion: 'solicitar', email: 'a@b.es', sitio_web: 'x' }),

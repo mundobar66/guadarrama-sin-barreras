@@ -51,8 +51,11 @@ jobs:
           # GSB_RECUPERACION = "activada", y solo cuando la función recuperar-incidencias esté
           # desplegada con su secreto GSB_RECUPERACION y la contraseña SMTP. Sin ella, no se anuncia.
           NEXT_PUBLIC_GSB_RECUPERACION: ${{ vars.GSB_RECUPERACION || '' }}
+          # Cloudflare Turnstile (ADR-0026): clave PÚBLICA del sitio. Vacía = no se carga nada de
+          # Cloudflare. La secreta solo va en el secreto GSB_TURNSTILE_SECRETO de Supabase.
+          NEXT_PUBLIC_GSB_TURNSTILE_SITIO: ${{ vars.GSB_TURNSTILE_SITIO || '' }}
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -68,7 +71,7 @@ jobs:
       url: ${{ steps.despliegue.outputs.page_url }}
     steps:
       - id: despliegue
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # Comprueba la web YA PUBLICADA: mismas pruebas e2e y axe, contra la URL pública.
   verificar-publicacion:

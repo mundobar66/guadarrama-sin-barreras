@@ -59,6 +59,10 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   en español en `supabase/plantillas-correo/`. Recuperación de incidencias por correo (ADR-0025, migración
   `20261212100000`, función `recuperar-incidencias`) **desactivada** salvo `GSB_RECUPERACION=activada` (secreto y
   variable); ver `docs/recuperacion-por-correo.md`. Web simplificada con ayudas «?» (`src/components/Ayuda.tsx`).
+  **GSB-223**: Turnstile preparado y apagado (ADR-0026, `docs/turnstile.md`; variable `GSB_TURNSTILE_SITIO` y secreto
+  `GSB_TURNSTILE_SECRETO`); Firefox y WebKit en el CI; protocolo de lectores en `docs/pruebas-lectores-pantalla.md`;
+  diagnóstico SMTP para Claude Supabase (`supabase/functions/diagnostico-smtp`, temporal). Los ajustes de Supabase los
+  hace **Claude Supabase**; esta sesión no los toca.
   **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
   externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. Las referencias a incidencias técnicas

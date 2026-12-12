@@ -74,6 +74,48 @@ jobs:
           path: out/
           retention-days: 7
 
+  navegadores:
+    # P-01/P-21 (GSB-223): las mismas pruebas e2e y axe en Firefox y WebKit (Safari de escritorio e
+    # iPhone), sobre el sitio de pruebas que compila el trabajo «verificar».
+    name: Firefox y WebKit (e2e + axe)
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Descargar el sitio de pruebas compilado
+        uses: actions/download-artifact@v5
+        with:
+          name: sitio-estatico
+          path: out/
+
+      - name: Instalar Firefox y WebKit para Playwright
+        run: npx playwright install --with-deps firefox webkit
+
+      - name: Pruebas e2e y axe en Firefox y WebKit
+        env:
+          GSB_E2E_NAVEGADORES: firefox,webkit
+        run: npx playwright test --project=firefox --project=webkit --project=iphone
+
+      - name: Guardar informe de Playwright si falla
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report-navegadores
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   dominio-propio:
     # Dominio propio (docs/dominio-propio.md): la web se sirve en la RAÍZ de
     # barreras.vecinosporguadarrama.es. Se compila y se prueba entera con la ruta base "/".

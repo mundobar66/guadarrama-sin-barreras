@@ -131,6 +131,7 @@ export async function enviarIncidencia(
   fotos: Blob[],
   trampa: string,
   fetchFn: typeof fetch = fetch,
+  testigoTurnstile: string | null = null,
 ): Promise<Recibo> {
   if (!conexionDatos.configurada) {
     throw new ErrorEnvio('La recepción de incidencias todavía no está disponible.');
@@ -153,6 +154,7 @@ export async function enviarIncidencia(
     }),
   );
   formulario.set('sitio_web', trampa);
+  if (testigoTurnstile) formulario.set('turnstile', testigoTurnstile);
   fotos.forEach((f, i) => formulario.append('fotos', f, `foto-${i + 1}.jpg`));
 
   let respuesta: Response;

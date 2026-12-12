@@ -118,6 +118,14 @@ const ESTADOS: Estado[] = [
   { nombre: 'cómo participar', ruta: 'como-participar/', listo: h1('Cómo participar') },
   { nombre: 'accesibilidad', ruta: 'accesibilidad/', listo: h1('Accesibilidad') },
   { nombre: 'privacidad', ruta: 'privacidad/', listo: h1('Información de privacidad') },
+  { nombre: 'normas', ruta: 'normas/', listo: h1('Normas de publicación y moderación') },
+  { nombre: 'aviso legal', ruta: 'aviso-legal/', listo: h1('Aviso legal') },
+  { nombre: 'consultar mi incidencia', ruta: 'seguimiento/', listo: h1('Consultar mi incidencia') },
+  {
+    nombre: 'recuperar mis incidencias',
+    ruta: 'seguimiento/recuperar/',
+    listo: h1('Recuperar mis incidencias'),
+  },
   { nombre: 'página 404', ruta: 'no-existe/', listo: h1('Página no encontrada') },
 ];
 

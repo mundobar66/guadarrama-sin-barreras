@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ayuda } from '@/components/Ayuda';
 import { datosLegales } from '@/config/legal';
 import { recuperacionActivada } from '@/config/seguimiento';
+import { turnstileActivado } from '@/config/turnstile';
+import { Turnstile } from '@/components/Turnstile';
 import {
   BORRADOR_VACIO,
   MAX_FOTOS,
@@ -105,6 +107,8 @@ export function FormularioIncidencia() {
   const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [copiado, setCopiado] = useState(false);
   const trampa = useRef<HTMLInputElement>(null);
+  const [testigoTurnstile, setTestigoTurnstile] = useState<string | null>(null);
+  const [reinicioTurnstile, setReinicioTurnstile] = useState(0);
   const resumen = useRef<HTMLDivElement>(null);
   const tituloRecibo = useRef<HTMLHeadingElement>(null);
   const control = useRef<ControlSelector | null>(null);
@@ -238,12 +242,21 @@ export function FormularioIncidencia() {
       requestAnimationFrame(() => resumen.current?.focus());
       return;
     }
+    if (turnstileActivado && !testigoTurnstile) {
+      setErrorEnvio(
+        'Espera a que termine la comprobación de seguridad (encima del botón de envío) y vuelve a pulsar «Enviar la comunicación».',
+      );
+      requestAnimationFrame(() => resumen.current?.focus());
+      return;
+    }
     setEnviando(true);
     try {
       const r = await enviarIncidencia(
         b,
         fotos.map((f) => f.blob),
         trampa.current?.value ?? '',
+        fetch,
+        testigoTurnstile,
       );
       fotos.forEach((f) => URL.revokeObjectURL(f.url));
       setFotos([]);
@@ -253,6 +266,8 @@ export function FormularioIncidencia() {
         err instanceof ErrorEnvio ? err.message : 'Error inesperado. Inténtalo de nuevo.',
       );
       requestAnimationFrame(() => resumen.current?.focus());
+      // Cada testigo vale para un solo envío: se pide otro para el siguiente intento.
+      if (turnstileActivado) setReinicioTurnstile((n) => n + 1);
     } finally {
       setEnviando(false);
     }
@@ -754,6 +769,9 @@ export function FormularioIncidencia() {
           <label htmlFor="campo-privacidad">He leído la información de privacidad. *</label>
         </div>
         <MensajeError id="error-privacidad" texto={errores.aceptaPrivacidad} />
+        {turnstileActivado ? (
+          <Turnstile onTestigo={setTestigoTurnstile} reinicio={reinicioTurnstile} />
+        ) : null}
         <button
           type="submit"
           className="boton boton-primario text-lg"
