@@ -215,9 +215,15 @@ type Paso = {
 
 /** Describe el elemento con foco: visibilidad, indicador de foco, ocultación y orden. */
 const pasoFoco = (page: Page) =>
-  page.evaluate((): Paso | null => {
+  page.evaluate(async (): Promise<Paso | null> => {
+    // WebKit desplaza la vista al elemento con foco de forma asíncrona: se mide tras dos fotogramas.
+    await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) return null;
+    const w = window as unknown as { __anterior?: Element; __inicio?: Element };
+    // Firefox sin interfaz no tiene barra a la que salir: vuelve al primer elemento. Eso es salir
+    // de la página (cerrar el ciclo), no una trampa.
+    if (el === w.__inicio) return null;
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     const visible =
@@ -238,7 +244,6 @@ const pasoFoco = (page: Page) =>
       !el.contains(encima) &&
       !encima.contains(el) &&
       !(el.tagName === 'INPUT' && encima.tagName === 'LABEL');
-    const w = window as unknown as { __anterior?: Element };
     const orden =
       !w.__anterior ||
       !!(w.__anterior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -301,7 +306,9 @@ test.describe('teclado: orden, foco visible y sin trampas (2.1.1, 2.1.2, 2.4.3, 
       await page.keyboard.press('Tab');
       await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeFocused();
       await page.evaluate(() => {
-        (window as unknown as { __anterior?: Element }).__anterior = document.activeElement!;
+        const w = window as unknown as { __anterior?: Element; __inicio?: Element };
+        w.__anterior = document.activeElement!;
+        w.__inicio = document.activeElement!;
       });
       const { pasos, atrapado } = await recorrerConTab(page);
       expect(atrapado, 'el foco no sale de la página: posible trampa').toBe(false);
