@@ -9,8 +9,10 @@ En rama de revisión; **no cambia producción** ni los ajustes de Supabase (dele
 Recuperación por correo, copias y purgas siguen **sin activar**.
 
 - **Normas y Aviso legal** simplificados (Normas con desplegable «Moderación y actuaciones»).
-- **P-01/P-21 (parcial):** proyectos `firefox`, `webkit` e `iphone` en Playwright y trabajo «Firefox y WebKit» en el CI
-  (`GSB_E2E_NAVEGADORES`). Lighthouse CI (P-04) y RLS contra Supabase real (P-14) siguen pendientes.
+- **P-01/P-21 resueltos (PR #30, 570 pruebas en verde):** proyectos `firefox`, `webkit` e `iphone` en Playwright y trabajo «Firefox y WebKit» en el CI
+  (`GSB_E2E_NAVEGADORES`). RLS contra Supabase real (P-14) sigue pendiente.
+- **P-04 resuelto (GSB-224):** Lighthouse CI (`lighthouserc.cjs`, trabajo «Lighthouse» del CI) en ocho páginas;
+  accesibilidad 100 en todas (bloqueante); el SEO de Seguimiento y Recuperar es bajo a propósito (`noindex`).
 - **Auditoría automática** ampliada a Normas, Aviso legal, Consultar y Recuperar. Protocolo manual para TalkBack,
   VoiceOver y NVDA en `docs/pruebas-lectores-pantalla.md` (P-02, P-03, P-09 y P-20 siguen **sin realizar**).
 - **SMTP desde Edge Functions:** cliente probado con Deno 2.9.9 contra un servidor SMTPS local y contra el servidor
@@ -97,7 +99,7 @@ No bloquean el servicio. Se ordenan de mayor a menor utilidad.
 | 4     | P-11 y P-48             | Polígono oficial del término municipal (ahora es un rectángulo), cobertura de portales y regeneración del callejero.               |
 | 5     | ~~P-49~~                | Hecho en la PR de GSB-199.                                                                                                         |
 | 6     | P-19                    | Privacidad de las teselas de OpenStreetMap (decisión de VXG).                                                                      |
-| 7     | P-01, P-21, P-04 y P-14 | Pruebas e2e en Firefox y WebKit, Lighthouse CI y batería de RLS contra Supabase real, sin datos reales.                            |
+| 7     | P-14                    | Batería de RLS contra Supabase real, sin datos reales (P-01, P-21 y P-04 resueltos en GSB-223/224).                                |
 | 8     | P-06, P-07, P-18 y P-08 | Marca (colores, favicon, logotipo vectorial) y licencia del repositorio (P-10 resuelto en GSB-223).                                |
 
 ### Cerrados o resueltos
@@ -105,7 +107,7 @@ No bloquean el servicio. Se ordenan de mayor a menor utilidad.
 Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 
 - **Cerrados:** P-27 (cabecera), P-40, P-24, P-26, P-28, P-30, P-33 (recepción y rechazo), P-34, P-35, P-36, P-39, P-43 y P-46.
-- **Resueltos:** P-10 (GSB-223), P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
+- **Resueltos:** P-01, P-21 y P-10 (GSB-223), P-04 (GSB-224), P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
 
 | ID   | Pendiente                                                                                                                                                                                                 | Tipo                  | Fase prevista                |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------- |
