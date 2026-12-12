@@ -22,6 +22,10 @@ test('web publicada: recepción abierta con las bases jurídicas en vigor (GSB-1
   await expect(page.getByTestId('comunicar-no-disponible')).toHaveCount(0);
   await expect(page.locator('form')).toHaveCount(1);
   await page.goto('privacidad/');
+  // GSB-219: el detalle está en un desplegable; se abre antes de comprobarlo.
+  const desplegable = page.getByTestId('desplegable-p-finalidad');
+  await desplegable.locator('summary').click();
+  await expect(desplegable).toHaveAttribute('open', '');
   const finalidad = page.getByRole('region', { name: 'Para qué se usan y con qué base jurídica' });
   await expect(finalidad).toContainText('artículo 6.1.f del RGPD');
   await expect(finalidad).toContainText('considerando 49');
