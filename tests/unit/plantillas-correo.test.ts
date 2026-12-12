@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -28,5 +28,30 @@ describe.each([
 
   it('coincide con el texto publicado en la guía de configuración', () => {
     expect(doc).toContain(html.trimEnd());
+  });
+});
+
+describe('todas las plantillas de Auth (GSB-219)', () => {
+  const archivos = readdirSync('supabase/plantillas-correo').filter((f) => f.endsWith('.html'));
+
+  it('hay diez, en español, con la identidad del proyecto y publicadas en la guía', () => {
+    expect(archivos).toHaveLength(10);
+    for (const archivo of archivos) {
+      const html = leer(`supabase/plantillas-correo/${archivo}`);
+      expect(html, archivo).toContain('Guadarrama sin barreras · Vecinos por Guadarrama');
+      expect(html, archivo).not.toMatch(/ConfirmationURL|RedirectTo|\b(the|your|click)\b/i);
+      expect(doc, archivo).toContain(`Archivo: \`${archivo}\``);
+      expect(doc, archivo).toContain(html.trimEnd());
+    }
+  });
+
+  it('solo invitación y recuperación llevan enlace, y solo reautenticación muestra un código', () => {
+    for (const archivo of archivos) {
+      const html = leer(`supabase/plantillas-correo/${archivo}`);
+      expect(/href=/.test(html), archivo).toBe(
+        ['invitacion.html', 'recuperacion.html'].includes(archivo),
+      );
+      expect(html.includes('{{ .Token }}'), archivo).toBe(archivo === 'reautenticacion.html');
+    }
   });
 });

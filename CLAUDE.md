@@ -54,6 +54,11 @@ Plataforma ciudadana de accesibilidad de Guadarrama. Promotor: **Vecinos por Gua
   No ejecutar SQL 10/13 de nuevo ni ninguna reversión sin autorización específica sobre el archivo revisado.
   Restauración solo en un destino local nuevo; ver `docs/restauracion-operativa.md`.
   Activaciones pendientes, intervenciones desde Android y bloqueos: `docs/activaciones-pendientes.md`.
+  **GSB-219 (12/12/2026)**: Claude asume también la operación técnica de Supabase (Work deja de intervenir).
+  SMTP propio (`barreras@vecinosporguadarrama.es`, SiteGround, 465) configurado por la persona usuaria; plantillas
+  en español en `supabase/plantillas-correo/`. Recuperación de incidencias por correo (ADR-0025, migración
+  `20261212100000`, función `recuperar-incidencias`) **desactivada** salvo `GSB_RECUPERACION=activada` (secreto y
+  variable); ver `docs/recuperacion-por-correo.md`. Web simplificada con ayudas «?» (`src/components/Ayuda.tsx`).
   **VXG-GSB-001 (GSB-137, 06/12/2026)**: VXG aprobó
   internamente bases, buzón, compromiso, uso no político, RAT y plazos (sin activar purgas); no es validación jurídica
   externa; ver `docs/acuerdos-vxg/`. Firmas pendientes. Estado y restricciones en `docs/requisitos-lanzamiento.md`. Los SQL 07/08/09 se generan con `scripts/sql-manual/generar-07.mjs` y los 10/11/12, con `generar-10.mjs`. Las referencias a incidencias técnicas

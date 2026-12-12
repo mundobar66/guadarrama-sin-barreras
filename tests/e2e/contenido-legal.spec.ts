@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 /**
@@ -72,8 +73,17 @@ test('el aviso legal muestra los datos facilitados y marca como pendiente lo que
   ).toBeVisible();
 });
 
+/** Información por capas: abre un apartado plegado de la información de privacidad. */
+async function abrir(page: Page, id: string) {
+  const d = page.getByTestId(`desplegable-${id}`);
+  await d.locator('summary').click();
+  await expect(d).toHaveAttribute('open', '');
+}
+
 test('privacidad: región de los datos y separación de la actividad política', async ({ page }) => {
   await page.goto('privacidad/');
+  await abrir(page, 'p-terceros');
+  await abrir(page, 'p-separacion');
   await expect(page.getByRole('region', { name: /Proveedores técnicos/ })).toContainText(
     'eu-central-1 (Fráncfort, Alemania)',
   );
@@ -88,6 +98,8 @@ test('privacidad: plazos aprobados por VXG, sin borrado automático y supresión
   page,
 }) => {
   await page.goto('privacidad/');
+  await abrir(page, 'p-plazos');
+  await abrir(page, 'p-cookies');
   const plazos = page.getByRole('region', { name: 'Cuánto tiempo se conservan' });
   await expect(plazos).toContainText(
     /Los plazos de conservación los aprobó .+ el 6 de diciembre de 2026/,

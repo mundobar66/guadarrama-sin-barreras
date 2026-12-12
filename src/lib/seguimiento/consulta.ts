@@ -105,15 +105,10 @@ const esEstado = (v: unknown): v is EstadoSeguimiento =>
   typeof v === 'string' && (ESTADOS_SEGUIMIENTO as readonly string[]).includes(v);
 const esFecha = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
-/** Valida la respuesta. Solo se conservan los cinco campos previstos; el resto se descarta. */
-export function interpretarRespuesta(cuerpo: unknown): RespuestaConsulta {
-  if (!Array.isArray(cuerpo)) {
-    throw new ErrorSeguimiento('La respuesta del servidor no es válida.', 'respuesta');
-  }
-  if (cuerpo.length === 0) return { tipo: 'no-encontrada' };
-  const f = cuerpo[0] as Record<string, unknown> | null;
+/** Valida una fila. Solo se conservan los cinco campos previstos; el resto se descarta. */
+export function aResultado(fila: unknown): ResultadoSeguimiento | null {
+  const f = fila as Record<string, unknown> | null;
   if (
-    cuerpo.length !== 1 ||
     typeof f !== 'object' ||
     f === null ||
     typeof f.codigo_publico !== 'string' ||
@@ -123,18 +118,26 @@ export function interpretarRespuesta(cuerpo: unknown): RespuestaConsulta {
     !esFecha(f.actualizada_en) ||
     typeof f.visible_en_el_mapa !== 'boolean'
   ) {
-    throw new ErrorSeguimiento('La respuesta del servidor no es válida.', 'respuesta');
+    return null;
   }
   return {
-    tipo: 'encontrada',
-    datos: {
-      codigoPublico: f.codigo_publico,
-      estado: f.estado,
-      recibidaEn: f.recibida_en,
-      actualizadaEn: f.actualizada_en,
-      visibleEnElMapa: f.visible_en_el_mapa,
-    },
+    codigoPublico: f.codigo_publico,
+    estado: f.estado,
+    recibidaEn: f.recibida_en,
+    actualizadaEn: f.actualizada_en,
+    visibleEnElMapa: f.visible_en_el_mapa,
   };
+}
+
+/** Valida la respuesta de la consulta con el código privado (una fila como máximo). */
+export function interpretarRespuesta(cuerpo: unknown): RespuestaConsulta {
+  if (!Array.isArray(cuerpo)) {
+    throw new ErrorSeguimiento('La respuesta del servidor no es válida.', 'respuesta');
+  }
+  if (cuerpo.length === 0) return { tipo: 'no-encontrada' };
+  const datos = cuerpo.length === 1 ? aResultado(cuerpo[0]) : null;
+  if (!datos) throw new ErrorSeguimiento('La respuesta del servidor no es válida.', 'respuesta');
+  return { tipo: 'encontrada', datos };
 }
 
 type Conexion = { url: string; claveAnonima: string; configurada: boolean };

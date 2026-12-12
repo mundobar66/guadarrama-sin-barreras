@@ -9,32 +9,32 @@ export default function Proyecto() {
   return (
     <PaginaProvisional
       titulo="El proyecto"
-      entradilla={`${sitio.nombre} es una iniciativa de ${sitio.promotor} para detectar, documentar y ayudar a solucionar las barreras de accesibilidad del municipio.`}
+      entradilla={`Una iniciativa de ${sitio.promotor} para detectar, documentar y ayudar a solucionar las barreras de accesibilidad de Guadarrama.`}
     >
-      <p>
-        La plataforma abarca todo el término municipal de Guadarrama, incluidas las urbanizaciones y
-        los barrios periféricos.
-      </p>
-      <p>
-        Piensa en las personas con discapacidad física, visual, auditiva o cognitiva, con movilidad
-        reducida, en las personas mayores y en las familias con carritos infantiles.
-      </p>
-      <p>
-        Cualquier persona puede{' '}
-        <Link href="/comunicar/">comunicar un problema de accesibilidad</Link> sin registrarse.
-        Todas las incidencias y fotografías se revisan antes de publicarse en el mapa, según las{' '}
-        <Link href="/normas/">normas de publicación</Link>.
-      </p>
-      <p>
-        La plataforma distingue las actuaciones de {sitio.promotorSiglas} de las actuaciones
-        acreditadas del Ayuntamiento. {sitio.promotor} no es el Ayuntamiento y esta web no sustituye
-        a sus canales oficiales. Una incidencia solo se marca como solucionada cuando se ha
-        comprobado.
-      </p>
-      <p>
-        Con el código privado de seguimiento puedes{' '}
-        <Link href="/seguimiento/">consultar el estado de tu incidencia</Link>.
-      </p>
+      <ul className="list-disc space-y-2 pl-6">
+        <li>Todo el término municipal, también urbanizaciones y barrios periféricos.</li>
+        <li>
+          Para personas con discapacidad física, visual, auditiva o cognitiva, con movilidad
+          reducida, personas mayores y familias con carritos infantiles.
+        </li>
+        <li>
+          Cada comunicación se revisa antes de publicarse, según las{' '}
+          <Link href="/normas/">normas de publicación</Link>.
+        </li>
+        <li>
+          {sitio.promotor} no es el Ayuntamiento ni sustituye a sus canales oficiales. Sus
+          actuaciones se distinguen de las acreditadas por el Ayuntamiento, y una incidencia solo se
+          marca como solucionada cuando se ha comprobado.
+        </li>
+      </ul>
+      <div className="flex flex-wrap gap-3 pt-2">
+        <Link href="/comunicar/" className="boton boton-primario">
+          Comunicar un problema
+        </Link>
+        <Link href="/seguimiento/" className="boton boton-secundario">
+          Consultar mi incidencia
+        </Link>
+      </div>
     </PaginaProvisional>
   );
 }

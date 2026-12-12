@@ -6,18 +6,15 @@ import { sitio } from '@/config/site';
 const pasos = [
   {
     titulo: 'Detectar',
-    texto:
-      'Los vecinos señalan los problemas de accesibilidad que encuentran: aceras, bordillos, escalones, rampas, accesos o pasos de peatones.',
+    texto: 'Los vecinos comunican las barreras que encuentran.',
   },
   {
     titulo: 'Documentar',
-    texto:
-      'Cada incidencia se revisa antes de publicarse y se documenta con su ubicación, su descripción y fotografías.',
+    texto: 'Cada comunicación se revisa antes de publicarse en el mapa.',
   },
   {
     titulo: 'Solucionar',
-    texto:
-      'Las incidencias se trasladan al Ayuntamiento y se sigue su evolución hasta que se compruebe que están resueltas.',
+    texto: 'Se trasladan al Ayuntamiento y se sigue su evolución.',
   },
 ] as const;
 
@@ -33,11 +30,16 @@ export default function Inicio() {
             {sitio.lema.join(' · ')}
           </p>
           <p className="texto-legible mt-4 text-lg">
-            Una plataforma ciudadana para localizar y dar seguimiento a las barreras de
-            accesibilidad de Guadarrama, pensada para personas con discapacidad física, visual,
-            auditiva o cognitiva, con movilidad reducida, personas mayores y familias con carritos
-            infantiles.
+            Barreras de accesibilidad de Guadarrama: localízalas, comunícalas y sigue su solución.
           </p>
+          <div className="mt-6 flex flex-wrap gap-3" data-testid="acciones-portada">
+            <Link href="/comunicar/" className="boton boton-primario text-lg">
+              Comunicar un problema
+            </Link>
+            <Link href="/seguimiento/" className="boton boton-secundario text-lg">
+              Consultar mi incidencia
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -63,11 +65,6 @@ export default function Inicio() {
             </li>
           ))}
         </ol>
-        <p className="texto-legible mt-8 rounded-md border-l-4 border-azul-700 bg-azul-50 p-4">
-          ¿Has encontrado un problema de accesibilidad?{' '}
-          <Link href="/comunicar/">Comunícalo con el formulario</Link>. Cada comunicación se revisa
-          antes de publicarse en el mapa.
-        </p>
       </section>
     </>
   );

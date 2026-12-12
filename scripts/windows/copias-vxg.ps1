@@ -64,6 +64,18 @@ function Buscar-Gpg {
 
 $GPG = Buscar-Gpg
 
+# tar de Windows (bsdtar, incluido desde Windows 10 1803). Se prefiere el de System32 porque el tar de GNU
+# que traen otros programas (por ejemplo, Git para Windows) interpreta «C:» como un equipo remoto (GSB-205).
+function Buscar-Tar {
+  if ($env:SystemRoot) {
+    $ruta = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path -LiteralPath $ruta) { return $ruta }
+  }
+  $cmd = Get-Command tar -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  Fallar 'no se encuentra tar.exe (incluido en Windows 10 desde la versión 1803 y en Windows 11). Actualiza Windows.'
+}
+
 # Ejecuta gpg y devuelve su salida estándar (las líneas de estado van a la salida estándar).
 function Invoke-Gpg([string[]]$argumentos) {
   # En Windows PowerShell 5.1, los avisos de GnuPG por la salida de error no deben detener el script.
@@ -181,7 +193,8 @@ function Orden-Verificar {
   New-Item -ItemType Directory -Path $trabajo | Out-Null
   try {
     Write-Host '2/4 Extrayendo y comprobando el manifiesto.'
-    & tar -xf $Copia -C $trabajo
+    $TAR = Buscar-Tar
+    & $TAR -xf $Copia -C $trabajo
     if ($LASTEXITCODE -ne 0) { Fallar 'no se ha podido extraer el archivo .tar' }
     $rutaManifiesto = Join-Path $trabajo 'manifiesto.json'
     if (-not (Test-Path -LiteralPath $rutaManifiesto)) { Fallar 'el archivo no contiene manifiesto.json' }

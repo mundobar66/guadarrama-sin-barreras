@@ -13,14 +13,9 @@ export default function Comunicar() {
       <h1 className="text-3xl font-bold text-azul-900 md:text-4xl">
         Comunicar un problema de accesibilidad
       </h1>
-      <div className="texto-legible mt-4 space-y-3 text-lg">
-        <p>
-          ¿Has encontrado una acera inaccesible, un bordillo demasiado alto, una rampa inadecuada,
-          un paso de peatones peligroso o cualquier otro obstáculo que dificulte la accesibilidad?
-        </p>
-        <p>Ayúdanos a identificarlo y mejorar la accesibilidad de Guadarrama.</p>
-        <p>No necesitas registrarte. Revisaremos tu comunicación antes de publicarla en el mapa.</p>
-      </div>
+      <p className="texto-legible mt-4 text-lg">
+        Sin registrarte. Revisamos cada comunicación antes de publicarla en el mapa.
+      </p>
       <div className="texto-legible mt-8">
         {disponible ? (
           <FormularioIncidencia />

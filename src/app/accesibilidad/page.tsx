@@ -30,10 +30,8 @@ export default function Accesibilidad() {
         y un texto, no solo con un color.
       </p>
       <p>
-        Para comunicar un problema de accesibilidad, la ubicación se indica de tres formas: buscando
-        una calle o dirección en el callejero, seleccionando un punto en el mapa (tocándolo, o
-        moviendo el mapa con el teclado o con el dedo y usando su centro) o utilizando tu ubicación
-        actual. No hace falta activar el GPS ni arrastrar ningún marcador.
+        Al comunicar un problema, la ubicación se puede indicar sin el mapa: buscando la calle o con
+        tu ubicación actual. No hace falta arrastrar nada.
       </p>
       <p>
         Las imágenes del mapa proceden de OpenStreetMap. Al mostrar el mapa, tu navegador se conecta

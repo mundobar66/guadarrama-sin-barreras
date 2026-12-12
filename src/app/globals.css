@@ -166,6 +166,71 @@
     color: var(--color-azul-900);
   }
 
+  /* Botón «?» de las ayudas desplegables: 36px (supera los 24px de WCAG 2.5.8). */
+  .boton-ayuda {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    border: 2px solid var(--color-azul-700);
+    background-color: var(--color-blanco);
+    color: var(--color-azul-700);
+    font-weight: 700;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .boton-ayuda:hover,
+  .boton-ayuda[aria-expanded='true'] {
+    background-color: var(--color-azul-700);
+    color: var(--color-blanco);
+  }
+
+  .panel-ayuda {
+    display: block;
+    flex-basis: 100%;
+    margin-top: 0.25rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--color-azul-700);
+    border-radius: 0.375rem;
+    background-color: var(--color-azul-50);
+    color: var(--color-tinta);
+    font-weight: 400;
+    font-size: 1rem;
+  }
+
+  /* Apartados desplegables (información por capas). El triángulo nativo indica si está abierto. */
+  .desplegable {
+    border: 1px solid var(--color-borde-suave);
+    border-radius: 0.5rem;
+    padding: 0.25rem 1rem;
+    background-color: var(--color-blanco);
+  }
+
+  .desplegable > summary {
+    display: list-item;
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+    cursor: pointer;
+  }
+
+  .desplegable[open] {
+    padding-bottom: 1rem;
+  }
+
+  /* Fila de etiqueta y ayuda: la ayuda desplegada ocupa una línea propia. */
+  .fila-etiqueta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
+  }
+
   .contenedor {
     width: 100%;
     max-width: 72rem;

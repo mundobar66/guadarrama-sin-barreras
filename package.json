@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:pruebas": "NEXT_PUBLIC_GSB_EQUIPO=activado NEXT_PUBLIC_SUPABASE_URL=https://datos-prueba.invalid NEXT_PUBLIC_SUPABASE_ANON_KEY=clave-publica-de-prueba NEXT_PUBLIC_GSB_LEGAL_PRUEBA=tests/datos-prueba/legal.json next build",
+    "build:pruebas": "NEXT_PUBLIC_GSB_EQUIPO=activado NEXT_PUBLIC_GSB_RECUPERACION=activada NEXT_PUBLIC_SUPABASE_URL=https://datos-prueba.invalid NEXT_PUBLIC_SUPABASE_ANON_KEY=clave-publica-de-prueba NEXT_PUBLIC_GSB_LEGAL_PRUEBA=tests/datos-prueba/legal.json next build",
     "serve": "node scripts/serve-static.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

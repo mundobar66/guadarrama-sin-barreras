@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { Ayuda } from '@/components/Ayuda';
 import { fechaIso, fechaLegible } from '@/lib/incidencias/formato';
 import {
   consultarSeguimiento,
@@ -92,15 +93,17 @@ export function ConsultaSeguimiento() {
 
   return (
     <div className="space-y-8">
-      <form noValidate onSubmit={consultar} className="space-y-4" aria-label="Consultar el estado">
+      <form noValidate onSubmit={consultar} className="space-y-4" aria-label="Consultar incidencia">
         <div>
-          <label htmlFor="codigo-privado" className="font-semibold">
-            Código privado de seguimiento
-          </label>
-          <p id="codigo-ayuda" className="mt-1">
-            Son 26 letras y números. Se mostró una sola vez al enviar la incidencia. Puedes pegarlo
-            con o sin espacios.
-          </p>
+          <div className="fila-etiqueta">
+            <label htmlFor="codigo-privado" className="font-semibold">
+              Código privado de seguimiento
+            </label>
+            <Ayuda id="codigo-ayuda" sobre="el código privado">
+              Son 26 letras y números. Se mostró una sola vez al enviar la incidencia. Puedes
+              pegarlo con o sin espacios. Solo verás el estado y las fechas, nunca tus datos.
+            </Ayuda>
+          </div>
           {/* Sin atributo «name»: aunque fallara JavaScript, el navegador no puede enviarlo en la URL. */}
           <input
             ref={campo}
@@ -123,7 +126,7 @@ export function ConsultaSeguimiento() {
           className="boton boton-primario"
           disabled={estado.fase === 'consultando' || enPausa}
         >
-          {estado.fase === 'consultando' ? 'Consultando…' : 'Consultar el estado'}
+          {estado.fase === 'consultando' ? 'Consultando…' : 'Consultar incidencia'}
         </button>
         <p role="status" className="min-h-6">
           {estado.fase === 'consultando' ? 'Consultando…' : ''}

@@ -3,6 +3,25 @@
 Fuente: GSB-004, GSB-008 y GSB-010 (03/12/2026); revisión en GSB-215/216 (10/12/2026), sobre evidencia GSB-212. Hasta que todos estén
 resueltos y se complete la auditoría, **no se declara conformidad con WCAG 2.2 AA**.
 
+## GSB-219 · Continuidad integral (12/12/2026)
+
+Claude asume desarrollo, operación técnica (incluido Supabase), pruebas y documentación; Work deja de intervenir.
+
+- **Verificado en producción (12/12/2026, solo lectura):** P-40 aplicada; 0 incidencias, fotos y contactos;
+  1 administración con TOTP; plazos sin aprobar; `gsb_copias` NOLOGIN y sin clave pública; solo el cron
+  `gsb-purga-diaria`; funciones `aprobar-foto` v4, `enviar-incidencia` v7 y `exportar-fotos` v2 (`purgar-archivos` no
+  desplegada); recepción abierta (`verificar-recepcion`: CORRECTO).
+- **SMTP propio:** buzón `barreras@vecinosporguadarrama.es` (SiteGround) configurado en Supabase Auth por la persona
+  usuaria; correo de recuperación recibido. Plantillas en español listas para pegar (10). Entregabilidad y límites:
+  NO VERIFICADOS (`docs/recuperacion-por-correo.md` §4).
+- **Web simplificada:** menos texto, botones de acción, ayudas «?» accesibles (componente `Ayuda`), validación al
+  salir de cada campo, Privacidad por capas (desplegables nativos).
+- **P-50 Recuperación por correo** (ADR-0025): implementada y probada; **desactivada** (dos interruptores). Activación
+  en `docs/recuperacion-por-correo.md` §3.
+- **P-51 Antiabuso:** Turnstile (P-15/P-23) sigue sin implementar: requiere una cuenta de Cloudflare y una prueba de
+  accesibilidad del reto. Mientras tanto: límites por IP seudonimizada (`cf-connecting-ip`), globales y trampas para
+  robots en el envío y en la recuperación.
+
 ## Estado de producción (GSB-212, verificado el 09/12/2026)
 
 - PR #26 fusionada en `main` (`7038196`). Web publicada y **recepción abierta**; no se modifica en GSB-215.
