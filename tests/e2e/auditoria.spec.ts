@@ -226,6 +226,16 @@ const pasoFoco = (page: Page) =>
     // Firefox sin interfaz no tiene barra a la que salir: vuelve al primer elemento. Eso es salir
     // de la página (cerrar el ciclo), no una trampa.
     if (el === w.__inicio) return null;
+    // Firefox sin interfaz deja el foco en el último elemento al pulsar Tab: si no avanza y es el
+    // último enfocable de la página, se ha llegado al final. En cualquier otro elemento, es trampa.
+    if (el === w.__anterior) {
+      const enfocables = [
+        ...document.querySelectorAll<HTMLElement>(
+          'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]',
+        ),
+      ].filter((e) => e.tabIndex >= 0 && !e.hasAttribute('disabled') && e.getClientRects().length);
+      if (enfocables.at(-1) === el) return null;
+    }
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     const visible =
