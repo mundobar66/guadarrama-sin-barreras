@@ -340,7 +340,16 @@ test.describe('teclado: orden, foco visible y sin trampas (2.1.1, 2.1.2, 2.4.3, 
       while (atras < 250) {
         await page.keyboard.press('Shift+Tab');
         atras += 1;
-        const activo = await page.evaluate(() => document.activeElement?.tagName ?? 'BODY');
+        // Fuera del documento, o (Firefox sin interfaz) detenido en el «Saltar al contenido», que es
+        // el primer elemento enfocable: se ha llegado al principio.
+        const activo = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return 'BODY';
+          const w = window as unknown as { __inicio?: Element; __atras?: Element };
+          const quieto = el === w.__atras;
+          w.__atras = el;
+          return quieto && el === w.__inicio ? 'BODY' : el.tagName;
+        });
         if (activo === 'BODY') break;
       }
       expect(atras).toBeLessThan(250);
