@@ -16,11 +16,9 @@ Recuperación por correo, copias y purgas siguen **sin activar**.
 - **Auditoría automática** ampliada a Normas, Aviso legal, Consultar y Recuperar. Protocolo manual para TalkBack,
   VoiceOver y NVDA en `docs/pruebas-lectores-pantalla.md` (P-02, P-03, P-09 y P-20 siguen **sin realizar**).
 - **SMTP desde Edge Functions:** cliente probado con Deno 2.9.9 contra un servidor SMTPS local y contra el servidor
-  real (saludo, EHLO y AUTH PLAIN, sin enviar); nuevo tiempo máximo de 20 s (`GSB_SMTP_TIEMPO_MS`). La salida al
-  puerto 465 **desde Supabase** está NO VERIFICADA: función temporal `diagnostico-smtp` y procedimiento en
-  `docs/recuperacion-por-correo.md` §6, para Claude Supabase.
+  real (saludo, EHLO y AUTH PLAIN, sin enviar); nuevo tiempo máximo de 20 s (`GSB_SMTP_TIEMPO_MS`). Salida al puerto 465 **desde Supabase: VERIFICADA** (12/12/2026, `diagnostico-smtp`, 545 ms; `docs/recuperacion-por-correo.md` §6). `recuperar-incidencias` v2 desplegada y en 503.
 - **P-15/P-23 Turnstile:** preparado y apagado (ADR-0026, `docs/turnstile.md`). Requiere una cuenta gratuita de
-  Cloudflare, redesplegar `enviar-incidencia` y `recuperar-incidencias` desde `main` y la prueba del reto con lectores.
+  Cloudflare, redesplegar `enviar-incidencia` desde `main` (`recuperar-incidencias` v2 ya lo incluye) y la prueba del reto con lectores.
 - **P-41:** resumen de claves y primera restauración en `docs/copias-primera-restauracion-simplificada.md`.
 - **P-10 resuelto:** `actions/configure-pages@v6` y `actions/deploy-pages@v5` (Node 24, mismas entradas).
 
