@@ -219,8 +219,9 @@ test('GSB-219: botones de acción en la portada y en el seguimiento', async ({ p
   const acciones = page.getByTestId('acciones-seguimiento');
   await expect(acciones.getByRole('link', { name: 'Comunicar un problema' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Consultar incidencia' })).toBeVisible();
-  // La compilación de pruebas activa la recuperación (en producción depende de GSB_RECUPERACION).
-  await expect(acciones.getByRole('link', { name: 'Recuperar mis incidencias' })).toHaveClass(
-    /boton/,
-  );
+  // La compilación de pruebas activa la recuperación; en la web publicada no se anuncia mientras
+  // no exista la variable GSB_RECUPERACION = activada (ADR-0025).
+  const recuperar = acciones.getByRole('link', { name: 'Recuperar mis incidencias' });
+  if (EN_REMOTO) await expect(recuperar).toHaveCount(0);
+  else await expect(recuperar).toHaveClass(/boton/);
 });
