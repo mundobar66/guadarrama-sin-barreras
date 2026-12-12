@@ -3,17 +3,47 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PendienteVXG } from '@/components/PendienteVXG';
 import { datosLegales, legalConfirmado } from '@/config/legal';
+import { recuperacionActivada } from '@/config/seguimiento';
 
 export const metadata: Metadata = { title: 'Privacidad' };
 
-function Seccion({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+/**
+ * Sección de la información de privacidad. Información por capas: las secciones esenciales se
+ * muestran siempre; el detalle (`plegable`) queda en un desplegable nativo, accesible con teclado
+ * y lector de pantalla, con su contenido completo en la página.
+ */
+function Seccion({
+  id,
+  titulo,
+  plegable = false,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  plegable?: boolean;
+  children: ReactNode;
+}) {
+  if (!plegable) {
+    return (
+      <section aria-labelledby={id} className="space-y-2">
+        <h2 id={id} className="text-xl font-bold text-azul-900">
+          {titulo}
+        </h2>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby={id} className="space-y-2">
-      <h2 id={id} className="text-xl font-bold text-azul-900">
-        {titulo}
-      </h2>
-      {children}
-    </section>
+    <details className="desplegable" data-testid={`desplegable-${id}`}>
+      <summary>
+        <h2 id={id} className="inline text-xl font-bold text-azul-900">
+          {titulo}
+        </h2>
+      </summary>
+      <section aria-labelledby={id} className="mt-3 space-y-2">
+        {children}
+      </section>
+    </details>
   );
 }
 
@@ -66,9 +96,10 @@ export default function Privacidad() {
             <li>Tu nombre y tu correo son opcionales y no se publican nunca.</li>
             <li>La web no usa cookies ni herramientas de analítica.</li>
           </ul>
+          <p className="text-tinta-suave">Abre cada apartado para ver el detalle.</p>
         </Seccion>
 
-        <Seccion id="p-datos" titulo="Qué datos se recogen al comunicar una barrera">
+        <Seccion plegable id="p-datos" titulo="Qué datos se recogen al comunicar una barrera">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong>Ubicación de la barrera</strong> (obligatoria): el punto que eliges en el
@@ -88,9 +119,12 @@ export default function Privacidad() {
             <li>
               <strong>Nombre y correo electrónico</strong> (opcionales): solo se guardan si escribes
               un correo y marcas la casilla de consentimiento; sin correo, el nombre no se guarda.
-              Sirven únicamente para pedirte aclaraciones sobre la incidencia. No se publican nunca.
-              Solo los puede consultar el equipo de moderación, con contraseña y verificación en dos
-              pasos; cada consulta queda registrada.
+              Sirven únicamente para pedirte aclaraciones sobre la incidencia
+              {recuperacionActivada
+                ? ' y, si lo pides, para enviarte un enlace temporal con el estado de tus incidencias'
+                : ''}
+              . No se publican nunca. Solo los puede consultar el equipo de moderación, con
+              contraseña y verificación en dos pasos; cada consulta queda registrada.
             </li>
             <li>
               <strong>Código privado de seguimiento</strong>: al enviar la incidencia recibes un
@@ -103,7 +137,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-fotos" titulo="Fotografías y su moderación">
+        <Seccion plegable id="p-fotos" titulo="Fotografías y su moderación">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               Antes de enviarlas, tu dispositivo las reduce y elimina sus datos ocultos (como la
@@ -126,7 +160,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-tecnicos" titulo="Datos técnicos">
+        <Seccion plegable id="p-tecnicos" titulo="Datos técnicos">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong>Dirección IP</strong>: la plataforma no la guarda junto a la incidencia. Para
@@ -137,6 +171,13 @@ export default function Privacidad() {
               Los intentos fallidos de consulta con un código de seguimiento se registran también
               con una huella seudonimizada, para impedir consultas masivas.
             </li>
+            {recuperacionActivada ? (
+              <li data-testid="privacidad-recuperacion">
+                Al pedir el enlace de recuperación por correo se guardan huellas seudonimizadas de
+                la conexión y del correo (nunca el correo ni la IP), que se borran al cabo de un
+                día. El enlace caduca a los 30 minutos y solo muestra el estado de las incidencias.
+              </li>
+            ) : null}
             <li>
               Los proveedores técnicos indicados más abajo pueden registrar la dirección IP en sus
               propios registros de seguridad y funcionamiento.
@@ -144,15 +185,19 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-finalidad" titulo="Para qué se usan y con qué base jurídica">
+        <Seccion plegable id="p-finalidad" titulo="Para qué se usan y con qué base jurídica">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               Revisar las barreras comunicadas, publicarlas en el mapa si se aprueban y hacer su
               seguimiento. Base jurídica: {d.baseJuridicaGestion ?? <PendienteVXG />}.
             </li>
             <li>
-              Contactarte sobre tu incidencia, solo si nos das tu correo. Base jurídica: tu
-              consentimiento, que puedes retirar en cualquier momento.
+              Contactarte sobre tu incidencia
+              {recuperacionActivada
+                ? ' y enviarte, cuando lo pidas, el enlace para consultarla'
+                : ''}
+              , solo si nos das tu correo. Base jurídica: tu consentimiento, que puedes retirar en
+              cualquier momento.
             </li>
             <li>
               Proteger la plataforma frente a abusos (huellas seudonimizadas). Base jurídica:{' '}
@@ -161,7 +206,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-separacion" titulo="Separación de cualquier actividad política">
+        <Seccion plegable id="p-separacion" titulo="Separación de cualquier actividad política">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               {d.responsable ?? 'El responsable'} usa los datos de esta plataforma{' '}
@@ -181,7 +226,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-quien" titulo="Quién puede ver los datos">
+        <Seccion plegable id="p-quien" titulo="Quién puede ver los datos">
           <ul className="list-disc space-y-2 pl-6">
             <li>
               Cualquier persona: solo las incidencias y fotografías aprobadas (ubicación, tipo,
@@ -196,7 +241,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-plazos" titulo="Cuánto tiempo se conservan">
+        <Seccion plegable id="p-plazos" titulo="Cuánto tiempo se conservan">
           {d.plazosAprobadosEn ? (
             <p className="rounded-md border-l-4 border-aviso-borde bg-aviso-fondo p-4 text-aviso-texto">
               Los plazos de conservación los aprobó {d.responsable ?? 'el responsable'} el{' '}
@@ -295,7 +340,11 @@ export default function Privacidad() {
           </p>
         </Seccion>
 
-        <Seccion id="p-terceros" titulo="Proveedores técnicos (encargados del tratamiento)">
+        <Seccion
+          plegable
+          id="p-terceros"
+          titulo="Proveedores técnicos (encargados del tratamiento)"
+        >
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong>Supabase</strong>: base de datos, almacenamiento de fotografías, funciones del
@@ -328,6 +377,12 @@ export default function Privacidad() {
               de GitHub y de Supabase: ni GitHub ni nadie con acceso al repositorio puede leer su
               contenido.
             </li>
+            {recuperacionActivada ? (
+              <li>
+                <strong>SiteGround</strong>: servidor de correo del dominio de VXG, que envía los
+                correos de la plataforma (por ejemplo, el enlace de recuperación).
+              </li>
+            ) : null}
             <li>
               <strong>OpenStreetMap</strong> (OpenStreetMap Foundation, Reino Unido): al mostrarse
               un mapa, tu navegador descarga sus imágenes («teselas») directamente de sus
@@ -342,7 +397,7 @@ export default function Privacidad() {
           </ul>
         </Seccion>
 
-        <Seccion id="p-cookies" titulo="Cookies y almacenamiento en el navegador">
+        <Seccion plegable id="p-cookies" titulo="Cookies y almacenamiento en el navegador">
           <ul className="list-disc space-y-2 pl-6">
             <li>Esta web no instala cookies ni usa herramientas de analítica o publicidad.</li>
             <li>

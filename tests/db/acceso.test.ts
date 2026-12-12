@@ -29,6 +29,8 @@ const TABLAS_GSB = [
   'envios_recientes',
   'fotos_rechazo_cierre',
   'copias_clave_publica', // GSB-139
+  'recuperaciones', // GSB-219
+  'solicitudes_recuperacion', // GSB-219
 ];
 
 const FUNCIONES_EQUIPO = [

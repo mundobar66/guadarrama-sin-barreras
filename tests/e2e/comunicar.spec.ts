@@ -63,7 +63,7 @@ test('envía una incidencia de PRUEBA con el centro del mapa y una foto, y muest
     .getByLabel('Cuéntanos qué problema has encontrado *')
     .fill('PRUEBA: descripción sintética, no es real');
   await page.getByLabel('Personas mayores').check();
-  await page.getByLabel('Añadir fotografías desde la cámara o la galería').setInputFiles({
+  await page.getByLabel('Añadir fotografías (hasta 6)').setInputFiles({
     name: 'prueba.jpg',
     mimeType: 'image/jpeg',
     buffer: await jpegDePrueba(page),
@@ -157,12 +157,16 @@ test('GSB-182: tocar el mapa elige ese punto, muestra el marcador y lo envía', 
   await page.goto('comunicar/');
   await expect(page.getByTestId('ubicacion-pendiente')).toBeVisible();
   // GSB-184: las tres formas de indicar la ubicación, ninguna dependiente del GPS.
+  // GSB-219: la explicación está en una ayuda «?» desplegable, accesible con teclado y lector.
   const ayuda = page.locator('#ayuda-ubicacion');
-  await expect(ayuda.getByRole('listitem')).toHaveText([
-    'Buscar una calle o dirección.',
-    'Seleccionar un punto en el mapa.',
-    'Utilizar mi ubicación actual.',
-  ]);
+  await expect(ayuda).toBeHidden();
+  await page.getByRole('button', { name: 'Ayuda: cómo indicar la ubicación' }).click();
+  await expect(ayuda).toBeVisible();
+  await expect(ayuda).toContainText('buscar una calle o dirección');
+  await expect(ayuda).toContainText('seleccionar un punto en el mapa');
+  await expect(ayuda).toContainText('utilizar tu ubicación actual');
+  await page.keyboard.press('Escape');
+  await expect(ayuda).toBeHidden();
   await expect(page.getByRole('button', { name: 'Utilizar mi ubicación actual' })).toBeVisible();
   const mapa = page.getByRole('group', {
     name: /Mapa para seleccionar dónde se encuentra el problema/,
@@ -280,4 +284,57 @@ test('GSB-182: axe sin infracciones con las sugerencias del callejero abiertas',
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(r.violations, JSON.stringify(r.violations, null, 2)).toEqual([]);
+});
+
+test('GSB-219: validación al salir de cada campo, sin perder lo escrito ni mostrar el resumen', async ({
+  page,
+}) => {
+  await page.goto('comunicar/');
+  const titulo = page.getByLabel('Título breve *');
+  await titulo.fill('Rot');
+  await titulo.blur();
+  await expect(titulo).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#error-titulo')).toContainText('ahora tiene 3');
+  await expect(page.getByTestId('resumen-errores')).toHaveCount(0);
+  await titulo.fill('Rotura de acera');
+  await expect(titulo).toHaveAttribute('aria-invalid', 'false');
+  await expect(page.locator('#error-titulo')).toHaveCount(0);
+  const correo = page.getByLabel('Correo electrónico (opcional)');
+  await correo.fill('no-es-un-correo');
+  await correo.blur();
+  await expect(page.locator('#error-email')).toContainText('nombre@dominio.es');
+  await expect(correo).toHaveValue('no-es-un-correo');
+  // El aviso del correo explica su utilidad (recuperar las incidencias; la compilación de pruebas
+  // tiene la recuperación activada) y que es voluntario.
+  await expect(page.getByTestId('aviso-correo')).toContainText('voluntario');
+  await expect(page.getByTestId('aviso-correo')).toContainText('recuperar tus incidencias');
+});
+
+test('GSB-219: ayudas «?» con ratón, teclado y Esc; axe sin infracciones con una abierta', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('comunicar/');
+  const boton = page.getByRole('button', { name: 'Ayuda: el título' });
+  const ayuda = page.locator('#ayuda-titulo');
+  await expect(ayuda).toBeHidden();
+  // El campo cita la ayuda aunque esté plegada: el lector de pantalla la anuncia siempre.
+  await expect(page.getByLabel('Título breve *')).toHaveAccessibleDescription(/De 5 a 120/);
+  if (!isMobile) {
+    await boton.hover();
+    await expect(ayuda).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(ayuda).toBeHidden();
+  }
+  await boton.focus();
+  await page.keyboard.press('Enter');
+  await expect(boton).toHaveAttribute('aria-expanded', 'true');
+  await expect(ayuda).toBeVisible();
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(r.violations, JSON.stringify(r.violations, null, 2)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(ayuda).toBeHidden();
+  await expect(boton).toBeFocused();
 });

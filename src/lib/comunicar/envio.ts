@@ -64,9 +64,14 @@ export function validarBorrador(b: Borrador, numFotos: number): Errores {
   if (!CATEGORIAS.some((c) => c.slug === b.categoria))
     e.categoria = 'Indica qué dificultad has detectado.';
   const t = b.titulo.trim().length;
-  if (t < 5 || t > 120) e.titulo = 'Escribe un título breve, de 5 a 120 caracteres.';
+  if (t === 0) e.titulo = 'Escribe un título breve (de 5 a 120 caracteres).';
+  else if (t < 5 || t > 120)
+    e.titulo = `El título debe tener de 5 a 120 caracteres; ahora tiene ${t}.`;
   const d = b.descripcion.trim().length;
-  if (d < 10 || d > 4000) e.descripcion = 'Cuéntanos el problema con al menos 10 caracteres.';
+  if (d === 0) e.descripcion = 'Cuéntanos el problema (al menos 10 caracteres).';
+  else if (d < 10) e.descripcion = `Cuéntanos un poco más: al menos 10 caracteres; ahora hay ${d}.`;
+  else if (d > 4000)
+    e.descripcion = `La descripción no puede superar 4000 caracteres; ahora tiene ${d}.`;
   if (!b.perfiles.every((p) => (PERFILES as readonly string[]).includes(p))) {
     e.perfiles = 'Hay una opción no válida.';
   }

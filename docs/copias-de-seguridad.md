@@ -335,6 +335,9 @@ Después, sigue con los puntos 4 a 6: segundo ejemplar, prueba de recuperación 
 **Verificado en local:** PowerShell 7.4.6 y GnuPG 2.4.4 en Linux, con una clave de prueba; `pgcrypto`
 aceptó la clave y dio el mismo identificador. **No verificado** en Windows PowerShell 5.1 ni con
 Gpg4win: el script está escrito para ser compatible con ambos.
+Análisis estático con PSScriptAnalyzer 1.24.0 y los perfiles de compatibilidad de Windows PowerShell 5.1
+(GSB-205): sin incompatibilidades, solo avisos de estilo. Para extraer la copia, el script usa el `tar.exe` de
+Windows (`System32`) antes que cualquier otro y avisa con claridad si falta.
 
 **Alternativa con la línea de órdenes de GnuPG:**
 

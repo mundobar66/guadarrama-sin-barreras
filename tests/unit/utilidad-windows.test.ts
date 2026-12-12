@@ -49,6 +49,12 @@ describe('utilidad de Windows para las copias (copias-vxg.ps1)', () => {
     expect(codigo).toMatch(/finally \{\s*Remove-Item -LiteralPath \$trabajo -Recurse -Force/);
   });
 
+  it('usa el tar.exe de Windows antes que otros (GSB-205) y avisa si falta', () => {
+    expect(codigo).toContain("Join-Path $env:SystemRoot 'System32\\tar.exe'");
+    expect(codigo).toMatch(/& \$TAR -xf \$Copia -C \$trabajo/);
+    expect(codigo).not.toMatch(/^\s*& tar /m);
+  });
+
   it('sin sintaxis exclusiva de PowerShell 7 (compatible con 5.1)', () => {
     expect(codigo).not.toMatch(/\?\?|\?\.|\s&&\s|\s\|\|\s|ForEach-Object -Parallel/);
   });

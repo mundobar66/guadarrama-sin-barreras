@@ -2,8 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Ayuda } from '@/components/Ayuda';
 import { datosLegales } from '@/config/legal';
+import { recuperacionActivada } from '@/config/seguimiento';
 import {
   BORRADOR_VACIO,
   MAX_FOTOS,
@@ -82,20 +84,19 @@ function MensajeError({ id, texto }: { id: string; texto?: string }) {
   );
 }
 
-function Ayuda({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="mt-1 text-sm text-tinta-suave">
-      {children}
-    </p>
-  );
-}
-
 export function FormularioIncidencia() {
   const [b, setB] = useState<Borrador>(BORRADOR_VACIO);
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [intentado, setIntentado] = useState(false);
-  // Tras el primer intento de envío, los errores se recalculan con cada cambio.
-  const errores: Errores = intentado ? validarBorrador(b, fotos.length) : {};
+  const [tocados, setTocados] = useState<ReadonlySet<keyof Errores>>(new Set());
+  // Validación automática: cada campo se comprueba al salir de él y, desde entonces, con cada
+  // cambio. Tras el primer intento de envío, se muestran todos los errores.
+  const todos = validarBorrador(b, fotos.length);
+  const errores: Errores = intentado
+    ? todos
+    : Object.fromEntries(Object.entries(todos).filter(([k]) => tocados.has(k as keyof Errores)));
+  const tocar = (campo: keyof Errores) =>
+    setTocados((prev) => (prev.has(campo) ? prev : new Set(prev).add(campo)));
   const [estadoUbicacion, setEstadoUbicacion] = useState('');
   const [estadoFotos, setEstadoFotos] = useState('');
   const [procesandoFotos, setProcesandoFotos] = useState(false);
@@ -276,13 +277,16 @@ export function FormularioIncidencia() {
           Hemos recibido tu comunicación con el código público{' '}
           <strong data-testid="codigo-publico">{recibo.codigoPublico}</strong>.
         </p>
-        <p className="mt-2" data-testid="explicacion-revision">
-          <strong>Ahora está pendiente de revisión</strong>, por eso todavía no aparece en el mapa
-          público. Antes de publicar cualquier comunicación, el equipo de{' '}
-          {datosLegales.responsable ?? 'moderación'} comprueba que se trata de un problema de
-          accesibilidad, que la ubicación es correcta y que las fotografías no muestran caras,
-          matrículas ni otros datos personales. Cuando se publique, aparecerá en el mapa y en la
-          lista de problemas de accesibilidad detectados.
+        <p className="fila-etiqueta mt-2" data-testid="explicacion-revision">
+          <span>
+            <strong>Ahora está pendiente de revisión</strong>, por eso todavía no aparece en el mapa
+            público.
+          </span>
+          <Ayuda id="ayuda-revision" sobre="qué se revisa antes de publicar">
+            El equipo de {datosLegales.responsable ?? 'moderación'} comprueba que se trata de un
+            problema de accesibilidad, que la ubicación es correcta y que las fotografías no
+            muestran caras, matrículas ni otros datos personales. Después aparecerá en el mapa.
+          </Ayuda>
         </p>
         {recibo.fotosEnviadas > 0 ? (
           <p className="mt-2">
@@ -301,9 +305,7 @@ export function FormularioIncidencia() {
             {recibo.codigoSeguimiento}
           </p>
           <p className="mt-2">
-            Guárdalo ahora: <strong>solo se muestra esta vez</strong> y no lo podemos recuperar. Es
-            personal; no lo compartas. Con él puedes comprobar en cualquier momento si ya se ha
-            revisado y publicado, en <Link href="/seguimiento/">Consultar mi incidencia</Link>.
+            Guárdalo: <strong>solo se muestra esta vez</strong>. Es personal; no lo compartas.
           </p>
           <button
             type="button"
@@ -323,14 +325,20 @@ export function FormularioIncidencia() {
             {copiado ? 'Código copiado.' : ''}
           </p>
         </div>
-        <p className="mt-4">
-          <Link href="/">Volver al mapa</Link>
-        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link href="/seguimiento/" className="boton boton-primario">
+            Consultar mi incidencia
+          </Link>
+          <Link href="/" className="boton boton-secundario">
+            Ver el mapa
+          </Link>
+        </div>
       </section>
     );
   }
 
-  const clavesError = ORDEN.filter((k) => errores[k]);
+  // El resumen solo aparece al intentar enviar; antes, cada campo muestra su propio error.
+  const clavesError = intentado ? ORDEN.filter((k) => errores[k]) : [];
   const describe = (...ids: (string | false | undefined)[]) =>
     ids.filter(Boolean).join(' ') || undefined;
 
@@ -384,33 +392,28 @@ export function FormularioIncidencia() {
       </div>
 
       <fieldset className="space-y-4">
-        <legend className={claseLeyenda}>1. ¿Dónde se encuentra el problema? *</legend>
-        <div id="ayuda-ubicacion" className="text-tinta-suave">
-          <p>Elige una de estas tres formas (no hace falta activar el GPS):</p>
-          <ol className="mt-1 list-decimal pl-6">
-            <li>Buscar una calle o dirección.</li>
-            <li>Seleccionar un punto en el mapa.</li>
-            <li>Utilizar mi ubicación actual.</li>
-          </ol>
-        </div>
+        <legend className={claseLeyenda}>1. ¿Dónde está el problema? *</legend>
+        <p className="fila-etiqueta">
+          <span>Busca la calle, toca en el mapa o usa tu ubicación.</span>
+          <Ayuda id="ayuda-ubicacion" sobre="cómo indicar la ubicación">
+            Elige una de estas tres formas; no hace falta activar el GPS ni arrastrar nada: buscar
+            una calle o dirección, seleccionar un punto en el mapa o utilizar tu ubicación actual.
+          </Ayuda>
+        </p>
         <div className="space-y-2">
-          <p className="font-bold text-azul-900" aria-hidden="true">
-            Forma 1
-          </p>
           <BuscadorDireccion
             alElegir={elegirDireccion}
             idDescripcionExtra={errores.ubicacion ? 'error-ubicacion' : undefined}
           />
         </div>
         <div className="space-y-2">
-          <p className="font-bold text-azul-900" aria-hidden="true">
-            Forma 2
-          </p>
-          <p className="font-semibold">Seleccionar un punto en el mapa</p>
-          <p id="ayuda-mapa" className="text-sm text-tinta-suave">
-            Toca el punto exacto donde se encuentra el problema. También puedes mover el mapa hasta
-            que la cruz quede encima y pulsar «Usar el centro del mapa como ubicación». Acerca con
-            los botones + y −; el marcador se puede arrastrar para afinar.
+          <p className="fila-etiqueta font-semibold">
+            <span>O toca el punto en el mapa</span>
+            <Ayuda id="ayuda-mapa" sobre="cómo elegir el punto en el mapa">
+              Toca el punto exacto del problema. También puedes mover el mapa hasta que la cruz
+              quede encima y pulsar «Usar el centro del mapa como ubicación». Acerca con los botones
+              + y −; el marcador se puede arrastrar para afinar.
+            </Ayuda>
           </p>
           <SelectorUbicacion
             alListo={registrarControl}
@@ -428,10 +431,7 @@ export function FormularioIncidencia() {
             {mapaListo ? 'Usar el centro del mapa como ubicación' : 'Cargando el mapa…'}
           </button>
         </div>
-        <div className="space-y-2">
-          <p className="font-bold text-azul-900" aria-hidden="true">
-            Forma 3
-          </p>
+        <div className="fila-etiqueta">
           <button
             id="boton-gps"
             type="button"
@@ -441,9 +441,9 @@ export function FormularioIncidencia() {
           >
             Utilizar mi ubicación actual
           </button>
-          <p id="ayuda-gps" className="text-sm text-tinta-suave">
+          <Ayuda id="ayuda-gps" sobre="la ubicación actual">
             Solo se usa si lo pides y das permiso en tu teléfono. No es obligatorio.
-          </p>
+          </Ayuda>
         </div>
         <p role="status" className="font-semibold" data-testid="estado-ubicacion">
           {estadoUbicacion}
@@ -453,7 +453,7 @@ export function FormularioIncidencia() {
             className="rounded-md border-2 border-verde-700 bg-verde-50 p-4"
             data-testid="ubicacion-elegida"
           >
-            <p className="font-bold">Ubicación elegida (marcador redondo del mapa)</p>
+            <p className="font-bold">Ubicación elegida</p>
             <p className="mt-1">
               Coordenadas:{' '}
               <span data-testid="coordenadas">
@@ -466,9 +466,7 @@ export function FormularioIncidencia() {
                 {textoDistancia(cercano.metros)}).
               </p>
             ) : null}
-            <p className="mt-1 text-sm">
-              Si no está sobre el problema, toca el punto exacto en el mapa o arrastra el marcador.
-            </p>
+            <p className="mt-1 text-sm">¿No es el punto exacto? Toca en el mapa.</p>
           </div>
         ) : (
           <p className="text-tinta-suave" data-testid="ubicacion-pendiente">
@@ -477,12 +475,14 @@ export function FormularioIncidencia() {
         )}
         <MensajeError id="error-ubicacion" texto={errores.ubicacion} />
         <div>
-          <label htmlFor="campo-referencia" className="font-semibold">
-            Referencia del lugar (opcional)
-          </label>
-          <Ayuda id="ayuda-referencia">
-            Calle, número, comercio o edificio cercano, urbanización…
-          </Ayuda>
+          <div className="fila-etiqueta">
+            <label htmlFor="campo-referencia" className="font-semibold">
+              Referencia del lugar (opcional)
+            </label>
+            <Ayuda id="ayuda-referencia" sobre="la referencia del lugar">
+              Calle, número, comercio o edificio cercano, urbanización…
+            </Ayuda>
+          </div>
           <input
             id="campo-referencia"
             className={claseCampo}
@@ -495,6 +495,7 @@ export function FormularioIncidencia() {
               errores.referenciaLugar && 'error-referencia',
             )}
             onChange={(e) => actualizar('referenciaLugar', e.target.value)}
+            onBlur={() => tocar('referenciaLugar')}
           />
           <MensajeError id="error-referencia" texto={errores.referenciaLugar} />
         </div>
@@ -513,7 +514,10 @@ export function FormularioIncidencia() {
             required
             aria-invalid={Boolean(errores.categoria)}
             aria-describedby={describe(errores.categoria && 'error-categoria')}
-            onChange={(e) => actualizar('categoria', e.target.value)}
+            onChange={(e) => {
+              actualizar('categoria', e.target.value);
+              tocar('categoria');
+            }}
           >
             <option value="">Elige una opción</option>
             {CATEGORIAS.map((c) => (
@@ -525,10 +529,14 @@ export function FormularioIncidencia() {
           <MensajeError id="error-categoria" texto={errores.categoria} />
         </div>
         <div>
-          <label htmlFor="campo-titulo" className="font-semibold">
-            Título breve *
-          </label>
-          <Ayuda id="ayuda-titulo">Por ejemplo: «Paso de peatones sin rebaje en la acera».</Ayuda>
+          <div className="fila-etiqueta">
+            <label htmlFor="campo-titulo" className="font-semibold">
+              Título breve *
+            </label>
+            <Ayuda id="ayuda-titulo" sobre="el título">
+              De 5 a 120 caracteres. Por ejemplo: «Paso de peatones sin rebaje en la acera».
+            </Ayuda>
+          </div>
           <input
             id="campo-titulo"
             className={claseCampo}
@@ -539,18 +547,21 @@ export function FormularioIncidencia() {
             aria-invalid={Boolean(errores.titulo)}
             aria-describedby={describe('ayuda-titulo', errores.titulo && 'error-titulo')}
             onChange={(e) => actualizar('titulo', e.target.value)}
+            onBlur={() => tocar('titulo')}
           />
           <MensajeError id="error-titulo" texto={errores.titulo} />
         </div>
         <div>
-          <label htmlFor="campo-descripcion" className="font-semibold">
-            Cuéntanos qué problema has encontrado *
-          </label>
-          <Ayuda id="ayuda-descripcion">
-            Explica el problema y a quién dificulta el paso. Describe el lugar, no a las personas:
-            no incluyas nombres, datos de otras personas ni información sobre tu salud o la de
-            nadie.
-          </Ayuda>
+          <div className="fila-etiqueta">
+            <label htmlFor="campo-descripcion" className="font-semibold">
+              Cuéntanos qué problema has encontrado *
+            </label>
+            <Ayuda id="ayuda-descripcion" sobre="la descripción">
+              Explica el problema y a quién dificulta el paso (al menos 10 caracteres). Describe el
+              lugar, no a las personas: no incluyas nombres, datos de otras personas ni información
+              sobre tu salud o la de nadie.
+            </Ayuda>
+          </div>
           <textarea
             id="campo-descripcion"
             className={`${claseCampo} min-h-32`}
@@ -563,6 +574,7 @@ export function FormularioIncidencia() {
               errores.descripcion && 'error-descripcion',
             )}
             onChange={(e) => actualizar('descripcion', e.target.value)}
+            onBlur={() => tocar('descripcion')}
           />
           <MensajeError id="error-descripcion" texto={errores.descripcion} />
         </div>
@@ -593,14 +605,16 @@ export function FormularioIncidencia() {
       <fieldset className="space-y-4">
         <legend className={claseLeyenda}>3. Añade fotografías del problema (opcional)</legend>
         <div>
-          <label htmlFor="campo-fotos" className="font-semibold">
-            Añadir fotografías desde la cámara o la galería
-          </label>
-          <Ayuda id="ayuda-fotos">
-            Hasta {MAX_FOTOS}. Evita que aparezcan caras o matrículas. Antes de enviarlas, tu
-            dispositivo las reduce y elimina sus datos ocultos (como la ubicación GPS). Si no puedes
-            aportar fotos, puedes enviar la comunicación igualmente.
-          </Ayuda>
+          <div className="fila-etiqueta">
+            <label htmlFor="campo-fotos" className="font-semibold">
+              Añadir fotografías (hasta {MAX_FOTOS})
+            </label>
+            <Ayuda id="ayuda-fotos" sobre="las fotografías">
+              Desde la cámara o la galería. Evita que aparezcan caras o matrículas. Antes de
+              enviarlas, tu dispositivo las reduce y elimina sus datos ocultos (como la ubicación
+              GPS). Sin fotos también puedes enviar la comunicación.
+            </Ayuda>
+          </div>
           <input
             id="campo-fotos"
             type="file"
@@ -642,8 +656,10 @@ export function FormularioIncidencia() {
 
       <fieldset className="space-y-4">
         <legend className={claseLeyenda}>4. Contacto (opcional)</legend>
-        <p className="text-tinta-suave">
-          Si nos dejas un correo, podremos pedirte aclaraciones. No se publica nunca.
+        <p id="aviso-correo" data-testid="aviso-correo">
+          {recuperacionActivada
+            ? 'Si dejas tu correo, podrás recuperar tus incidencias aunque pierdas el código, y podremos pedirte aclaraciones. Es voluntario y nunca se publica.'
+            : 'Si dejas tu correo, podremos pedirte aclaraciones. Es voluntario y nunca se publica.'}
         </p>
         <div>
           <label htmlFor="campo-nombre" className="font-semibold">
@@ -671,12 +687,13 @@ export function FormularioIncidencia() {
             maxLength={254}
             autoComplete="email"
             aria-invalid={Boolean(errores.contactoEmail)}
-            aria-describedby={describe(errores.contactoEmail && 'error-email')}
+            aria-describedby={describe('aviso-correo', errores.contactoEmail && 'error-email')}
             onChange={(e) => actualizar('contactoEmail', e.target.value)}
+            onBlur={() => tocar('contactoEmail')}
           />
           <MensajeError id="error-email" texto={errores.contactoEmail} />
         </div>
-        <div className="flex items-start gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <input
             id="campo-consentimiento"
             type="checkbox"
@@ -687,19 +704,24 @@ export function FormularioIncidencia() {
               'ayuda-consentimiento',
               errores.consentimiento && 'error-consentimiento',
             )}
-            onChange={(e) => actualizar('consentimiento', e.target.checked)}
+            onChange={(e) => {
+              actualizar('consentimiento', e.target.checked);
+              tocar('consentimiento');
+            }}
           />
           <label htmlFor="campo-consentimiento">
-            Consiento que se guarde mi correo para contactarme sobre esta incidencia.
+            {recuperacionActivada
+              ? 'Consiento que se guarde mi correo para contactarme sobre esta incidencia y para enviarme, cuando lo pida, un enlace para consultarla.'
+              : 'Consiento que se guarde mi correo para contactarme sobre esta incidencia.'}
           </label>
+          <Ayuda id="ayuda-consentimiento" sobre="la conservación del correo">
+            {datosLegales.plazosAprobadosEn
+              ? `Plazo de conservación aprobado por ${datosLegales.responsable ?? 'el responsable'}: ${datosLegales.conservacionContactosDias ?? '—'} días después de cerrar la incidencia${datosLegales.borradoAutomaticoActivo ? '' : '; el borrado automático de tu correo aún no está activo'}. `
+              : `El plazo de conservación está pendiente de aprobación por ${datosLegales.responsable ?? 'el responsable'}${datosLegales.conservacionContactosDias ? ` (propuesta provisional: ${datosLegales.conservacionContactosDias} días después de cerrar la incidencia)` : ''} y el borrado automático de tu correo aún no está activo. `}
+            Puedes retirar tu consentimiento y pedir que se borre tu correo en cualquier momento
+            escribiendo a {datosLegales.correoPrivacidad}.
+          </Ayuda>
         </div>
-        <Ayuda id="ayuda-consentimiento">
-          {datosLegales.plazosAprobadosEn
-            ? `Plazo de conservación aprobado por ${datosLegales.responsable ?? 'el responsable'}: ${datosLegales.conservacionContactosDias ?? '—'} días después de cerrar la incidencia${datosLegales.borradoAutomaticoActivo ? '' : '; el borrado automático de tu correo aún no está activo'}. `
-            : `El plazo de conservación está pendiente de aprobación por ${datosLegales.responsable ?? 'el responsable'}${datosLegales.conservacionContactosDias ? ` (propuesta provisional: ${datosLegales.conservacionContactosDias} días después de cerrar la incidencia)` : ''} y el borrado automático de tu correo aún no está activo. `}
-          Puedes retirar tu consentimiento y pedir que se borre tu correo en cualquier momento
-          escribiendo a {datosLegales.correoPrivacidad}.
-        </Ayuda>
         <MensajeError id="error-consentimiento" texto={errores.consentimiento} />
       </fieldset>
 
@@ -724,7 +746,10 @@ export function FormularioIncidencia() {
             required
             aria-invalid={Boolean(errores.aceptaPrivacidad)}
             aria-describedby={describe(errores.aceptaPrivacidad && 'error-privacidad')}
-            onChange={(e) => actualizar('aceptaPrivacidad', e.target.checked)}
+            onChange={(e) => {
+              actualizar('aceptaPrivacidad', e.target.checked);
+              tocar('aceptaPrivacidad');
+            }}
           />
           <label htmlFor="campo-privacidad">He leído la información de privacidad. *</label>
         </div>

@@ -47,6 +47,10 @@ jobs:
           # Sección «Equipo» del panel (P-31): solo con la variable GSB_EQUIPO = "activado", y solo
           # después de aplicar SQL 17 (P-40). Sin la variable, la sección no se publica.
           NEXT_PUBLIC_GSB_EQUIPO: ${{ vars.GSB_EQUIPO || '' }}
+          # Recuperación de incidencias por correo (GSB-219, ADR-0025): solo con la variable
+          # GSB_RECUPERACION = "activada", y solo cuando la función recuperar-incidencias esté
+          # desplegada con su secreto GSB_RECUPERACION y la contraseña SMTP. Sin ella, no se anuncia.
+          NEXT_PUBLIC_GSB_RECUPERACION: ${{ vars.GSB_RECUPERACION || '' }}
 
       - uses: actions/configure-pages@v5
 

@@ -36,7 +36,7 @@ async function simular(
 
 async function consultar(page: Page, codigo: string) {
   await page.getByLabel('Código privado de seguimiento').fill(codigo);
-  await page.getByRole('button', { name: 'Consultar el estado' }).click();
+  await page.getByRole('button', { name: 'Consultar incidencia' }).click();
 }
 
 test('menú: enlace «Consultar mi incidencia» y página con un solo h1', async ({
@@ -147,7 +147,7 @@ test.describe('consulta con la API simulada', () => {
         'No hemos encontrado ninguna incidencia con ese código',
       );
     }
-    await expect(page.getByRole('button', { name: 'Consultar el estado' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Consultar incidencia' })).toBeDisabled();
     await expect(page.getByRole('status')).toContainText('espera');
     expect(cuerpos).toHaveLength(3);
   });
@@ -208,4 +208,19 @@ test.describe('consulta con la API simulada', () => {
       expect(desborda).toBe(false);
     }
   });
+});
+
+test('GSB-219: botones de acción en la portada y en el seguimiento', async ({ page }) => {
+  await page.goto('./');
+  const portada = page.getByTestId('acciones-portada');
+  await expect(portada.getByRole('link', { name: 'Comunicar un problema' })).toHaveClass(/boton/);
+  await expect(portada.getByRole('link', { name: 'Consultar mi incidencia' })).toHaveClass(/boton/);
+  await page.goto('seguimiento/');
+  const acciones = page.getByTestId('acciones-seguimiento');
+  await expect(acciones.getByRole('link', { name: 'Comunicar un problema' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Consultar incidencia' })).toBeVisible();
+  // La compilación de pruebas activa la recuperación (en producción depende de GSB_RECUPERACION).
+  await expect(acciones.getByRole('link', { name: 'Recuperar mis incidencias' })).toHaveClass(
+    /boton/,
+  );
 });

@@ -21,16 +21,17 @@ _Authentication → URL Configuration_
   `{{ .SiteURL }}gestion/activar/…`.
 - Se añade la dirección exacta, sin comodines (`*`).
 
-## 2. Plantillas de correo
+## 2. Plantillas de correo (todas en español, GSB-219)
 
-_Authentication → Emails → Templates_. Se cambian **solo** «Invite user» y «Reset password».
-Los textos de origen están en `supabase/plantillas-correo/invitacion.html` y
-`recuperacion.html`, que son los que se prueban. Los textos pueden ajustarse, pero el `href` debe
-copiarse tal cual.
+_Authentication → Emails → Templates_ (y, si el panel lo ofrece, _Security notifications_, que se
+activan con su interruptor). Los textos de origen están en `supabase/plantillas-correo/` y una
+prueba comprueba que coinciden con esta guía. Los `href` deben copiarse tal cual. Los flujos que la
+plataforma no usa (registro, enlace de acceso y cambio de correo) llevan un aviso sin enlace.
+Los nombres de las variables de los avisos de seguridad no se usan: NO VERIFICADO cuáles admite el panel.
 
 ### Invite user
 
-Asunto: `Invitación al equipo de moderación de Guadarrama sin barreras`
+Archivo: `invitacion.html` · Asunto: `Invitación al equipo de moderación de Guadarrama sin barreras`
 
 ```html
 <h2>Invitación al equipo de moderación</h2>
@@ -45,11 +46,12 @@ Asunto: `Invitación al equipo de moderación de Guadarrama sin barreras`
   >
 </p>
 <p>El enlace caduca y solo se puede usar una vez. Si no esperabas este correo, ignóralo.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
 ```
 
 ### Reset password
 
-Asunto: `Crear o restablecer tu contraseña · Guadarrama sin barreras`
+Archivo: `recuperacion.html` · Asunto: `Crear o restablecer tu contraseña · Guadarrama sin barreras`
 
 ```html
 <h2>Crear o restablecer tu contraseña</h2>
@@ -67,6 +69,110 @@ Asunto: `Crear o restablecer tu contraseña · Guadarrama sin barreras`
   El enlace caduca y solo se puede usar una vez. Si no lo has pedido tú, ignora este correo: tu
   contraseña no cambia.
 </p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Reauthentication
+
+Archivo: `reautenticacion.html` · Asunto: `Código de verificación · Guadarrama sin barreras`
+
+```html
+<h2>Código de verificación</h2>
+<p>Escribe este código para confirmar el cambio en tu cuenta de Guadarrama sin barreras:</p>
+<p><strong>{{ .Token }}</strong></p>
+<p>Caduca en unos minutos. Si no lo has pedido tú, ignora este correo y cambia tu contraseña.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Change email address
+
+Archivo: `cambio-correo.html` · Asunto: `Cambio de correo de tu cuenta · Guadarrama sin barreras`
+
+```html
+<h2>Cambio de correo de tu cuenta</h2>
+<p>
+  Se ha pedido cambiar el correo de tu cuenta del equipo de moderación de Guadarrama sin barreras.
+  Este cambio solo lo hace la administración.
+</p>
+<p>Si no lo has pedido tú, no hagas nada y avisa a la administración de Vecinos por Guadarrama.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Confirm sign up
+
+Archivo: `confirmacion-registro.html` · Asunto: `Correo no esperado · Guadarrama sin barreras`
+
+```html
+<h2>Correo no esperado</h2>
+<p>
+  Guadarrama sin barreras no admite registros: las cuentas del equipo de moderación solo se crean
+  por invitación.
+</p>
+<p>Si no esperabas este correo, ignóralo. No tienes que hacer nada.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Magic link
+
+Archivo: `enlace-acceso.html` · Asunto: `Correo no esperado · Guadarrama sin barreras`
+
+```html
+<h2>Correo no esperado</h2>
+<p>Guadarrama sin barreras no usa enlaces de acceso: el equipo entra con contraseña y código.</p>
+<p>Si no esperabas este correo, ignóralo. No tienes que hacer nada.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Password changed (aviso de seguridad)
+
+Archivo: `aviso-contrasena-cambiada.html` · Asunto: `Tu contraseña ha cambiado · Guadarrama sin barreras`
+
+```html
+<h2>Tu contraseña ha cambiado</h2>
+<p>
+  Se ha cambiado la contraseña de tu cuenta del equipo de moderación de Guadarrama sin barreras.
+</p>
+<p>Si no has sido tú, avisa cuanto antes a la administración de Vecinos por Guadarrama.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### Email address changed (aviso de seguridad)
+
+Archivo: `aviso-correo-cambiado.html` · Asunto: `El correo de tu cuenta ha cambiado · Guadarrama sin barreras`
+
+```html
+<h2>El correo de tu cuenta ha cambiado</h2>
+<p>Se ha cambiado el correo de tu cuenta del equipo de moderación de Guadarrama sin barreras.</p>
+<p>Si no has sido tú, avisa cuanto antes a la administración de Vecinos por Guadarrama.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### MFA factor enrolled (aviso de seguridad)
+
+Archivo: `aviso-verificacion-anadida.html` · Asunto: `Nueva verificación en dos pasos · Guadarrama sin barreras`
+
+```html
+<h2>Nueva verificación en dos pasos</h2>
+<p>
+  Se ha añadido un método de verificación en dos pasos a tu cuenta del equipo de moderación de
+  Guadarrama sin barreras.
+</p>
+<p>Si no has sido tú, avisa cuanto antes a la administración de Vecinos por Guadarrama.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
+```
+
+### MFA factor unenrolled (aviso de seguridad)
+
+Archivo: `aviso-verificacion-eliminada.html` · Asunto: `Verificación en dos pasos eliminada · Guadarrama sin barreras`
+
+```html
+<h2>Verificación en dos pasos eliminada</h2>
+<p>
+  Se ha eliminado un método de verificación en dos pasos de tu cuenta del equipo de moderación de
+  Guadarrama sin barreras.
+</p>
+<p>Si no has sido tú, avisa cuanto antes a la administración de Vecinos por Guadarrama.</p>
+<p>Guadarrama sin barreras · Vecinos por Guadarrama</p>
 ```
 
 ¿Por qué `token_hash` y no `{{ .ConfirmationURL }}`? Con el enlace por defecto, Supabase consume el
