@@ -220,6 +220,8 @@ const pasoFoco = (page: Page) =>
     await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) return null;
+    // Firefox: el foco pasa a la interfaz del navegador y `activeElement` sigue en el último elemento.
+    if (!document.hasFocus()) return null;
     const w = window as unknown as { __anterior?: Element; __inicio?: Element };
     // Firefox sin interfaz no tiene barra a la que salir: vuelve al primer elemento. Eso es salir
     // de la página (cerrar el ciclo), no una trampa.
@@ -311,7 +313,13 @@ test.describe('teclado: orden, foco visible y sin trampas (2.1.1, 2.1.2, 2.4.3, 
         w.__inicio = document.activeElement!;
       });
       const { pasos, atrapado } = await recorrerConTab(page);
-      expect(atrapado, 'el foco no sale de la página: posible trampa').toBe(false);
+      expect(
+        atrapado,
+        `el foco no sale de la página: posible trampa. Últimos pasos: ${pasos
+          .slice(-4)
+          .map((p) => p.descripcion)
+          .join(' → ')}`,
+      ).toBe(false);
       expect(pasos.length).toBeGreaterThan(3);
       expect(pasos.filter((p) => !p.visible).map((p) => p.descripcion)).toEqual([]);
       expect(pasos.filter((p) => !p.indicador).map((p) => p.descripcion)).toEqual([]);
