@@ -16,7 +16,8 @@ Claude asume desarrollo, operación técnica (incluido Supabase), pruebas y docu
   NO VERIFICADOS (`docs/recuperacion-por-correo.md` §4).
 - **Web simplificada:** menos texto, botones de acción, ayudas «?» accesibles (componente `Ayuda`), validación al
   salir de cada campo, Privacidad por capas (desplegables nativos).
-- **P-50 Recuperación por correo** (ADR-0025): implementada y probada; **desactivada** (dos interruptores). Activación
+- **P-50 Recuperación por correo** (ADR-0025): implementada y probada; migración `20261212100000` **aplicada en
+  producción** (no repetir) y función `recuperar-incidencias` v1 desplegada, que responde 503; **desactivada** (dos interruptores). Activación
   en `docs/recuperacion-por-correo.md` §3.
 - **P-51 Antiabuso:** Turnstile (P-15/P-23) sigue sin implementar: requiere una cuenta de Cloudflare y una prueba de
   accesibilidad del reto. Mientras tanto: límites por IP seudonimizada (`cf-connecting-ip`), globales y trampas para

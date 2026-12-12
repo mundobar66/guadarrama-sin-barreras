@@ -5,15 +5,15 @@ Decisión técnica: [ADR-0025](decisiones/ADR-0025-recuperacion-por-correo.md). 
 
 ## 1. Estado
 
-| Elemento                                                    | Estado                                                                                        |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Buzón `barreras@vecinosporguadarrama.es` (SiteGround)       | Creado por la persona usuaria. SMTP propio configurado en Supabase Auth (465, SSL).           |
-| Correo de recuperación de contraseña del equipo             | Recibido por la persona usuaria (12/12/2026). Proceso completo: **NO VERIFICADO** (ver §4).   |
-| Plantillas en español                                       | En el repositorio (10). **Pegarlas en el panel** (§3).                                        |
-| Migración `20261212100000_recuperacion_por_correo`          | Ver el informe GSB-219: se aplica en producción sin efectos visibles (funciones sin exponer). |
-| Función `recuperar-incidencias`                             | Responde 503 sin `GSB_RECUPERACION=activada` y sin `GSB_SMTP_CLAVE`.                          |
-| Web (`/seguimiento/recuperar/`, textos de Privacidad, etc.) | No se anuncia sin la variable del repositorio `GSB_RECUPERACION=activada`.                    |
-| SPF, DKIM y DMARC del dominio                               | **NO VERIFICADO** (la consulta DNS desde el entorno de desarrollo está bloqueada).            |
+| Elemento                                                    | Estado                                                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Buzón `barreras@vecinosporguadarrama.es` (SiteGround)       | Creado por la persona usuaria. SMTP propio configurado en Supabase Auth (465, SSL).                            |
+| Correo de recuperación de contraseña del equipo             | Recibido por la persona usuaria (12/12/2026). Proceso completo: **NO VERIFICADO** (ver §4).                    |
+| Plantillas en español                                       | En el repositorio (10). **Pegarlas en el panel** (§3).                                                         |
+| Migración `20261212100000_recuperacion_por_correo`          | **Aplicada en producción** (12/12/2026, MCP; no repetir). Verificado: RLS, sin permisos públicos, 0 filas.     |
+| Función `recuperar-incidencias`                             | **Desplegada (v1, 12/12/2026)**. Responde 503 (verificado) sin `GSB_RECUPERACION=activada` y `GSB_SMTP_CLAVE`. |
+| Web (`/seguimiento/recuperar/`, textos de Privacidad, etc.) | No se anuncia sin la variable del repositorio `GSB_RECUPERACION=activada`.                                     |
+| SPF, DKIM y DMARC del dominio                               | **NO VERIFICADO** (la consulta DNS desde el entorno de desarrollo está bloqueada).                             |
 
 ## 2. Cómo funciona
 
