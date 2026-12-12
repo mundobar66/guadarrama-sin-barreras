@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { PendienteVXG } from '@/components/PendienteVXG';
 import { datosLegales, legalConfirmado } from '@/config/legal';
 import { recuperacionActivada } from '@/config/seguimiento';
+import { turnstileActivado } from '@/config/turnstile';
 
 export const metadata: Metadata = { title: 'Privacidad' };
 
@@ -381,6 +382,14 @@ export default function Privacidad() {
               <li>
                 <strong>SiteGround</strong>: servidor de correo del dominio de VXG, que envía los
                 correos de la plataforma (por ejemplo, el enlace de recuperación).
+              </li>
+            ) : null}
+            {turnstileActivado ? (
+              <li data-testid="privacidad-turnstile">
+                <strong>Cloudflare Turnstile</strong> (Cloudflare Inc., Estados Unidos): al enviar
+                una comunicación o pedir el enlace de recuperación, comprueba que no se trata de un
+                envío automático. Tu navegador se conecta a sus servidores, que reciben tu dirección
+                IP y datos técnicos del navegador. No usa cookies publicitarias.
               </li>
             ) : null}
             <li>

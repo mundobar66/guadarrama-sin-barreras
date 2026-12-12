@@ -73,6 +73,7 @@ export async function solicitarRecuperacion(
   email: string,
   trampa = '',
   opciones: Opciones = {},
+  testigoTurnstile: string | null = null,
 ): Promise<string> {
   if (!correoValido(email)) {
     throw new ErrorRecuperacion(
@@ -80,7 +81,15 @@ export async function solicitarRecuperacion(
       'formato',
     );
   }
-  const r = await llamar({ accion: 'solicitar', email: email.trim(), sitio_web: trampa }, opciones);
+  const r = await llamar(
+    {
+      accion: 'solicitar',
+      email: email.trim(),
+      sitio_web: trampa,
+      ...(testigoTurnstile ? { turnstile: testigoTurnstile } : {}),
+    },
+    opciones,
+  );
   const cuerpo = (await r.json().catch(() => null)) as {
     mensaje?: unknown;
     error?: unknown;

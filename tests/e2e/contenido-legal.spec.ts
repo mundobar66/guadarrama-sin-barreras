@@ -38,6 +38,7 @@ test('el pie enlaza las normas, la privacidad y el aviso legal', async ({ page }
   await page.goto('./');
   const pie = page.getByRole('navigation', { name: 'Pie de página' });
   await pie.getByRole('link', { name: 'Normas de publicación' }).click();
+  await page.waitForURL(/\/normas\/$/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Normas de publicación y moderación' }),
   ).toBeVisible();
@@ -45,6 +46,7 @@ test('el pie enlaza las normas, la privacidad y el aviso legal', async ({ page }
     .getByRole('navigation', { name: 'Pie de página' })
     .getByRole('link', { name: 'Aviso legal' })
     .click();
+  await page.waitForURL(/\/aviso-legal\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Aviso legal' })).toBeVisible();
   await expect(
     page

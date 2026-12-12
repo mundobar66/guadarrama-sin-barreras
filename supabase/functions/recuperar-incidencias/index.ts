@@ -210,8 +210,37 @@ export type Conexion = {
   close(): void;
 };
 
+/** Tiempo máximo de toda la conversación SMTP. Algunos servidores no contestan (o retrasan la
+ * respuesta) cuando la autenticación falla: sin este límite, la tarea quedaría colgada. */
+export const TIEMPO_MAXIMO_SMTP_MS = Number(entorno('GSB_SMTP_TIEMPO_MS') ?? '20000') || 20_000;
+
 /** Cliente SMTP mínimo: EHLO, AUTH PLAIN, MAIL, RCPT, DATA, QUIT. Lanza si algo falla. */
 export async function enviarSmtp(
+  conexion: Conexion,
+  cfg: ConfiguracionCorreo,
+  destinatario: string,
+  mensaje: string,
+  tiempoMaximoMs = TIEMPO_MAXIMO_SMTP_MS,
+): Promise<void> {
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const agotado = new Promise<never>((_, rechazar) => {
+    temporizador = setTimeout(() => {
+      try {
+        conexion.close();
+      } catch {
+        /* ya cerrada */
+      }
+      rechazar(new Error('smtp: tiempo agotado'));
+    }, tiempoMaximoMs);
+  });
+  try {
+    await Promise.race([conversacionSmtp(conexion, cfg, destinatario, mensaje), agotado]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+async function conversacionSmtp(
   conexion: Conexion,
   cfg: ConfiguracionCorreo,
   destinatario: string,
@@ -284,6 +313,36 @@ function enSegundoPlano(tarea: Promise<unknown>): void {
   if (er) er.waitUntil(protegida);
 }
 
+/**
+ * Cloudflare Turnstile (ADR-0026). Sin el secreto `GSB_TURNSTILE_SECRETO` no se exige nada (igual
+ * que antes). Con él, el testigo es obligatorio y se comprueba con Cloudflare; si Cloudflare no
+ * responde, se rechaza (falla cerrado). Para desactivarlo al momento, borrar el secreto.
+ */
+export const MENSAJE_TURNSTILE =
+  'No se ha podido completar la comprobación de seguridad. Recarga la página e inténtalo de nuevo.';
+
+export async function verificarTurnstile(
+  testigo: unknown,
+  ip: string,
+  secreto: string | undefined = entorno('GSB_TURNSTILE_SECRETO'),
+): Promise<boolean> {
+  if (!secreto) return true;
+  if (typeof testigo !== 'string' || testigo.length < 10 || testigo.length > 2048) return false;
+  const cuerpo = new URLSearchParams({ secret: secreto, response: testigo });
+  if (ip) cuerpo.set('remoteip', ip);
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body: cuerpo,
+      signal: AbortSignal.timeout(8000),
+    });
+    const datos = (await r.json().catch(() => null)) as { success?: unknown } | null;
+    return r.ok && datos?.success === true;
+  } catch {
+    return false;
+  }
+}
+
 // -----------------------------------------------------------------------------
 // Petición
 // -----------------------------------------------------------------------------
@@ -313,6 +372,9 @@ export async function atender(
       // Trampa para robots: misma respuesta, sin hacer nada.
       if (typeof cuerpo.sitio_web === 'string' && cuerpo.sitio_web.trim() !== '') {
         return json({ mensaje: MENSAJE_SOLICITUD }, 202, cors);
+      }
+      if (!(await verificarTurnstile(cuerpo.turnstile, cliente))) {
+        throw new ErrorPeticion(400, MENSAJE_TURNSTILE);
       }
       if (!correoValido(cuerpo.email)) {
         throw new ErrorPeticion(400, 'Escribe una dirección de correo válida.');

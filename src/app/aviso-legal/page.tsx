@@ -35,17 +35,10 @@ export default function AvisoLegal() {
 
       <h2 className={claseH2}>Objeto</h2>
       <p>
-        {sitio.nombre} es una plataforma ciudadana para detectar, documentar y ayudar a solucionar
-        las barreras de accesibilidad del término municipal de Guadarrama. No es un servicio del
-        Ayuntamiento de Guadarrama. Comunicar una incidencia no supone afiliación ni apoyo a ninguna
-        opción política.
-      </p>
-
-      <h2 className={claseH2}>Contenido publicado</h2>
-      <p>
-        Las incidencias las comunican vecinos y vecinas, y se revisan antes de publicarse según las{' '}
-        <Link href="/normas/">normas de publicación</Link>. La información es orientativa: el estado
-        de una barrera puede haber cambiado desde su última revisión.
+        Plataforma ciudadana sobre las barreras de accesibilidad de Guadarrama. No es un servicio
+        del Ayuntamiento. Comunicar una incidencia no supone afiliación ni apoyo político. Lo
+        publicado se revisa según las <Link href="/normas/">normas de publicación</Link> y es
+        orientativo: una barrera puede haber cambiado desde su última revisión.
       </p>
 
       <h2 className={claseH2}>Propiedad intelectual</h2>

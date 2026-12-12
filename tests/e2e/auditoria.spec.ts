@@ -118,6 +118,14 @@ const ESTADOS: Estado[] = [
   { nombre: 'cómo participar', ruta: 'como-participar/', listo: h1('Cómo participar') },
   { nombre: 'accesibilidad', ruta: 'accesibilidad/', listo: h1('Accesibilidad') },
   { nombre: 'privacidad', ruta: 'privacidad/', listo: h1('Información de privacidad') },
+  { nombre: 'normas', ruta: 'normas/', listo: h1('Normas de publicación y moderación') },
+  { nombre: 'aviso legal', ruta: 'aviso-legal/', listo: h1('Aviso legal') },
+  { nombre: 'consultar mi incidencia', ruta: 'seguimiento/', listo: h1('Consultar mi incidencia') },
+  {
+    nombre: 'recuperar mis incidencias',
+    ruta: 'seguimiento/recuperar/',
+    listo: h1('Recuperar mis incidencias'),
+  },
   { nombre: 'página 404', ruta: 'no-existe/', listo: h1('Página no encontrada') },
 ];
 
@@ -207,9 +215,27 @@ type Paso = {
 
 /** Describe el elemento con foco: visibilidad, indicador de foco, ocultación y orden. */
 const pasoFoco = (page: Page) =>
-  page.evaluate((): Paso | null => {
+  page.evaluate(async (): Promise<Paso | null> => {
+    // WebKit desplaza la vista al elemento con foco de forma asíncrona: se mide tras dos fotogramas.
+    await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
     const el = document.activeElement as HTMLElement | null;
     if (!el || el === document.body) return null;
+    // Firefox: el foco pasa a la interfaz del navegador y `activeElement` sigue en el último elemento.
+    if (!document.hasFocus()) return null;
+    const w = window as unknown as { __anterior?: Element; __inicio?: Element };
+    // Firefox sin interfaz no tiene barra a la que salir: vuelve al primer elemento. Eso es salir
+    // de la página (cerrar el ciclo), no una trampa.
+    if (el === w.__inicio) return null;
+    // Firefox sin interfaz deja el foco en el último elemento al pulsar Tab: si no avanza y es el
+    // último enfocable de la página, se ha llegado al final. En cualquier otro elemento, es trampa.
+    if (el === w.__anterior) {
+      const enfocables = [
+        ...document.querySelectorAll<HTMLElement>(
+          'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]',
+        ),
+      ].filter((e) => e.tabIndex >= 0 && !e.hasAttribute('disabled') && e.getClientRects().length);
+      if (enfocables.at(-1) === el) return null;
+    }
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     const visible =
@@ -230,7 +256,6 @@ const pasoFoco = (page: Page) =>
       !el.contains(encima) &&
       !encima.contains(el) &&
       !(el.tagName === 'INPUT' && encima.tagName === 'LABEL');
-    const w = window as unknown as { __anterior?: Element };
     const orden =
       !w.__anterior ||
       !!(w.__anterior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -293,10 +318,18 @@ test.describe('teclado: orden, foco visible y sin trampas (2.1.1, 2.1.2, 2.4.3, 
       await page.keyboard.press('Tab');
       await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeFocused();
       await page.evaluate(() => {
-        (window as unknown as { __anterior?: Element }).__anterior = document.activeElement!;
+        const w = window as unknown as { __anterior?: Element; __inicio?: Element };
+        w.__anterior = document.activeElement!;
+        w.__inicio = document.activeElement!;
       });
       const { pasos, atrapado } = await recorrerConTab(page);
-      expect(atrapado, 'el foco no sale de la página: posible trampa').toBe(false);
+      expect(
+        atrapado,
+        `el foco no sale de la página: posible trampa. Últimos pasos: ${pasos
+          .slice(-4)
+          .map((p) => p.descripcion)
+          .join(' → ')}`,
+      ).toBe(false);
       expect(pasos.length).toBeGreaterThan(3);
       expect(pasos.filter((p) => !p.visible).map((p) => p.descripcion)).toEqual([]);
       expect(pasos.filter((p) => !p.indicador).map((p) => p.descripcion)).toEqual([]);
@@ -307,7 +340,16 @@ test.describe('teclado: orden, foco visible y sin trampas (2.1.1, 2.1.2, 2.4.3, 
       while (atras < 250) {
         await page.keyboard.press('Shift+Tab');
         atras += 1;
-        const activo = await page.evaluate(() => document.activeElement?.tagName ?? 'BODY');
+        // Fuera del documento, o (Firefox sin interfaz) detenido en el «Saltar al contenido», que es
+        // el primer elemento enfocable: se ha llegado al principio.
+        const activo = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return 'BODY';
+          const w = window as unknown as { __inicio?: Element; __atras?: Element };
+          const quieto = el === w.__atras;
+          w.__atras = el;
+          return quieto && el === w.__inicio ? 'BODY' : el.tagName;
+        });
         if (activo === 'BODY') break;
       }
       expect(atras).toBeLessThan(250);

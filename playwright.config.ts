@@ -11,6 +11,8 @@ const LOCAL_URL = `http://127.0.0.1:${PORT}${BASE_PATH}/`;
  * URL remota opcional (p. ej. la web publicada en GitHub Pages). Si se define,
  * las pruebas se ejecutan contra ella y no se arranca el servidor local.
  */
+const NAVEGADORES = (process.env.GSB_E2E_NAVEGADORES ?? '').split(',').map((n) => n.trim());
+
 const REMOTE_URL = process.env.PLAYWRIGHT_BASE_URL?.replace(/\/?$/, '/');
 
 /**
@@ -30,6 +32,17 @@ export default defineConfig({
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
     { name: 'movil', use: { ...devices['Pixel 7'] } },
+    // P-01/P-21 (GSB-223): Firefox y WebKit solo si se piden con GSB_E2E_NAVEGADORES=firefox,webkit.
+    // En el entorno en la nube de Claude Code solo hay Chromium; en GitHub Actions se instalan.
+    ...(NAVEGADORES.includes('firefox')
+      ? [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }]
+      : []),
+    ...(NAVEGADORES.includes('webkit')
+      ? [
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+          { name: 'iphone', use: { ...devices['iPhone 13'] } },
+        ]
+      : []),
   ],
   webServer: REMOTE_URL
     ? undefined

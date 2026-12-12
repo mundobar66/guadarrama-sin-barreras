@@ -12,14 +12,18 @@ En el teléfono (Chrome): abrir <https://supabase.com/dashboard/project/gfijpxok
 
 _Authentication → URL Configuration_
 
-| Ajuste            | Valor                                                                          |
-| ----------------- | ------------------------------------------------------------------------------ |
-| **Site URL**      | `https://mundobar66.github.io/guadarrama-sin-barreras/` (con `/` final)        |
-| **Redirect URLs** | añadir `https://mundobar66.github.io/guadarrama-sin-barreras/gestion/activar/` |
+| Ajuste            | Valor                                                       |
+| ----------------- | ----------------------------------------------------------- |
+| **Site URL**      | `https://barreras.vecinosporguadarrama.es/` (con `/` final) |
+| **Redirect URLs** | `https://barreras.vecinosporguadarrama.es/gestion/activar/` |
 
 - La barra final de la Site URL es **imprescindible**: las plantillas escriben
   `{{ .SiteURL }}gestion/activar/…`.
 - Se añade la dirección exacta, sin comodines (`*`).
+- Dominio propio desde GSB-115. La dirección antigua de github.io
+  (`…github.io/guadarrama-sin-barreras/gestion/activar/`) puede seguir en la lista durante la
+  transición, porque redirige al dominio, pero la **Site URL** debe ser la del dominio propio: los
+  enlaces de los correos se construyen con ella.
 
 ## 2. Plantillas de correo (todas en español, GSB-219)
 
@@ -200,7 +204,7 @@ del panel:
 
 ## 5. Activación de la cuenta de administración (después de 1–3 y del despliegue)
 
-1. La persona titular abre <https://mundobar66.github.io/guadarrama-sin-barreras/gestion/>.
+1. La persona titular abre <https://barreras.vecinosporguadarrama.es/gestion/>.
 2. Pulsa **«¿Has olvidado la contraseña o no la has creado todavía?»**, escribe su correo y pulsa
    **Enviar el enlace**.
    - Alternativa: _Authentication → Users → (usuario) → Send password recovery_.
