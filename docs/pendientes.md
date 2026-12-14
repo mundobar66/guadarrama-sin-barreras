@@ -9,16 +9,16 @@ En rama de revisión; **no cambia producción** ni los ajustes de Supabase (dele
 Recuperación por correo, copias y purgas siguen **sin activar**.
 
 - **Normas y Aviso legal** simplificados (Normas con desplegable «Moderación y actuaciones»).
-- **P-01/P-21 (parcial):** proyectos `firefox`, `webkit` e `iphone` en Playwright y trabajo «Firefox y WebKit» en el CI
-  (`GSB_E2E_NAVEGADORES`). Lighthouse CI (P-04) y RLS contra Supabase real (P-14) siguen pendientes.
+- **P-01/P-21 resueltos (PR #30, 570 pruebas en verde):** proyectos `firefox`, `webkit` e `iphone` en Playwright y trabajo «Firefox y WebKit» en el CI
+  (`GSB_E2E_NAVEGADORES`). RLS contra Supabase real (P-14) sigue pendiente.
+- **P-04 resuelto (GSB-224):** Lighthouse CI (`lighthouserc.cjs`, trabajo «Lighthouse» del CI) en ocho páginas;
+  accesibilidad 100 en todas (bloqueante); el SEO de Seguimiento y Recuperar es bajo a propósito (`noindex`).
 - **Auditoría automática** ampliada a Normas, Aviso legal, Consultar y Recuperar. Protocolo manual para TalkBack,
   VoiceOver y NVDA en `docs/pruebas-lectores-pantalla.md` (P-02, P-03, P-09 y P-20 siguen **sin realizar**).
 - **SMTP desde Edge Functions:** cliente probado con Deno 2.9.9 contra un servidor SMTPS local y contra el servidor
-  real (saludo, EHLO y AUTH PLAIN, sin enviar); nuevo tiempo máximo de 20 s (`GSB_SMTP_TIEMPO_MS`). La salida al
-  puerto 465 **desde Supabase** está NO VERIFICADA: función temporal `diagnostico-smtp` y procedimiento en
-  `docs/recuperacion-por-correo.md` §6, para Claude Supabase.
+  real (saludo, EHLO y AUTH PLAIN, sin enviar); nuevo tiempo máximo de 20 s (`GSB_SMTP_TIEMPO_MS`). Salida al puerto 465 **desde Supabase: VERIFICADA** (12/12/2026, `diagnostico-smtp`, 545 ms; `docs/recuperacion-por-correo.md` §6). `recuperar-incidencias` v2 desplegada y en 503.
 - **P-15/P-23 Turnstile:** preparado y apagado (ADR-0026, `docs/turnstile.md`). Requiere una cuenta gratuita de
-  Cloudflare, redesplegar `enviar-incidencia` y `recuperar-incidencias` desde `main` y la prueba del reto con lectores.
+  Cloudflare, redesplegar `enviar-incidencia` desde `main` (`recuperar-incidencias` v2 ya lo incluye) y la prueba del reto con lectores.
 - **P-41:** resumen de claves y primera restauración en `docs/copias-primera-restauracion-simplificada.md`.
 - **P-10 resuelto:** `actions/configure-pages@v6` y `actions/deploy-pages@v5` (Node 24, mismas entradas).
 
@@ -76,36 +76,36 @@ intervención en Supabase, que corresponde a la segunda sesión (GSB-168).
 
 Afectan a la continuidad, la seguridad o el cumplimiento del servicio, que ya recibe comunicaciones reales.
 
-| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                                                                       | Quién                                 |
-| ----- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones). **P-40 aplicado y verificado (GSB-212); SMTP y segunda cuenta pendientes**. | VXG (persona) · desarrollo · Supabase |
-| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                                                                  | VXG (clave y custodia) · Supabase     |
-| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. P-27 corregido y desplegado (GSB-212); pendiente Turnstile con las pruebas de accesibilidad.                                                                                      | Supabase (P-27) · desarrollo (P-23)   |
-| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                                                                     | Dirección · Supabase                  |
-| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General).                                               | VXG                                   |
-| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                                                                   | Persona titular o equipo              |
+| Orden | Pendientes                             | Motivo                                                                                                                                                                                                                                                                                                                                                                                           | Quién                                 |
+| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| 1     | **P-31**, P-40, P-32 y la SMTP de P-29 | Solo hay **una cuenta de administración**: si se pierde la contraseña, el TOTP o el correo, nadie puede moderar. Para el segundo administrador hace falta antes P-40 (que no puedan revocarse los dos a la vez) y un SMTP propio (invitaciones). **P-40 aplicado y verificado (GSB-212); SMTP configurado (GSB-219) y puerto 465 verificado desde Supabase (GSB-225); falta la segunda cuenta**. | VXG (persona) · desarrollo · Supabase |
+| 2     | **P-41** (y P-47)                      | **No hay copias de seguridad** de los datos reales. La propuesta D está desarrollada y su SQL aplicado (GSB-164), pero falta la activación.                                                                                                                                                                                                                                                      | VXG (clave y custodia) · Supabase     |
+| 3     | **P-23**, P-27 y P-15                  | Con la recepción abierta, una cabecera de cliente falseable permitiría agotar el límite global de 300 envíos/hora y bloquear la recepción. P-27 corregido y desplegado (GSB-212); pendiente Turnstile con las pruebas de accesibilidad.                                                                                                                                                          | Supabase (P-27) · desarrollo (P-23)   |
+| 4     | **P-25**, P-13, P-44 y P-45            | VXG aprobó los plazos de forma interna (VXG-GSB-001), pero siguen marcados como provisionales y las purgas no están activas: contactos y fotos rechazadas se guardan sin plazo efectivo. Falta autorizar, desplegar `purgar-archivos` e instalar pg_net.                                                                                                                                         | Dirección · Supabase                  |
+| 5     | **P-42** (lo que queda) y P-17         | Hay que acreditar que la recepción abierta está respaldada:<br>• firmas del compromiso individual;<br>• entidad y versión del DPA de Supabase;<br>• constancia del RAT;<br>• una persona concreta responsable de las brechas (el compromiso solo remite a Secretaría General).                                                                                                                   | VXG                                   |
+| 6     | **P-02** (muestra con TalkBack)        | Hay que probar el formulario «Comunicar un problema» con TalkBack en Android, porque es el uso real del público destinatario. No sustituye a la auditoría completa (P-09).                                                                                                                                                                                                                       | Persona titular o equipo              |
 
 ### B. Mejoras posteriores
 
 No bloquean el servicio. Se ordenan de mayor a menor utilidad.
 
-| Orden | Pendientes              | Contenido                                                                                                                          |
-| ----- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | P-09, P-03, P-20 y P-02 | Auditoría manual WCAG 2.2 AA completa, zoom al 400 % y lectores de pantalla (F6). Requisito para declarar cualquier conformidad.   |
-| 2     | P-29 (plantillas)       | Plantillas de correo con `token_hash`, para que los analizadores de correo no gasten el enlace, y «Secure password change».        |
-| 3     | P-38 y P-37             | Seguimiento de las publicadas en el panel (F4) y restauración de fotos al reabrir. Requieren migración, SQL manual y autorización. |
-| 4     | P-11 y P-48             | Polígono oficial del término municipal (ahora es un rectángulo), cobertura de portales y regeneración del callejero.               |
-| 5     | ~~P-49~~                | Hecho en la PR de GSB-199.                                                                                                         |
-| 6     | P-19                    | Privacidad de las teselas de OpenStreetMap (decisión de VXG).                                                                      |
-| 7     | P-01, P-21, P-04 y P-14 | Pruebas e2e en Firefox y WebKit, Lighthouse CI y batería de RLS contra Supabase real, sin datos reales.                            |
-| 8     | P-06, P-07, P-18 y P-08 | Marca (colores, favicon, logotipo vectorial) y licencia del repositorio (P-10 resuelto en GSB-223).                                |
+| Orden | Pendientes              | Contenido                                                                                                                             |
+| ----- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | P-09, P-03, P-20 y P-02 | Auditoría manual WCAG 2.2 AA completa, zoom al 400 % y lectores de pantalla (F6). Requisito para declarar cualquier conformidad.      |
+| 2     | P-29 (plantillas)       | Plantillas con `token_hash` hechas en el código (GSB-219, `supabase/plantillas-correo/`); falta aplicarlas en Auth (Claude Supabase). |
+| 3     | P-38 y P-37             | Seguimiento de las publicadas en el panel (F4) y restauración de fotos al reabrir. Requieren migración, SQL manual y autorización.    |
+| 4     | P-11 y P-48             | Polígono oficial del término municipal (ahora es un rectángulo), cobertura de portales y regeneración del callejero.                  |
+| 5     | ~~P-49~~                | Hecho en la PR de GSB-199.                                                                                                            |
+| 6     | P-19                    | Privacidad de las teselas de OpenStreetMap (decisión de VXG).                                                                         |
+| 7     | P-14                    | Batería de RLS contra Supabase real, sin datos reales (P-01, P-21 y P-04 resueltos en GSB-223/224).                                   |
+| 8     | P-06, P-07, P-18 y P-08 | Marca (colores, favicon, logotipo vectorial) y licencia del repositorio (P-10 resuelto en GSB-223).                                   |
 
 ### Cerrados o resueltos
 
 Pendientes ya cerrados o resueltos, citados aquí para no repetirlos:
 
 - **Cerrados:** P-27 (cabecera), P-40, P-24, P-26, P-28, P-30, P-33 (recepción y rechazo), P-34, P-35, P-36, P-39, P-43 y P-46.
-- **Resueltos:** P-10 (GSB-223), P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
+- **Resueltos:** P-01, P-21 y P-10 (GSB-223), P-04 (GSB-224), P-05 (de forma provisional), P-12 y P-22 (GSB-197), P-16 en cuanto a las fotos (GSB-197) y P-48 en cuanto a la publicación.
 
 | ID   | Pendiente                                                                                                                                                                                                 | Tipo                  | Fase prevista                |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------- |

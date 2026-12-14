@@ -82,9 +82,11 @@ tras su autorización. La invitación usa la plantilla «Invite user».
   (`GSB_SMTP_TIEMPO_MS`): la conexión se corta y se registra `smtp: tiempo agotado`, sin la dirección. La
   respuesta pública sigue siendo 202.
 
-**NO VERIFICADO desde la infraestructura de Supabase.** Es lo que comprueba la función temporal
-`diagnostico-smtp`, sin credenciales y sin enviar nada. Procedimiento para Claude Supabase (ajustes
-delegados):
+**Puerto 465 desde Edge Functions: VERIFICADO el 12/12/2026** por Claude Supabase con la función temporal
+`diagnostico-smtp`: TLS, saludo 220, EHLO 250 y AUTH PLAIN anunciado, en 545 ms; sin credenciales y sin
+enviar nada. `recuperar-incidencias` v2 (con el tiempo máximo) está desplegada desde `main` y sigue
+respondiendo 503. El envío real de un correo de recuperación sigue NO VERIFICADO: requiere activar la
+recuperación, que no está autorizada. Procedimiento seguido (para repetirlo si cambia el servidor):
 
 1. Desplegar `supabase/functions/diagnostico-smtp/index.ts` con `verify_jwt = false`.
 2. Crear el secreto `GSB_SMTP_DIAGNOSTICO = activado`.
@@ -92,5 +94,5 @@ delegados):
    `curl -s -X POST https://gfijpxokvfbekuqxyjgm.supabase.co/functions/v1/diagnostico-smtp -H "apikey: <clave publicable>"`.
    Se espera `"correcto":true` (TLS, saludo 220, EHLO 250 y AUTH PLAIN anunciado).
 4. **Borrar** la función y el secreto.
-5. Antes de activar la recuperación, **redesplegar `recuperar-incidencias`** con el código de `main`.
-   La versión 1, desplegada el 12/12/2026, no tiene el tiempo máximo.
+5. Antes de activar la recuperación, **redesplegar `recuperar-incidencias`** con el código de `main`
+   (hecho: versión 2, 12/12/2026).

@@ -116,6 +116,38 @@ jobs:
             test-results/
           retention-days: 7
 
+  lighthouse:
+    # P-04 (GSB-224): Lighthouse CI sobre el sitio de pruebas. Bloquea solo si la accesibilidad
+    # baja de 100 en alguna página (lighthouserc.cjs). No acredita WCAG 2.2 AA.
+    name: Lighthouse (accesibilidad)
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Descargar el sitio de pruebas compilado
+        uses: actions/download-artifact@v5
+        with:
+          name: sitio-estatico
+          path: out/
+
+      - name: Lighthouse CI
+        run: npx -y @lhci/cli@0.17.0 autorun
+
+      - name: Guardar informes de Lighthouse
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lighthouse
+          path: .lighthouseci/
+          retention-days: 7
+
   dominio-propio:
     # Dominio propio (docs/dominio-propio.md): la web se sirve en la RAÍZ de
     # barreras.vecinosporguadarrama.es. Se compila y se prueba entera con la ruta base "/".

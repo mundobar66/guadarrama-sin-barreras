@@ -27,3 +27,4 @@ entregables/
 
 # Copias de trabajo locales de agentes de Claude Code
 .claude/
+.lighthouseci/

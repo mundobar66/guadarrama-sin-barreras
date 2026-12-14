@@ -7,14 +7,14 @@ ordenador del titular para preparar documentos o tomar decisiones.
 
 ## 1. Lo que ya está acreditado y no se repite
 
-| Comprobación     | Evidencia previa                                                    |
-| ---------------- | ------------------------------------------------------------------- |
-| P-40             | GSB-212: SQL 17 aplicado, seis filas correctas; SQL 18 `APLICADA`   |
-| Equipo           | Una administración con TOTP, ninguna moderación                     |
-| SMTP             | Personalizado desactivado                                           |
-| Limpieza técnica | `gsb-purga-diaria`, activa a las 03:17 UTC; últimas cinco correctas |
-| Nuevas purgas    | Contactos/fotos/incidencias/auditoría sin aprobar en BD             |
-| Copias           | Sin activar; `gsb_copias` NOLOGIN; sin clave pública configurada    |
+| Comprobación     | Evidencia previa                                                             |
+| ---------------- | ---------------------------------------------------------------------------- |
+| P-40             | GSB-212: SQL 17 aplicado, seis filas correctas; SQL 18 `APLICADA`            |
+| Equipo           | Una administración con TOTP, ninguna moderación                              |
+| SMTP             | Propio configurado (GSB-219); puerto 465 desde Supabase verificado (GSB-225) |
+| Limpieza técnica | `gsb-purga-diaria`, activa a las 03:17 UTC; últimas cinco correctas          |
+| Nuevas purgas    | Contactos/fotos/incidencias/auditoría sin aprobar en BD                      |
+| Copias           | Sin activar; `gsb_copias` NOLOGIN; sin clave pública configurada             |
 
 Estas evidencias del 09/12/2026 sirven para preparar; antes de un cambio autorizado se confirma
 solo el estado que pueda afectarlo. No repetir despliegues o SQL de resultado incierto: primero
